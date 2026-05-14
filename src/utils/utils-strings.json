@@ -1,0 +1,5 @@
+{
+    "errorLogger": {
+        "error": "Script error No. {}"
+    }
+}
