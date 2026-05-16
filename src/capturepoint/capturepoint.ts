@@ -1,4 +1,79 @@
-import { PlayerActions } from "../player/player-helpers";
+export interface CapturePointRuntimeConfig {
+  godotObjId: number;
+  name: string;
+  letter: string;
+  voFlag: mod.VoiceOverFlags;
+  captureTime: number;
+  neutralizationTime: number;
+  scorePerSecond: number;
+}
+
+export class CapturePoint {
+  public readonly godotObjId: number;
+  public readonly name: string;
+  public readonly letter: string;
+  public readonly point: mod.CapturePoint;
+  public readonly voFlag: mod.VoiceOverFlags;
+  public readonly scorePerSecond: number;
+
+  private isEnabled = false;
+
+  public constructor(config: CapturePointRuntimeConfig) {
+    this.godotObjId = config.godotObjId;
+    this.name = config.name;
+    this.letter = config.letter;
+    this.point = mod.GetCapturePoint(config.godotObjId);
+    this.voFlag = config.voFlag;
+    this.scorePerSecond = config.scorePerSecond;
+
+    mod.SetCapturePointCapturingTime(this.point, config.captureTime);
+    mod.SetCapturePointNeutralizationTime(
+      this.point,
+      config.neutralizationTime,
+    );
+    mod.SetMaxCaptureMultiplier(this.point, 3);
+  }
+
+  public Enable(): void {
+    this.isEnabled = true;
+    mod.EnableGameModeObjective(this.point, true);
+  }
+
+  public Disable(): void {
+    this.isEnabled = false;
+    mod.EnableGameModeObjective(this.point, false);
+  }
+
+  public IsEnabled(): boolean {
+    return this.isEnabled;
+  }
+
+  public GetOwnerId(): number {
+    return mod.GetObjId(mod.GetCurrentOwnerTeam(this.point));
+  }
+
+  public GetProgressOwnerId(): number {
+    return mod.GetObjId(mod.GetOwnerProgressTeam(this.point));
+  }
+
+  public GetProgress(): number {
+    return mod.GetCaptureProgress(this.point);
+  }
+
+  public GetLetter(): string {
+    return this.letter;
+  }
+
+  public SetOwner(team: mod.Team): void {
+    mod.SetCapturePointOwner(this.point, team);
+  }
+
+  public SetOwnerId(teamId: number): void {
+    mod.SetCapturePointOwner(this.point, mod.GetTeam(teamId));
+  }
+}
+
+/*import { PlayerActions } from "../player/player-helpers";
 import { Teams } from "../teams/teams";
 
 export enum CapturePointStatus {
@@ -216,4 +291,4 @@ export class CapturePoint {
 
     return CapturePointStatus.Uncontested;
   }
-}
+}*/

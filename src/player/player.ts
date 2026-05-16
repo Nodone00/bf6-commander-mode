@@ -1,11 +1,8 @@
 import { V3, Vector } from "../utils/vector-math";
 import { SFX } from "../sound/sfx-spawner";
 import { Teams } from "../teams/teams";
-import {
-  CapturePoint,
-  CapturePointStatus,
-} from "../capturepoints/capturepoint";
-import { CapturePointManager } from "../capturepoints/capturepoint-manager";
+import { CapturePoint } from "../capturepoint/capturepoint";
+import { CapturePointManager } from "../capturepoint/capturepoint-manager";
 
 export interface PlayerCaptureState {
   isOnPoint: boolean;
@@ -33,7 +30,7 @@ export class Player {
   private capturingEnemySFX: mod.SFX | null = null;
   private activeCaptureSFXType: CaptureSFXType = CaptureSFXType.None;
 
-  private capturingSFXVolume = 0.2;
+  private capturingSFXVolume = 0.3;
 
   public constructor(playerObject: mod.Player, playerId: number) {
     this.playerId = playerId;
@@ -128,43 +125,103 @@ export class Player {
     return this.captureState ?? null;
   }
 
-  public async OnCapturePointEntered(pointId: number): Promise<void> {
-    const captureState = this.SetCaptureState(true, pointId);
-    if (!captureState) return;
+  public OnCapturePointEntered(activePoint: CapturePoint): void {
+    const pointObjId = mod.GetObjId(activePoint.point);
 
-    const pointSnapshot =
-      CapturePointManager.GetPointById(pointId)?.GetCurrentSnapshot();
-
-    if (!pointSnapshot) return;
-
-    const playerTeamId = Teams.GetId(mod.GetTeam(this.playerObject));
-
-    const isNeutralPoint = pointSnapshot.ownerId === Teams.NeutralId;
-    const isEnemyPoint =
-      pointSnapshot.ownerId !== Teams.NeutralId &&
-      pointSnapshot.ownerId !== playerTeamId;
-
-    if (isNeutralPoint) {
-      void this.PlayCapturingSFX(CaptureSFXType.Friendly);
-      return;
-    }
-
-    if (isEnemyPoint) {
-      void this.PlayCapturingSFX(CaptureSFXType.Enemy);
-      return;
-    }
-
-    this.StopCapturingSFX();
+    this.SetCaptureState(true, pointObjId);
+    this.UpdateCaptureSFX(activePoint);
   }
 
-  public OnCapturePointExited(): void {
+  public OnCapturePointExited(activePoint: CapturePoint): void {
+    void activePoint;
+
     this.ResetCaptureState();
     this.StopCapturingSFX();
   }
 
   // Capture Point SFX
 
-  private GetCapturingFriendlySFX(): mod.SFX {
+  private GetDesiredCaptureSFXType(activePoint: CapturePoint): CaptureSFXType {
+    const playerTeamId = Teams.GetId(mod.GetTeam(this.playerObject));
+    if (!Teams.IsPlayableTeamId(playerTeamId)) return CaptureSFXType.None;
+
+    const ownerId = activePoint.GetOwnerId();
+
+    if (ownerId === Teams.NeutralId) {
+      return CaptureSFXType.Friendly;
+    }
+
+    if (ownerId !== playerTeamId) {
+      return CaptureSFXType.Enemy;
+    }
+
+    return CaptureSFXType.None;
+  }
+
+  private UpdateCaptureSFX(activePoint: CapturePoint): void {
+    const desiredType = this.GetDesiredCaptureSFXType(activePoint);
+
+    if (desiredType === this.activeCaptureSFXType) return;
+
+    if (desiredType === CaptureSFXType.None) {
+      this.StopCapturingSFX();
+      return;
+    }
+
+    void this.PlayCapturingSFX(activePoint, desiredType);
+  }
+
+  private async PlayCapturingSFX(
+    activePoint: CapturePoint,
+    type: CaptureSFXType,
+  ): Promise<void> {
+    if (this.activeCaptureSFXType === type) return;
+
+    this.StopCapturingSFX();
+
+    this.captureSFXRunId += 1;
+    const runId = this.captureSFXRunId;
+
+    const sfx =
+      type === CaptureSFXType.Friendly
+        ? this.GetOrSpawnCapturingFriendlySFX()
+        : this.GetOrSpawnCapturingEnemySFX();
+
+    SFX.Play(sfx, Vector.Zero(), {
+      isContinuous: true,
+      volume: this.capturingSFXVolume,
+      receiverPlayer: this.playerObject,
+    });
+
+    this.activeCaptureSFXType = type;
+
+    const activePointObjId = mod.GetObjId(activePoint.point);
+
+    while (
+      runId === this.captureSFXRunId &&
+      this.captureState.isOnPoint &&
+      this.captureState.currentPointId === activePointObjId
+    ) {
+      await mod.Wait(1);
+
+      if (
+        runId !== this.captureSFXRunId ||
+        !this.captureState.isOnPoint ||
+        this.captureState.currentPointId !== activePointObjId
+      ) {
+        return;
+      }
+
+      const desiredType = this.GetDesiredCaptureSFXType(activePoint);
+
+      if (desiredType !== this.activeCaptureSFXType) {
+        this.UpdateCaptureSFX(activePoint);
+        return;
+      }
+    }
+  }
+
+  private GetOrSpawnCapturingFriendlySFX(): mod.SFX {
     if (this.capturingFriendlySFX !== null) {
       return this.capturingFriendlySFX;
     }
@@ -178,7 +235,7 @@ export class Player {
     return this.capturingFriendlySFX;
   }
 
-  private GetCapturingEnemySFX(): mod.SFX {
+  private GetOrSpawnCapturingEnemySFX(): mod.SFX {
     if (this.capturingEnemySFX !== null) {
       return this.capturingEnemySFX;
     }
@@ -190,48 +247,6 @@ export class Player {
     );
 
     return this.capturingEnemySFX;
-  }
-
-  private async PlayCapturingSFX(type: CaptureSFXType): Promise<void> {
-    if (this.activeCaptureSFXType === type) return;
-
-    this.captureSFXRunId += 1;
-    const currentRunId = this.captureSFXRunId;
-
-    this.StopCapturingSFX();
-
-    const sfx =
-      type === CaptureSFXType.Friendly
-        ? this.GetCapturingFriendlySFX()
-        : this.GetCapturingEnemySFX();
-
-    SFX.Play(sfx, Vector.Zero(), {
-      isContinuous: true,
-      volume: this.capturingSFXVolume,
-      receiverPlayer: this.playerObject,
-    });
-
-    this.activeCaptureSFXType = type;
-
-    while (
-      currentRunId === this.captureSFXRunId &&
-      this.GetCaptureState()?.isOnPoint &&
-      CapturePointManager.GetActivePoint()?.GetCurrentSnapshot()?.status !==
-        CapturePointStatus.Capturing
-    ) {
-      await mod.Wait(0.5);
-    }
-
-    while (
-      currentRunId === this.captureSFXRunId &&
-      this.GetCaptureState()?.isOnPoint &&
-      CapturePointManager.GetActivePoint()?.GetCurrentSnapshot()?.status ===
-        CapturePointStatus.Capturing
-    ) {
-      await mod.Wait(1);
-    }
-
-    if (currentRunId === this.captureSFXRunId) this.StopCapturingSFX();
   }
 
   public StopCapturingSFX(): void {

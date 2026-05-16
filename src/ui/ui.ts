@@ -1,4 +1,4 @@
-import { ErrorLogger } from "../utils/error-logger";
+import { Logger } from "../utils/debugger";
 import { UITheme } from "./ui-theme";
 
 export namespace UI {
@@ -190,7 +190,7 @@ export namespace UI {
   function getWidgetOrError(name: string): mod.UIWidget {
     const widget = mod.FindUIWidgetWithName(name);
     if (!widget) {
-      void ErrorLogger.New(
+      void Logger.NewError(
         getWidgetOrError.name,
         `Failed to find widget with name: ${name}`,
         1,
@@ -600,6 +600,26 @@ export namespace UI {
 
     public get children(): ChildElement[] {
       return this._children;
+    }
+
+    public setOutlineAlpha(value: number): this {
+      if (!this._outline) return this;
+
+      this._outline.bgAlpha = value;
+      return this;
+    }
+
+    public getOutlineAlpha(): number | null {
+      if (!this._outline) return null;
+
+      return this._outline.bgAlpha;
+    }
+
+    public setOutlineColor(value: mod.Vector): this {
+      if (!this._outline) return this;
+
+      this._outline.bgColor = value;
+      return this;
     }
 
     private syncOutlineToContainer(): void {
@@ -1077,7 +1097,7 @@ export namespace UI {
 
     const runButtonHandler = (): void => {
       buttonHandler(player).catch((error: unknown) => {
-        ErrorLogger.New(
+        Logger.NewError(
           OnButtonClick.name + " (" + runButtonHandler.name + ")",
           `Button Handler failed: ${String(error)}`,
           2,

@@ -1,7 +1,7 @@
 import { V3, Vector } from "../utils/vector-math";
 import { Player } from "../player/player";
 
-export namespace PlayerActions {
+export namespace PlayerStates {
   export const IsAI = "IsAI";
   export const IsAlive = "IsAlive";
   export const IsDead = "IsDead";
@@ -355,7 +355,7 @@ export namespace PlayerActions {
   }
 
   export function RemoveAllEquipment(player: mod.Player): void {
-    if (!PlayerActions.IsDeployed(player)) return;
+    if (!PlayerStates.IsDeployed(player)) return;
 
     mod.RemoveEquipment(player, mod.InventorySlots.Callins);
     mod.RemoveEquipment(player, mod.InventorySlots.ClassGadget);
@@ -368,9 +368,9 @@ export namespace PlayerActions {
   }
 
   export function GivePortalGadget(player: mod.Player): void {
-    if (!PlayerActions.IsDeployed(player)) return;
+    if (!PlayerStates.IsDeployed(player)) return;
 
-    PlayerActions.RemoveAllEquipment(player);
+    PlayerStates.RemoveAllEquipment(player);
 
     mod.AddEquipment(
       player,
@@ -388,7 +388,7 @@ export namespace PlayerActions {
   }
 
   export function RemovePortalGadget(player: mod.Player): void {
-    if (!PlayerActions.IsDeployed(player)) return;
+    if (!PlayerStates.IsDeployed(player)) return;
     mod.RemoveEquipment(player, mod.Gadgets.Misc_PortalGadget);
   }
 }

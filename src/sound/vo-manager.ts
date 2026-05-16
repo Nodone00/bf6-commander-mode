@@ -1,5 +1,5 @@
-import { CapturePointStatus } from "../capturepoints/capturepoint";
 import { Teams } from "../teams/teams";
+import { Logger } from "../utils/debugger";
 
 export class VOManager {
   private static readonly teamVO: Record<number, mod.VO | null> = {};
@@ -18,6 +18,11 @@ export class VOManager {
     ) as mod.VO;
 
     VOManager.teamVO[teamId] = vo;
+
+    Logger.NewEvent(
+      "VOManager.SpawnModuleForTeam",
+      `Spawned VO module for team ${teamId}, objId: ${mod.GetObjId(vo)}`,
+    );
 
     return vo;
   }
@@ -45,6 +50,11 @@ export class VOManager {
 
     mod.UnspawnObject(vo);
     VOManager.teamVO[teamId] = null;
+
+    Logger.NewEvent(
+      "VOManager.UnspawnModuleForTeam",
+      `Unspawned VO module for team ${teamId}, objId: ${mod.GetObjId(vo)}`,
+    );
   }
 
   public static UnspawnAll(): void {
@@ -67,17 +77,19 @@ export class VOManager {
   }
 }
 
+//todo: Fix VO for capturing when we already own the point
+
 export class VOEvents {
   public static OnCapturingPoint(
     capturingTeamId: number,
     losingTeamId: number,
     flag: mod.VoiceOverFlags = mod.VoiceOverFlags.Alpha,
   ): void {
-    const capturingEvent = mod.VoiceOverEvents2D.ObjectiveCapturing;
-    const loosingEvent = mod.VoiceOverEvents2D.ObjectiveContested;
+    const capturingVOEvent = mod.VoiceOverEvents2D.ObjectiveCapturing;
+    const losingVOEvent = mod.VoiceOverEvents2D.ObjectiveContested;
 
-    VOManager.PlayForTeam(capturingTeamId, capturingEvent, flag);
-    VOManager.PlayForTeam(losingTeamId, loosingEvent, flag);
+    VOManager.PlayForTeam(capturingTeamId, capturingVOEvent, flag);
+    VOManager.PlayForTeam(losingTeamId, losingVOEvent, flag);
   }
 
   public static OnPointCaptured(
