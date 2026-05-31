@@ -59,6 +59,9 @@ export namespace UI {
     textColor?: mod.Vector;
     textAlpha?: number;
     textAnchor?: mod.UIAnchor;
+    bgFill?: mod.UIBgFill;
+    bgAlpha?: number;
+    bgColor?: mod.Vector;
     padding?: number;
   };
 
@@ -113,6 +116,7 @@ export namespace UI {
 
   export type ContainerParams = BaseParams & {
     showOutline?: boolean;
+    outlineThickness?: mod.UIBgFill;
     outlineColor?: mod.Vector;
     outlineAlpha?: number;
     childrenParams?: ChildParams[];
@@ -581,7 +585,7 @@ export namespace UI {
             anchor: params.anchor ?? mod.UIAnchor.Center,
             visible: params.visible ?? true,
             depth: params.depth ?? mod.UIDepth.AboveGameUI,
-            bgFill: mod.UIBgFill.OutlineThin,
+            bgFill: params.outlineThickness ?? mod.UIBgFill.OutlineThin,
             bgColor: params.outlineColor ?? COLORS.WHITE,
             bgAlpha: params.outlineAlpha ?? ALPHA.full,
             showOutline: false,

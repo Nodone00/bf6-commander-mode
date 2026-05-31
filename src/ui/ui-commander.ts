@@ -1,0 +1,924 @@
+import { UI } from "./ui";
+import { UITheme } from "./ui-theme";
+import { Player } from "../player/player";
+import { Teams, TeamsManager } from "../teams/teams";
+import { Logger } from "../utils/debugger";
+import {
+  CommanderActionId,
+  CommanderActionRegistry,
+} from "../commander/action";
+
+export class CommanderInfoUI {
+  private static readonly COLORS = UITheme.colors;
+  private static readonly ALPHA = UITheme.alpha;
+  private static readonly FONT_SIZE = UITheme.fontSize;
+
+  private static readonly layout = {
+    rootX: 35,
+    rootY: 100,
+    rootWidth: 300,
+    rootHeight: 70,
+    padding: 5,
+    labelFontSize: CommanderInfoUI.FONT_SIZE.smallest,
+  };
+
+  private static instanceByTeamId: Record<number, CommanderInfoUI | null> = {};
+
+  public readonly root: UI.Container;
+
+  private readonly receiverTeam: mod.Team | null;
+  private readonly ownTeamLabel: UI.Text;
+  private readonly enemyTeamLabel: UI.Text;
+
+  public constructor(receiverId: number) {
+    this.receiverTeam = Teams.Get(receiverId);
+
+    if (!this.receiverTeam) {
+      Logger.NewError(
+        "CommanderInfoUI.Constructor",
+        `Invalid receiver team ID: ${receiverId}`,
+        3,
+      );
+      throw new Error(`Invalid receiver team ID: ${receiverId}`);
+    }
+
+    this.root = new UI.Container(
+      {
+        x: CommanderInfoUI.layout.rootX,
+        y: CommanderInfoUI.layout.rootY,
+        width: CommanderInfoUI.layout.rootWidth,
+        height: CommanderInfoUI.layout.rootHeight,
+        anchor: mod.UIAnchor.CenterLeft,
+        bgFill: mod.UIBgFill.Blur,
+        bgAlpha: 1,
+        visible: true,
+        depth: mod.UIDepth.AboveGameUI,
+      },
+      this.receiverTeam,
+    );
+
+    this.ownTeamLabel = new UI.Text(
+      {
+        parent: this.root,
+        x: CommanderInfoUI.layout.padding,
+        y: 0,
+        width: CommanderInfoUI.layout.rootWidth,
+        height:
+          CommanderInfoUI.layout.rootHeight / 2 -
+          CommanderInfoUI.layout.padding / 2,
+        anchor: mod.UIAnchor.TopLeft,
+        message: mod.Message(""),
+        textSize: CommanderInfoUI.layout.labelFontSize,
+        textColor: CommanderInfoUI.COLORS.BF.BLUE_BRIGHT,
+        textAlpha: CommanderInfoUI.ALPHA.full,
+        textAnchor: mod.UIAnchor.CenterLeft,
+        visible: true,
+        depth: mod.UIDepth.AboveGameUI,
+      },
+      this.receiverTeam,
+    );
+
+    this.enemyTeamLabel = new UI.Text(
+      {
+        parent: this.root,
+        x: CommanderInfoUI.layout.padding,
+        y:
+          CommanderInfoUI.layout.rootHeight / 2 +
+          CommanderInfoUI.layout.padding / 2,
+        width: CommanderInfoUI.layout.rootWidth,
+        height:
+          CommanderInfoUI.layout.rootHeight / 2 -
+          CommanderInfoUI.layout.padding / 2,
+        anchor: mod.UIAnchor.TopLeft,
+        message: mod.Message(""),
+        textSize: CommanderInfoUI.layout.labelFontSize,
+        textColor: CommanderInfoUI.COLORS.BF.RED_BRIGHT,
+        textAlpha: CommanderInfoUI.ALPHA.full,
+        textAnchor: mod.UIAnchor.CenterLeft,
+        visible: true,
+        depth: mod.UIDepth.AboveGameUI,
+      },
+      this.receiverTeam,
+    );
+
+    CommanderInfoUI.instanceByTeamId[receiverId] = this;
+    CommanderInfoUI.UpdateForTeam(this.receiverTeam);
+  }
+
+  public static GetForTeamId(receiverId: number): CommanderInfoUI | null {
+    const existing = CommanderInfoUI.instanceByTeamId[receiverId] ?? null;
+    if (existing) {
+      return existing;
+    }
+    return null;
+  }
+
+  public static UpdateForTeam(receiver: mod.Team): void {
+    const ownTeamId = Teams.GetId(receiver);
+    const enemyTeamId = Teams.GetOtherTeamId(ownTeamId);
+
+    const instance = CommanderInfoUI.instanceByTeamId[ownTeamId] ?? null;
+    if (!instance) return;
+
+    const ownCommanderId =
+      TeamsManager.Get(ownTeamId)?.commanderPlayerId ?? null;
+
+    const enemyCommanderId =
+      enemyTeamId === null
+        ? null
+        : (TeamsManager.Get(enemyTeamId)?.commanderPlayerId ?? null);
+
+    const ownCommanderPlayer =
+      ownCommanderId === null
+        ? null
+        : (Player.Get(ownCommanderId)?.playerObject ?? null);
+
+    const enemyCommanderPlayer =
+      enemyCommanderId === null
+        ? null
+        : (Player.Get(enemyCommanderId)?.playerObject ?? null);
+
+    instance.ownTeamLabel.setMessage(
+      ownCommanderPlayer
+        ? mod.Message(
+            mod.stringkeys.commanderInfo.ownTeamCommanderName,
+            ownCommanderPlayer,
+          )
+        : mod.Message(mod.stringkeys.commanderInfo.ownTeamNoCommander),
+    );
+
+    instance.enemyTeamLabel.setMessage(
+      enemyCommanderPlayer
+        ? mod.Message(
+            mod.stringkeys.commanderInfo.enemyTeamCommanderName,
+            enemyCommanderPlayer,
+          )
+        : mod.Message(mod.stringkeys.commanderInfo.enemyTeamNoCommander),
+    );
+  }
+
+  public static UpdateForAllTeams(): void {
+    const team1 = Teams.Get(Teams.Team1Id);
+    if (team1) {
+      CommanderInfoUI.UpdateForTeam(team1);
+    }
+
+    const team2 = Teams.Get(Teams.Team2Id);
+    if (team2) {
+      CommanderInfoUI.UpdateForTeam(team2);
+    }
+  }
+
+  public static GetByTeam(team: mod.Team): CommanderInfoUI | null {
+    return CommanderInfoUI.instanceByTeamId[Teams.GetId(team)] ?? null;
+  }
+
+  public static DestroyByTeam(team: mod.Team): void {
+    CommanderInfoUI.DestroyByTeamId(Teams.GetId(team));
+  }
+
+  public static DestroyByTeamId(teamId: number): void {
+    const instance = CommanderInfoUI.instanceByTeamId[teamId] ?? null;
+    if (!instance) return;
+
+    instance.destroy();
+    CommanderInfoUI.instanceByTeamId[teamId] = null;
+  }
+
+  public show(): void {
+    this.root.show();
+    this.ownTeamLabel.show();
+    this.enemyTeamLabel.show();
+  }
+
+  public hide(): void {
+    this.root.hide();
+    this.ownTeamLabel.hide();
+    this.enemyTeamLabel.hide();
+  }
+
+  public destroy(): void {
+    this.root.destroy();
+  }
+}
+
+type CommanderButtonClick = (player: mod.Player) => Promise<void>;
+
+export type CommanderSubButtonDefinition = {
+  id: string;
+  label: mod.Message;
+  actionId?: CommanderActionId;
+  buttonEnabled?: boolean;
+  disabledOnClick?: boolean;
+  onClick?: CommanderButtonClick;
+};
+
+export type CommanderMainButtonDefinition = {
+  id: string;
+  label: mod.Message;
+  actionId?: CommanderActionId;
+  buttonEnabled?: boolean;
+  disabledOnClick?: boolean;
+  onClick?: CommanderButtonClick;
+  subButtons?: CommanderSubButtonDefinition[];
+};
+
+export class CommanderMenuUI {
+  private static readonly COLORS = UITheme.colors;
+  private static readonly ALPHA = UITheme.alpha;
+  private static readonly FONT_SIZE = UITheme.fontSize;
+
+  private static readonly layout = {
+    menuWidth: 520,
+    menuHeight: 360,
+
+    padding: 0,
+    buttonGap: 2,
+
+    mainButtonWidth: 220,
+    subButtonWidth: 220,
+    buttonHeight: 30,
+
+    mainButtonX: 15,
+    mainButtonY: -10,
+
+    subButtonX: 237,
+    subButtonY: -10,
+  };
+
+  public static readonly defaultButtonDefinitions: CommanderMainButtonDefinition[] =
+    [
+      {
+        id: "missile_strike",
+        label: mod.Message(
+          mod.stringkeys.commanderMenu.airstrikePrecisionStrike,
+        ),
+        actionId: CommanderActionId.MissileStrike,
+      },
+      {
+        id: "artillery_strike",
+        label: mod.Message(mod.stringkeys.commanderMenu.artilleryHeavyStrike),
+        actionId: CommanderActionId.ArtilleryStrike,
+      },
+      {
+        id: "smoke_barrage",
+        label: mod.Message(mod.stringkeys.commanderMenu.supportSmoke),
+        actionId: CommanderActionId.SmokeBarrage,
+      },
+      {
+        id: "supply_drop",
+        label: mod.Message(mod.stringkeys.commanderMenu.supportSupply),
+        actionId: CommanderActionId.SupplyDrop,
+      },
+      {
+        id: "vehicle_drop",
+        label: mod.Message(mod.stringkeys.commanderMenu.supportVehicle),
+        actionId: CommanderActionId.VehicleDrop,
+      },
+      {
+        id: "cancel",
+        label: mod.Message(mod.stringkeys.commanderMenu.cancel),
+        onClick: async (player: mod.Player): Promise<void> => {
+          CommanderMenuUI.Hide(player);
+        },
+      },
+    ];
+
+  private static instanceByPlayerId: Record<number, CommanderMenuUI | null> =
+    {};
+
+  public readonly root: UI.Container;
+
+  private readonly receiver: mod.Player;
+  private readonly definitions: CommanderMainButtonDefinition[];
+
+  private readonly mainButtonsById: Record<string, UI.Button> = {};
+  private readonly subButtonsByMainId: Record<string, UI.Button[]> = {};
+
+  private selectedMainButtonId: string | null = null;
+  private visibleValue = true;
+
+  public constructor(
+    receiver: mod.Player,
+    definitions: CommanderMainButtonDefinition[] = CommanderMenuUI.defaultButtonDefinitions,
+  ) {
+    this.receiver = receiver;
+    this.definitions = definitions;
+
+    this.root = new UI.Container(
+      {
+        // Top-left corner starts at screen center.
+        x: CommanderMenuUI.layout.menuWidth / 2,
+        y: CommanderMenuUI.layout.menuHeight / 2,
+
+        width: CommanderMenuUI.layout.menuWidth,
+        height: CommanderMenuUI.layout.menuHeight,
+        anchor: mod.UIAnchor.Center,
+
+        visible: true,
+        depth: mod.UIDepth.AboveGameUI,
+
+        bgFill: mod.UIBgFill.None,
+        //bgColor: CommanderMenuUI.COLORS.BF.GREY_DARK,
+        //bgAlpha: 1,
+
+        showOutline: false,
+        //outlineThickness: mod.UIBgFill.OutlineThin,
+        //outlineColor: CommanderMenuUI.COLORS.BF.BLUE_BRIGHT,
+        //outlineAlpha: 0.65,
+      },
+      receiver,
+    );
+
+    this.createButtons();
+    this.hideAllSubButtons();
+
+    const playerId = Player.GetId(receiver);
+    if (playerId !== null) {
+      CommanderMenuUI.instanceByPlayerId[playerId] = this;
+      Player.GetOrCreate(receiver);
+    }
+  }
+
+  public static ShowOrCreate(
+    receiver: mod.Player,
+    definitions: CommanderMainButtonDefinition[] = CommanderMenuUI.defaultButtonDefinitions,
+  ): CommanderMenuUI | null {
+    const playerId = Player.GetId(receiver);
+    if (playerId === null) return null;
+
+    const existing = CommanderMenuUI.instanceByPlayerId[playerId] ?? null;
+    if (existing) {
+      mod.EnableUIInputMode(true, receiver);
+      existing.show();
+      return existing;
+    }
+
+    mod.EnableUIInputMode(true, receiver);
+    return new CommanderMenuUI(receiver, definitions);
+  }
+
+  public static Get(receiver: mod.Player): CommanderMenuUI | null {
+    const playerId = Player.GetId(receiver);
+    if (playerId === null) return null;
+
+    return CommanderMenuUI.instanceByPlayerId[playerId] ?? null;
+  }
+
+  public static Show(receiver: mod.Player): void {
+    const menu =
+      CommanderMenuUI.Get(receiver) ?? CommanderMenuUI.ShowOrCreate(receiver);
+
+    if (!menu) return;
+    mod.EnableUIInputMode(true, receiver);
+    menu.show();
+  }
+
+  public static async Hide(receiver: mod.Player): Promise<void> {
+    const ps = Player.Get(receiver);
+    if (!ps) return;
+
+    const menu = CommanderMenuUI.Get(receiver);
+    if (!menu) return;
+
+    menu.hideAllSubButtons();
+    menu.hide();
+
+    ps.SetCommanderMenuLocked(true);
+    mod.EnableUIInputMode(false, receiver);
+    await mod.Wait(0.5);
+    ps.SetCommanderMenuLocked(false);
+  }
+
+  public static Toggle(receiver: mod.Player): void {
+    const menu =
+      CommanderMenuUI.Get(receiver) ?? CommanderMenuUI.ShowOrCreate(receiver);
+    menu?.toggle();
+  }
+
+  private static async UseAction(
+    player: mod.Player,
+    actionId: CommanderActionId,
+  ): Promise<void> {
+    const teamId = Teams.GetId(mod.GetTeam(player));
+
+    const action = CommanderActionRegistry.Get(actionId);
+    if (action === null) return;
+
+    CommanderMenuUI.Hide(player);
+
+    await action.use({
+      commander: player,
+      teamId,
+    });
+  }
+
+  public static Destroy(receiver: mod.Player): void {
+    const playerId = Player.GetId(receiver);
+    if (playerId === null) return;
+
+    CommanderMenuUI.DestroyByPlayerId(playerId);
+  }
+
+  public static DestroyByPlayerId(playerId: number): void {
+    const instance = CommanderMenuUI.instanceByPlayerId[playerId] ?? null;
+    if (!instance) return;
+
+    instance.destroy();
+    CommanderMenuUI.instanceByPlayerId[playerId] = null;
+  }
+
+  private createButtons(): void {
+    for (let i = 0; i < this.definitions.length; i++) {
+      const definition = this.definitions[i];
+
+      const mainButton = this.createMainButton(definition, i);
+      this.mainButtonsById[definition.id] = mainButton;
+
+      const subButtons: UI.Button[] = [];
+      const subButtonDefinitions = definition.subButtons ?? [];
+
+      for (let j = 0; j < subButtonDefinitions.length; j++) {
+        const subButton = this.createSubButton(
+          definition.id,
+          subButtonDefinitions[j],
+          i,
+          j,
+        );
+
+        subButtons.push(subButton);
+      }
+
+      this.subButtonsByMainId[definition.id] = subButtons;
+    }
+  }
+
+  private createMainButton(
+    definition: CommanderMainButtonDefinition,
+    index: number,
+  ): UI.Button {
+    return new UI.Button(
+      {
+        parent: this.root,
+
+        x: CommanderMenuUI.layout.mainButtonX,
+        y:
+          CommanderMenuUI.layout.mainButtonY +
+          index *
+            (CommanderMenuUI.layout.buttonHeight +
+              CommanderMenuUI.layout.buttonGap),
+
+        width: CommanderMenuUI.layout.mainButtonWidth,
+        height: CommanderMenuUI.layout.buttonHeight,
+        anchor: mod.UIAnchor.TopLeft,
+
+        visible: true,
+        depth: mod.UIDepth.AboveGameUI,
+
+        bgFill: mod.UIBgFill.Solid,
+        bgColor: CommanderMenuUI.COLORS.BF.GREY_MID,
+        bgAlpha: 0.85,
+
+        buttonEnabled: definition.buttonEnabled ?? true,
+        disabledOnClick: definition.disabledOnClick ?? false,
+
+        baseColor: CommanderMenuUI.COLORS.BF.GREY_MID,
+        baseAlpha: 0.85,
+        hoverColor: CommanderMenuUI.COLORS.BF.BLUE_DARK,
+        hoverAlpha: 1,
+        pressedColor: CommanderMenuUI.COLORS.BF.BLUE_BRIGHT,
+        pressedAlpha: 0.45,
+        focusedColor: CommanderMenuUI.COLORS.BF.BLUE_DARK,
+        focusedAlpha: 1,
+        disabledColor: CommanderMenuUI.COLORS.BF.GREY_MID,
+        disabledAlpha: 0.25,
+
+        label: {
+          message: definition.label,
+          textSize: CommanderMenuUI.FONT_SIZE.smallest,
+          textColor: CommanderMenuUI.COLORS.WHITE,
+          textAlpha: CommanderMenuUI.ALPHA.full,
+          textAnchor: mod.UIAnchor.Center,
+          bgFill: mod.UIBgFill.OutlineThin,
+          bgColor: CommanderMenuUI.COLORS.BF.GREY_LIGHT,
+          bgAlpha: 0.2,
+        },
+
+        onClick: async (player: mod.Player): Promise<void> => {
+          await this.handleMainButtonClick(player, definition);
+        },
+      },
+      this.receiver,
+    );
+  }
+
+  private createSubButton(
+    mainButtonId: string,
+    definition: CommanderSubButtonDefinition,
+    mainButtonIndex: number,
+    subButtonIndex: number,
+  ): UI.Button {
+    const yPos =
+      CommanderMenuUI.layout.mainButtonY +
+      mainButtonIndex *
+        (CommanderMenuUI.layout.buttonHeight +
+          CommanderMenuUI.layout.buttonGap) +
+      subButtonIndex *
+        (CommanderMenuUI.layout.buttonHeight +
+          CommanderMenuUI.layout.buttonGap);
+
+    return new UI.Button(
+      {
+        parent: this.root,
+
+        x: CommanderMenuUI.layout.subButtonX,
+        y: yPos,
+
+        width: CommanderMenuUI.layout.subButtonWidth,
+        height: CommanderMenuUI.layout.buttonHeight,
+        anchor: mod.UIAnchor.TopLeft,
+
+        visible: true,
+        depth: mod.UIDepth.AboveGameUI,
+
+        bgFill: mod.UIBgFill.Solid,
+        bgColor:
+          mainButtonId === "cancel"
+            ? CommanderMenuUI.COLORS.BF.RED_DARK
+            : CommanderMenuUI.COLORS.BF.GREY_MID,
+        bgAlpha: 0.8,
+
+        buttonEnabled: definition.buttonEnabled ?? true,
+        disabledOnClick: definition.disabledOnClick ?? true,
+
+        baseColor:
+          mainButtonId === "cancel"
+            ? CommanderMenuUI.COLORS.BF.RED_DARK
+            : CommanderMenuUI.COLORS.BF.GREY_MID,
+        baseAlpha: 0.8,
+        hoverColor: CommanderMenuUI.COLORS.BF.BLUE_DARK,
+        hoverAlpha: 1,
+        pressedColor: CommanderMenuUI.COLORS.BF.BLUE_BRIGHT,
+        pressedAlpha: 0.45,
+        focusedColor: CommanderMenuUI.COLORS.BF.BLUE_DARK,
+        focusedAlpha: 1,
+        disabledColor: CommanderMenuUI.COLORS.BF.GREY_MID,
+        disabledAlpha: 0.25,
+
+        label: {
+          message: definition.label,
+          textSize: CommanderMenuUI.FONT_SIZE.smallest,
+          textColor: CommanderMenuUI.COLORS.WHITE,
+          textAlpha: CommanderMenuUI.ALPHA.full,
+          textAnchor: mod.UIAnchor.Center,
+          bgFill: mod.UIBgFill.OutlineThin,
+          bgColor: CommanderMenuUI.COLORS.BF.GREY_LIGHT,
+          bgAlpha: 0.2,
+        },
+
+        onClick: async (player: mod.Player): Promise<void> => {
+          if (definition.actionId !== undefined) {
+            await CommanderMenuUI.UseAction(player, definition.actionId);
+            return;
+          }
+
+          if (definition.onClick) {
+            await definition.onClick(player);
+          }
+        },
+      },
+      this.receiver,
+    );
+  }
+
+  private async handleMainButtonClick(
+    player: mod.Player,
+    definition: CommanderMainButtonDefinition,
+  ): Promise<void> {
+    if (definition.actionId !== undefined) {
+      await CommanderMenuUI.UseAction(player, definition.actionId);
+      return;
+    }
+
+    if (definition.onClick) {
+      await definition.onClick(player);
+    }
+
+    this.showSubButtonsFor(definition.id);
+  }
+
+  public showSubButtonsFor(mainButtonId: string): void {
+    this.selectedMainButtonId = mainButtonId;
+
+    for (const id of this.getMainButtonIds()) {
+      const isSelected = id === mainButtonId;
+      const mainButton = this.mainButtonsById[id] ?? null;
+
+      if (mainButton) {
+        mainButton.setColorBase(
+          isSelected
+            ? CommanderMenuUI.COLORS.BF.BLUE_DARK
+            : CommanderMenuUI.COLORS.BF.GREY_MID,
+        );
+
+        mainButton.setAlphaBase(isSelected ? 1 : 0.85);
+      }
+
+      const subButtons = this.subButtonsByMainId[id] ?? [];
+
+      for (const subButton of subButtons) {
+        subButton.setVisible(isSelected && this.visibleValue);
+      }
+    }
+  }
+
+  public hideAllSubButtons(): void {
+    this.selectedMainButtonId = null;
+
+    for (const id of this.getMainButtonIds()) {
+      const mainButton = this.mainButtonsById[id] ?? null;
+
+      if (mainButton) {
+        mainButton.setColorBase(CommanderMenuUI.COLORS.BF.GREY_MID);
+        mainButton.setAlphaBase(0.85);
+      }
+
+      const subButtons = this.subButtonsByMainId[id] ?? [];
+
+      for (const subButton of subButtons) {
+        subButton.hide();
+      }
+    }
+  }
+
+  public show(): void {
+    this.visibleValue = true;
+
+    this.root.show();
+
+    for (const id of this.getMainButtonIds()) {
+      this.mainButtonsById[id]?.show();
+    }
+
+    if (this.selectedMainButtonId) {
+      this.showSubButtonsFor(this.selectedMainButtonId);
+      return;
+    }
+
+    this.hideAllSubButtons();
+  }
+
+  public hide(): void {
+    this.visibleValue = false;
+
+    this.root.hide();
+
+    for (const id of this.getMainButtonIds()) {
+      this.mainButtonsById[id]?.hide();
+
+      const subButtons = this.subButtonsByMainId[id] ?? [];
+      for (const subButton of subButtons) {
+        subButton.hide();
+      }
+    }
+  }
+
+  public toggle(): void {
+    if (this.visibleValue) {
+      this.hide();
+      return;
+    }
+
+    this.show();
+  }
+
+  public destroy(): void {
+    const playerId = Player.GetId(this.receiver);
+
+    this.root.destroy();
+
+    if (playerId !== null) {
+      CommanderMenuUI.instanceByPlayerId[playerId] = null;
+    }
+  }
+
+  private getMainButtonIds(): string[] {
+    const ids: string[] = [];
+
+    for (const definition of this.definitions) {
+      ids.push(definition.id);
+    }
+
+    return ids;
+  }
+}
+
+export class CommanderViewUI {
+  private static readonly COLORS = UITheme.colors;
+
+  private static readonly layout = {
+    centerSize: 20,
+    topLineLength: 400,
+    lineLength: 4000,
+    gap: 20,
+    lineThickness: 1,
+  };
+
+  private static instanceByPlayerId: Record<number, CommanderViewUI | null> =
+    {};
+
+  public readonly root: UI.Container;
+
+  private readonly receiver: mod.Player;
+  private readonly playerId: number;
+
+  private readonly verticalTopLine: UI.Container;
+  private readonly verticalBottomLine: UI.Container;
+  private readonly horizontalRightLine: UI.Container;
+  private readonly horizontalLeftLine: UI.Container;
+
+  public constructor(receiver: mod.Player) {
+    UITheme.Init();
+
+    const playerId = Player.GetId(receiver);
+    if (playerId === null) {
+      throw new Error("CommanderViewUI constructor received invalid player");
+    }
+
+    this.receiver = receiver;
+    this.playerId = playerId;
+
+    this.root = new UI.Container(
+      {
+        x: 0,
+        y: 0,
+        width: CommanderViewUI.layout.centerSize,
+        height: CommanderViewUI.layout.centerSize,
+        anchor: mod.UIAnchor.Center,
+        bgFill: mod.UIBgFill.OutlineThin,
+        bgColor: CommanderViewUI.COLORS.WHITE,
+        bgAlpha: 0.6,
+        visible: true,
+        depth: mod.UIDepth.AboveGameUI,
+      },
+      receiver,
+    );
+
+    this.verticalTopLine = new UI.Container(
+      {
+        parent: this.root,
+        x: 0,
+        y:
+          -CommanderViewUI.layout.gap -
+          CommanderViewUI.layout.topLineLength / 2,
+        width: CommanderViewUI.layout.lineThickness,
+        height: CommanderViewUI.layout.topLineLength,
+        anchor: mod.UIAnchor.Center,
+        bgFill: mod.UIBgFill.Solid,
+        bgColor: CommanderViewUI.COLORS.BF.GREY_LIGHT,
+        bgAlpha: 0.8,
+        visible: true,
+        depth: mod.UIDepth.AboveGameUI,
+      },
+      receiver,
+    );
+
+    this.verticalBottomLine = new UI.Container(
+      {
+        parent: this.root,
+        x: 0,
+        y: CommanderViewUI.layout.gap + CommanderViewUI.layout.lineLength / 2,
+        width: CommanderViewUI.layout.lineThickness,
+        height: CommanderViewUI.layout.lineLength,
+        anchor: mod.UIAnchor.Center,
+        bgFill: mod.UIBgFill.Solid,
+        bgColor: CommanderViewUI.COLORS.BF.GREY_LIGHT,
+        bgAlpha: 0.8,
+        visible: true,
+        depth: mod.UIDepth.AboveGameUI,
+      },
+      receiver,
+    );
+
+    this.horizontalRightLine = new UI.Container(
+      {
+        parent: this.root,
+        x: CommanderViewUI.layout.gap + CommanderViewUI.layout.lineLength / 2,
+        y: 0,
+        width: CommanderViewUI.layout.lineLength,
+        height: CommanderViewUI.layout.lineThickness,
+        anchor: mod.UIAnchor.Center,
+        bgFill: mod.UIBgFill.Solid,
+        bgColor: CommanderViewUI.COLORS.BF.GREY_LIGHT,
+        bgAlpha: 0.8,
+        visible: true,
+        depth: mod.UIDepth.AboveGameUI,
+      },
+      receiver,
+    );
+
+    this.horizontalLeftLine = new UI.Container(
+      {
+        parent: this.root,
+        x: -CommanderViewUI.layout.gap - CommanderViewUI.layout.lineLength / 2,
+        y: 0,
+        width: CommanderViewUI.layout.lineLength,
+        height: CommanderViewUI.layout.lineThickness,
+        anchor: mod.UIAnchor.Center,
+        bgFill: mod.UIBgFill.Solid,
+        bgColor: CommanderViewUI.COLORS.BF.GREY_LIGHT,
+        bgAlpha: 0.8,
+        visible: true,
+        depth: mod.UIDepth.AboveGameUI,
+      },
+      receiver,
+    );
+
+    CommanderViewUI.instanceByPlayerId[this.playerId] = this;
+    Player.GetOrCreate(receiver);
+  }
+
+  public static ShowOrCreate(receiver: mod.Player): CommanderViewUI | null {
+    const playerId = Player.GetId(receiver);
+    if (playerId === null) return null;
+
+    const existing = CommanderViewUI.instanceByPlayerId[playerId] ?? null;
+    if (existing) {
+      existing.show();
+      return existing;
+    }
+
+    return new CommanderViewUI(receiver);
+  }
+
+  public static Get(receiver: mod.Player): CommanderViewUI | null {
+    const playerId = Player.GetId(receiver);
+    if (playerId === null) return null;
+
+    return CommanderViewUI.instanceByPlayerId[playerId] ?? null;
+  }
+
+  public static GetByPlayerId(playerId: number): CommanderViewUI | null {
+    return CommanderViewUI.instanceByPlayerId[playerId] ?? null;
+  }
+
+  public static Show(receiver: mod.Player): void {
+    CommanderViewUI.ShowOrCreate(receiver)?.show();
+  }
+
+  public static Hide(receiver: mod.Player): void {
+    CommanderViewUI.Get(receiver)?.hide();
+  }
+
+  public static Toggle(receiver: mod.Player): void {
+    const instance = CommanderViewUI.ShowOrCreate(receiver);
+    if (!instance) return;
+
+    instance.toggle();
+  }
+
+  public static Destroy(receiver: mod.Player): void {
+    const playerId = Player.GetId(receiver);
+    if (playerId === null) return;
+
+    CommanderViewUI.DestroyByPlayerId(playerId);
+  }
+
+  public static DestroyByPlayerId(playerId: number): void {
+    const instance = CommanderViewUI.instanceByPlayerId[playerId] ?? null;
+    if (!instance) return;
+
+    instance.destroy();
+    CommanderViewUI.instanceByPlayerId[playerId] = null;
+  }
+
+  public show(): void {
+    this.root.show();
+  }
+
+  public hide(): void {
+    this.root.hide();
+  }
+
+  public toggle(): void {
+    if (this.root.visible) {
+      this.hide();
+      return;
+    }
+
+    this.show();
+  }
+
+  public destroy(): void {
+    this.root.destroy();
+    CommanderViewUI.instanceByPlayerId[this.playerId] = null;
+  }
+
+  public getReceiver(): mod.Player {
+    return this.receiver;
+  }
+
+  public getPlayerId(): number {
+    return this.playerId;
+  }
+}

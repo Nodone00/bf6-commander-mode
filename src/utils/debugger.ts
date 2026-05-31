@@ -1,8 +1,8 @@
 export namespace Logger {
   export enum DebugLevel {
+    None,
     Error,
     Event,
-    None,
   }
 
   let debugLevel = DebugLevel.Error;
@@ -20,7 +20,7 @@ export namespace Logger {
     message: string,
     errorNumber: number,
   ): Promise<void> {
-    if (GetDebugLevel() > DebugLevel.Error) return;
+    if (GetDebugLevel() < DebugLevel.Error) return;
 
     let callerTrace = "at <unknown>";
 
@@ -40,7 +40,7 @@ export namespace Logger {
 
     for (let i = 0; i < 10; i++) {
       mod.DisplayHighlightedWorldLogMessage(
-        mod.Message(mod.stringkeys.errorLogger.Error, errorNumber),
+        mod.Message(mod.stringkeys.errorLogger.error, errorNumber),
       );
       await mod.Wait(0.5);
     }

@@ -1,12 +1,27 @@
 import { V3, Vector } from "../utils/vector-math";
 import { SFX } from "../sound/sfx-spawner";
-import { Teams } from "../teams/teams";
+import { Teams, TeamsManager } from "../teams/teams";
 import { CapturePoint } from "../capturepoint/capturepoint";
 import { CapturePointManager } from "../capturepoint/capturepoint-manager";
+import {
+  CommanderMenuUI,
+  CommanderInfoUI,
+  CommanderViewUI,
+} from "../ui/ui-commander";
+import { Logger } from "../utils/debugger";
+import { PlayerStates } from "./player-helpers";
+import { CommanderManager } from "../commander/core";
+import { COMMANDER_SPAWN_MODE } from "../main";
 
 export interface PlayerCaptureState {
   isOnPoint: boolean;
   currentPointId: number | null;
+}
+
+interface CommanderPlayerState {
+  isCommander: boolean;
+  controlRoomPosition: V3 | null;
+  commanderMenuLocked: boolean;
 }
 
 enum CaptureSFXType {
@@ -25,6 +40,8 @@ export class Player {
     currentPointId: null,
   };
 
+  private commanderState: CommanderPlayerState | null = null;
+
   private captureSFXRunId = 0;
   private capturingFriendlySFX: mod.SFX | null = null;
   private capturingEnemySFX: mod.SFX | null = null;
@@ -35,6 +52,11 @@ export class Player {
   public constructor(playerObject: mod.Player, playerId: number) {
     this.playerId = playerId;
     this.playerObject = playerObject;
+    this.commanderState = {
+      isCommander: false,
+      controlRoomPosition: null,
+      commanderMenuLocked: false,
+    };
   }
 
   public static GetId(player: mod.Player): number | null {
@@ -89,6 +111,10 @@ export class Player {
 
     existing.DestroySFX();
 
+    if (existing.commanderState?.isCommander) {
+      existing.SetIsCommander(false);
+    }
+
     delete Player.registry[playerId];
   }
 
@@ -97,6 +123,89 @@ export class Player {
   public OnDeath(): void {
     this.ResetCaptureState();
     this.StopCapturingSFX();
+    CapturePointManager.DestroyCaptureAreaFlagForPlayerId(this.playerId);
+  }
+
+  // Commander
+
+  public SetIsCommander(isCommander: boolean): void {
+    const playerIsAlreadyCommander = this.GetIsCommander();
+
+    if (isCommander && playerIsAlreadyCommander) {
+      PlayerStates.GivePortalGadget(this.playerObject);
+      CommanderViewUI.ShowOrCreate(this.playerObject);
+      if (COMMANDER_SPAWN_MODE === "camera") {
+        CommanderManager.Set(this.playerObject);
+      }
+      return;
+    }
+
+    const playerTeam = mod.GetTeam(this.playerObject);
+    const teamHasCommander =
+      TeamsManager.Get(playerTeam)?.commanderPlayerId !== null;
+
+    if (teamHasCommander && isCommander) {
+      Logger.NewError(
+        "Player.SetIsCommander",
+        `Cannot set player ${this.playerId} as commander because their team already has a commander.`,
+        3,
+      );
+      return;
+    }
+
+    if (this.commanderState) {
+      this.commanderState.isCommander = isCommander;
+    }
+
+    TeamsManager.SetCommanderPlayerId(
+      mod.GetTeam(this.playerObject),
+      isCommander ? this.playerId : null,
+    );
+
+    if (isCommander) {
+      PlayerStates.GivePortalGadget(this.playerObject);
+      CommanderViewUI.ShowOrCreate(this.playerObject);
+    } else {
+      if (this.commanderState) {
+        this.commanderState.controlRoomPosition = null;
+      }
+      PlayerStates.RemovePortalGadget(this.playerObject);
+      CommanderMenuUI.DestroyByPlayerId(this.playerId);
+      CommanderViewUI.DestroyByPlayerId(this.playerId);
+      mod.UndeployPlayer(this.playerObject);
+      mod.SetCameraTypeForPlayer(this.playerObject, mod.Cameras.FirstPerson);
+    }
+
+    CommanderInfoUI.UpdateForAllTeams();
+
+    if (COMMANDER_SPAWN_MODE === "camera") {
+      CommanderManager.Set(this.playerObject);
+    }
+    return;
+  }
+
+  public SetCommanderMenuLocked(locked: boolean): void {
+    if (this.commanderState) {
+      this.commanderState.commanderMenuLocked = locked;
+    }
+  }
+
+  public GetIsCommanderMenuLocked(): boolean {
+    return this.commanderState?.commanderMenuLocked ?? false;
+  }
+
+  public SetCommanderControlRoomPosition(pos: V3): void {
+    if (this.commanderState) {
+      this.commanderState.controlRoomPosition = pos;
+    }
+  }
+
+  public GetCommanderControlRoomPosition(): V3 | null {
+    return this.commanderState?.controlRoomPosition ?? null;
+  }
+
+  public GetIsCommander(): boolean {
+    return this.commanderState?.isCommander ?? false;
   }
 
   // Capture Point

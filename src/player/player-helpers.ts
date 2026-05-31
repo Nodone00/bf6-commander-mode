@@ -14,7 +14,6 @@ export namespace PlayerStates {
   export const IsFiring = "IsFiring";
   export const IsAiming = "IsAiming";
   export const IsInteracting = "IsInteracting";
-
   export const Position = "Position";
   export const EyePosition = "EyePosition";
   export const FacingDirection = "FacingDirection";
@@ -71,6 +70,10 @@ export namespace PlayerStates {
 
   // General Snapshot Getter
 
+  /**
+   * @param request specify which states to include in the snapshot. Includes: IsAI, IsAlive, IsDead, IsManDown, IsInWater, IsJumping, IsCrouching, IsSprinting, IsProne, IsFiring, IsAiming, IsInteracting, Position, EyePosition, FacingDirection, LinearVelocity
+   * @param checkIfDeployed if true, will check if the player is deployed.
+   */
   export function GetStateSnapshot(
     player: mod.Player,
     request: PlayerStateSnapshotRequest,
@@ -357,17 +360,17 @@ export namespace PlayerStates {
   export function RemoveAllEquipment(player: mod.Player): void {
     if (!PlayerStates.IsDeployed(player)) return;
 
-    mod.RemoveEquipment(player, mod.InventorySlots.Callins);
-    mod.RemoveEquipment(player, mod.InventorySlots.ClassGadget);
-    mod.RemoveEquipment(player, mod.InventorySlots.GadgetOne);
-    mod.RemoveEquipment(player, mod.InventorySlots.GadgetTwo);
-    mod.RemoveEquipment(player, mod.InventorySlots.MeleeWeapon);
     mod.RemoveEquipment(player, mod.InventorySlots.PrimaryWeapon);
     mod.RemoveEquipment(player, mod.InventorySlots.SecondaryWeapon);
     mod.RemoveEquipment(player, mod.InventorySlots.Throwable);
+    mod.RemoveEquipment(player, mod.InventorySlots.GadgetOne);
+    mod.RemoveEquipment(player, mod.InventorySlots.GadgetTwo);
+    mod.RemoveEquipment(player, mod.InventorySlots.ClassGadget);
+    mod.RemoveEquipment(player, mod.InventorySlots.Callins);
+    mod.RemoveEquipment(player, mod.InventorySlots.MeleeWeapon);
   }
 
-  export function GivePortalGadget(player: mod.Player): void {
+  export async function GivePortalGadget(player: mod.Player): Promise<void> {
     if (!PlayerStates.IsDeployed(player)) return;
 
     PlayerStates.RemoveAllEquipment(player);
@@ -383,6 +386,8 @@ export namespace PlayerStates {
       mod.Weapons.Sidearm_ES_57,
       mod.InventorySlots.SecondaryWeapon,
     );
+
+    await mod.Wait(0.1);
 
     mod.ForceSwitchInventory(player, mod.InventorySlots.GadgetOne);
   }

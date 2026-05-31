@@ -2,9 +2,12 @@ import { UI } from "./ui";
 import { UITheme } from "./ui-theme";
 import { Teams } from "../teams/teams";
 
-export namespace UIComponents_Commander {
-  export type ComponentReceiver = mod.Player | mod.Team;
+export enum ObjectiveFlagShapeType {
+  Circle = "circle",
+  Square = "square",
+}
 
+export namespace UIComponents_Commander {
   const COLORS = UITheme.colors;
   const ALPHA = UITheme.alpha;
   const FONT_SIZE = UITheme.fontSize;
@@ -70,10 +73,7 @@ export namespace UIComponents_Commander {
     private readonly height: number;
     private progressValue: number;
 
-    public constructor(
-      params: ProgressBarButtonParams,
-      receiver?: ComponentReceiver,
-    ) {
+    public constructor(params: ProgressBarButtonParams, receiver?: mod.Player) {
       this.width = params.width;
       this.height = params.height;
       this.progressValue = ProgressBarButton.Clamp01(params.progress ?? 0);
@@ -209,13 +209,6 @@ export namespace UIComponents_Commander {
 }
 
 export namespace UIComponents_Score {
-  export type ComponentReceiver = mod.Player | mod.Team;
-
-  export enum ObjectiveFlagShapeType {
-    Circle = "circle",
-    Square = "square",
-  }
-
   export interface ObjectiveFlagParams {
     teamId: number;
 
@@ -275,10 +268,10 @@ export namespace UIComponents_Score {
 
     private static rootSize = 45;
 
-    public constructor(
-      params: ObjectiveFlagParams,
-      receiver?: ComponentReceiver,
-    ) {
+    private normalSquareBgColor: mod.Vector = COLORS.BF.BLUE_DARK;
+    private normalInnerCircleColor: mod.Vector = COLORS.BLACK;
+
+    public constructor(params: ObjectiveFlagParams, receiver?: mod.Player) {
       this.teamId = params.teamId;
       this.x = params.x;
       this.y = params.y;
@@ -319,7 +312,7 @@ export namespace UIComponents_Score {
           anchor: mod.UIAnchor.Center,
           bgFill: mod.UIBgFill.Solid,
           bgColor: params.squareColor ?? COLORS.BF.BLUE_DARK,
-          bgAlpha: params.squareAlpha ?? 0.5,
+          bgAlpha: params.squareAlpha ?? 0.6,
           depth: depth,
           showOutline: true,
           outlineColor: params.outlineColor ?? COLORS.BF.BLUE_BRIGHT,
@@ -534,8 +527,8 @@ export namespace UIComponents_Score {
     }
 
     public async flashCaptured(): Promise<void> {
-      const normalSquareBgColor = this.square.bgColor;
-      const normalInnerCircleColor = this.innerCircle.textColor;
+      const normalSquareBgColor = this.normalSquareBgColor;
+      const normalInnerCircleColor = this.normalInnerCircleColor;
 
       await this.animateFillFlash(
         [normalSquareBgColor, COLORS.WHITE],
@@ -590,13 +583,15 @@ export namespace UIComponents_Score {
       to: mod.Vector,
       t: number,
     ): mod.Vector {
+      const clampedT = Math.max(0, Math.min(1, t));
+
       return mod.CreateVector(
         mod.XComponentOf(from) +
-          (mod.XComponentOf(to) - mod.XComponentOf(from)) * t,
+          (mod.XComponentOf(to) - mod.XComponentOf(from)) * clampedT,
         mod.YComponentOf(from) +
-          (mod.YComponentOf(to) - mod.YComponentOf(from)) * t,
+          (mod.YComponentOf(to) - mod.YComponentOf(from)) * clampedT,
         mod.ZComponentOf(from) +
-          (mod.ZComponentOf(to) - mod.ZComponentOf(from)) * t,
+          (mod.ZComponentOf(to) - mod.ZComponentOf(from)) * clampedT,
       );
     }
 
@@ -618,17 +613,31 @@ export namespace UIComponents_Score {
     }
 
     public static UpdateLayout(): void {
-      const flagCount = this.objectiveFlags.length;
-      const flagSpacing = ObjectiveFlag.rootSize;
+      ObjectiveFlag.UpdateLayoutForTeam(Teams.Team1Id);
+      ObjectiveFlag.UpdateLayoutForTeam(Teams.Team2Id);
+    }
 
+    private static UpdateLayoutForTeam(teamId: number): void {
+      const flags: ObjectiveFlag[] = [];
+
+      for (const flag of ObjectiveFlag.objectiveFlags) {
+        if (flag.teamId === teamId) {
+          flags.push(flag);
+        }
+      }
+
+      const flagCount = flags.length;
+      if (flagCount === 0) return;
+
+      const flagSpacing = ObjectiveFlag.rootSize;
       const startX = -((flagCount - 1) * flagSpacing) / 2;
 
       for (let i = 0; i < flagCount; i++) {
         const xPos = startX + i * flagSpacing;
 
-        this.objectiveFlags[i].root.setPosition({
+        flags[i].root.setPosition({
           x: xPos,
-          y: this.objectiveFlags[i].y,
+          y: flags[i].y,
         });
       }
     }
@@ -637,16 +646,22 @@ export namespace UIComponents_Score {
       if (ownerId === Teams.NeutralId) {
         this.setShape(ObjectiveFlagShapeType.Square);
 
-        this.square.setBgColor(COLORS.BF.GREY_DARK);
-        this.square.setOutlineColor(COLORS.BF.GREY_LIGHT);
-        this.outerCircle.setTextColor(COLORS.BF.GREY_LIGHT);
-        this.label.setTextColor(COLORS.BF.GREY_LIGHT);
+        this.normalSquareBgColor = COLORS.BF.GREY_DARK;
+        this.normalInnerCircleColor = COLORS.BLACK;
+
+        this.square.setBgColor(COLORS.BF.GREY_MID);
+        this.square.setOutlineColor(COLORS.BF.GREY_MID_LIGHT);
+        this.outerCircle.setTextColor(COLORS.BF.GREY_MID_LIGHT);
+        this.label.setTextColor(COLORS.WHITE);
 
         return this;
       }
 
       if (ownerId === this.teamId) {
         this.setShape(ObjectiveFlagShapeType.Circle);
+
+        this.normalSquareBgColor = COLORS.BF.BLUE_DARK;
+        this.normalInnerCircleColor = COLORS.BLACK;
 
         this.square.setBgColor(COLORS.BF.BLUE_DARK);
         this.square.setOutlineColor(COLORS.BF.BLUE_BRIGHT);
@@ -657,6 +672,9 @@ export namespace UIComponents_Score {
       }
 
       this.setShape(ObjectiveFlagShapeType.Square);
+
+      this.normalSquareBgColor = COLORS.BF.RED_DARK;
+      this.normalInnerCircleColor = COLORS.BLACK;
 
       this.square.setBgColor(COLORS.BF.RED_DARK);
       this.square.setOutlineColor(COLORS.BF.RED_BRIGHT);
@@ -682,6 +700,462 @@ export namespace UIComponents_Score {
         this.square.hide();
         this.outerCircle.show();
         this.innerCircle.show();
+        return;
+      }
+
+      this.outerCircle.hide();
+      this.innerCircle.hide();
+      this.square.show();
+    }
+  }
+}
+
+export namespace UIComponents_CaptureArea {
+  export interface CaptureAreaFlagParams {
+    teamId: number;
+    letter: string;
+    name?: string;
+    visible?: boolean;
+    depth?: mod.UIDepth;
+  }
+
+  export class Flag {
+    public readonly teamId: number;
+    public readonly root: UI.Container;
+    public readonly letterLabel: UI.Text;
+    public readonly stateLabel: UI.Text;
+
+    private readonly square: UI.Container;
+    private readonly outerCircle: UI.Text;
+    private readonly innerCircle: UI.Text;
+
+    private readonly captureProgressFill: UI.Container;
+
+    private letterValue: string;
+    private shapeValue: ObjectiveFlagShapeType;
+    private visibleValue: boolean;
+
+    private static readonly rootSize = 100;
+    private static readonly squareSize = 60;
+    private static readonly outerCircleSize = 72;
+    private static readonly innerCircleSize = 66;
+    private static readonly letterLabelSize = 36;
+    private static readonly stateLabelSize = 16;
+
+    private normalSquareBgColor: mod.Vector = UITheme.colors.BF.BLUE_DARK;
+    private normalInnerCircleColor: mod.Vector = UITheme.colors.BLACK;
+
+    public constructor(params: CaptureAreaFlagParams, receiver: mod.Player) {
+      this.teamId = params.teamId;
+      this.letterValue = params.letter;
+      this.shapeValue = ObjectiveFlagShapeType.Square;
+      this.visibleValue = params.visible ?? false;
+
+      const depth = params.depth ?? mod.UIDepth.AboveGameUI;
+
+      this.root = new UI.Container(
+        {
+          name: params.name ?? "capture_area_flag_root",
+          x: 0,
+          y: 120,
+          width: Flag.rootSize,
+          height: Flag.rootSize,
+          anchor: mod.UIAnchor.TopCenter,
+          bgFill: mod.UIBgFill.None,
+          depth: depth,
+          showOutline: false,
+          visible: this.visibleValue,
+        },
+        receiver,
+      );
+
+      this.square = new UI.Container(
+        {
+          parent: this.root,
+          name: params.name ? `${params.name}_square` : "capture_area_square",
+          x: 0,
+          y: 0,
+          width: Flag.squareSize,
+          height: Flag.squareSize,
+          anchor: mod.UIAnchor.Center,
+          bgFill: mod.UIBgFill.Solid,
+          bgColor: UITheme.colors.BF.GREY_MID,
+          bgAlpha: 0.7,
+          depth: depth,
+          showOutline: true,
+          outlineThickness: mod.UIBgFill.OutlineThin,
+          outlineColor: UITheme.colors.BF.GREY_MID_LIGHT,
+          outlineAlpha: 0.9,
+          visible: this.visibleValue,
+        },
+        receiver,
+      );
+
+      this.captureProgressFill = new UI.Container(
+        {
+          parent: this.square,
+          name: params.name
+            ? `${params.name}_capture_progress_fill`
+            : "capture_area_progress_fill",
+          x: 0,
+          y: 0,
+          width: Flag.squareSize,
+          height: 0,
+          anchor: mod.UIAnchor.BottomCenter,
+          bgFill: mod.UIBgFill.Solid,
+          bgColor: UITheme.colors.WHITE,
+          bgAlpha: 0.6,
+          depth: depth,
+          showOutline: false,
+          visible: false,
+        },
+        receiver,
+      );
+
+      this.outerCircle = new UI.Text(
+        {
+          parent: this.root,
+          name: params.name
+            ? `${params.name}_outer_circle`
+            : "capture_area_outer_circle",
+          x: 0,
+          y: 0,
+          width: Flag.rootSize,
+          height: Flag.rootSize,
+          anchor: mod.UIAnchor.Center,
+          textSize: Flag.outerCircleSize,
+          textAlpha: 0.55,
+          textColor: UITheme.colors.BF.BLUE_BRIGHT,
+          textAnchor: mod.UIAnchor.Center,
+          message: mod.Message(mod.stringkeys.score.circle),
+          visible: false,
+          depth: depth,
+        },
+        receiver,
+      );
+
+      this.innerCircle = new UI.Text(
+        {
+          parent: this.root,
+          name: params.name
+            ? `${params.name}_inner_circle`
+            : "capture_area_inner_circle",
+          x: 0,
+          y: 0,
+          width: Flag.rootSize,
+          height: Flag.rootSize,
+          anchor: mod.UIAnchor.Center,
+          textSize: Flag.innerCircleSize,
+          textAlpha: 0.55,
+          textColor: UITheme.colors.BLACK,
+          textAnchor: mod.UIAnchor.Center,
+          message: mod.Message(mod.stringkeys.score.circle),
+          visible: false,
+          depth: depth,
+        },
+        receiver,
+      );
+
+      this.letterLabel = new UI.Text(
+        {
+          parent: this.root,
+          name: params.name ? `${params.name}_label` : "capture_area_label",
+          x: 0,
+          y: 0,
+          width: Flag.rootSize,
+          height: Flag.rootSize,
+          anchor: mod.UIAnchor.Center,
+          textAnchor: mod.UIAnchor.Center,
+          textSize: Flag.letterLabelSize,
+          textAlpha: 1,
+          textColor: UITheme.colors.WHITE,
+          message: Flag.GetMessageForLetter(params.letter),
+          visible: this.visibleValue,
+          depth: depth,
+        },
+        receiver,
+      );
+
+      this.stateLabel = new UI.Text(
+        {
+          parent: this.root,
+          name: params.name
+            ? `${params.name}_state_label`
+            : "capture_area_state_label",
+          x: 0,
+          y: -5,
+          width: 200,
+          height: 30,
+          anchor: mod.UIAnchor.BottomCenter,
+          textAnchor: mod.UIAnchor.Center,
+          textSize: Flag.stateLabelSize,
+          textAlpha: 0.8,
+          textColor: UITheme.colors.WHITE,
+          message: mod.Message(mod.stringkeys.capturingState.capturing),
+          visible: this.visibleValue,
+          depth: depth,
+        },
+        receiver,
+      );
+
+      this.applyOwnerState(Teams.NeutralId);
+      this.applyShapeVisibility();
+    }
+
+    private static GetMessageForLetter(letter: string): mod.Message {
+      switch (letter) {
+        case "A":
+          return mod.Message(mod.stringkeys.score.flagA);
+        case "B":
+          return mod.Message(mod.stringkeys.score.flagB);
+        case "C":
+          return mod.Message(mod.stringkeys.score.flagC);
+        case "D":
+          return mod.Message(mod.stringkeys.score.flagD);
+        case "E":
+          return mod.Message(mod.stringkeys.score.flagE);
+        default:
+          return mod.Message(mod.stringkeys.score.flagA);
+      }
+    }
+
+    public setLetter(value: string): this {
+      this.letterValue = value;
+      this.letterLabel.setMessage(Flag.GetMessageForLetter(value));
+      return this;
+    }
+
+    public getLetter(): string {
+      return this.letterValue;
+    }
+
+    public setShape(value: ObjectiveFlagShapeType): this {
+      if (this.shapeValue === value) return this;
+
+      this.shapeValue = value;
+      this.applyShapeVisibility();
+
+      return this;
+    }
+
+    public show(): this {
+      this.visibleValue = true;
+
+      this.root.show();
+      this.letterLabel.show();
+      this.stateLabel.show();
+      this.applyShapeVisibility();
+
+      return this;
+    }
+
+    public hide(): this {
+      this.visibleValue = false;
+
+      this.root.hide();
+      this.square.hide();
+      this.outerCircle.hide();
+      this.innerCircle.hide();
+      this.letterLabel.hide();
+      this.stateLabel.hide();
+      this.captureProgressFill.hide();
+
+      return this;
+    }
+
+    public applyOwnerState(ownerId: number): this {
+      this.captureProgressFill.hide();
+
+      if (ownerId === this.teamId) {
+        this.setShape(ObjectiveFlagShapeType.Circle);
+
+        this.normalSquareBgColor = UITheme.colors.BF.BLUE_DARK;
+        this.normalInnerCircleColor = UITheme.colors.BLACK;
+
+        this.square.setBgColor(UITheme.colors.BF.BLUE_DARK);
+        this.square.setOutlineColor(UITheme.colors.BF.BLUE_BRIGHT);
+        this.outerCircle.setTextColor(UITheme.colors.BF.BLUE_BRIGHT);
+        this.innerCircle.setTextColor(UITheme.colors.BLACK);
+        this.letterLabel.setTextColor(UITheme.colors.BF.BLUE_BRIGHT);
+
+        this.stateLabel.setMessage(
+          mod.Message(mod.stringkeys.capturingState.defending),
+        );
+
+        return this;
+      }
+
+      this.setShape(ObjectiveFlagShapeType.Square);
+
+      if (ownerId === Teams.NeutralId) {
+        this.normalSquareBgColor = UITheme.colors.BF.GREY_DARK;
+        this.normalInnerCircleColor = UITheme.colors.BLACK;
+
+        this.square.setBgColor(UITheme.colors.BF.GREY_MID);
+        this.square.setOutlineColor(UITheme.colors.BF.GREY_MID_LIGHT);
+        this.outerCircle.setTextColor(UITheme.colors.BF.GREY_MID_LIGHT);
+        this.innerCircle.setTextColor(UITheme.colors.BLACK);
+        this.letterLabel.setTextColor(UITheme.colors.WHITE);
+
+        return this;
+      }
+
+      this.normalSquareBgColor = UITheme.colors.BF.RED_DARK;
+      this.normalInnerCircleColor = UITheme.colors.BLACK;
+
+      this.square.setBgColor(UITheme.colors.BF.RED_DARK);
+      this.square.setOutlineColor(UITheme.colors.BF.RED_BRIGHT);
+      this.outerCircle.setTextColor(UITheme.colors.BF.RED_BRIGHT);
+      this.innerCircle.setTextColor(UITheme.colors.BLACK);
+      this.letterLabel.setTextColor(UITheme.colors.BF.RED_BRIGHT);
+
+      return this;
+    }
+
+    public async flashCaptured(): Promise<void> {
+      const normalSquareBgColor = this.normalSquareBgColor;
+      const normalInnerCircleColor = this.normalInnerCircleColor;
+
+      await this.animateFillFlash(
+        [normalSquareBgColor, UITheme.colors.WHITE],
+        [normalInnerCircleColor, UITheme.colors.WHITE],
+        0.2,
+      );
+
+      await this.animateFillFlash(
+        [UITheme.colors.WHITE, normalSquareBgColor],
+        [UITheme.colors.WHITE, normalInnerCircleColor],
+        1,
+      );
+    }
+
+    private flashTransitionId = 0;
+
+    private async animateFillFlash(
+      squareBgColor: [mod.Vector, mod.Vector],
+      innerCircleColor: [mod.Vector, mod.Vector],
+      duration: number,
+    ): Promise<void> {
+      const transitionId = ++this.flashTransitionId;
+      const step = 0.033;
+
+      let elapsed = 0;
+
+      while (elapsed < duration) {
+        if (transitionId !== this.flashTransitionId) return;
+
+        const t = elapsed / duration;
+
+        this.square.setBgColor(
+          Flag.LerpColor(squareBgColor[0], squareBgColor[1], t),
+        );
+
+        this.innerCircle.setTextColor(
+          Flag.LerpColor(innerCircleColor[0], innerCircleColor[1], t),
+        );
+
+        await mod.Wait(step);
+        elapsed += step;
+      }
+
+      if (transitionId !== this.flashTransitionId) return;
+
+      this.square.setBgColor(squareBgColor[1]);
+      this.innerCircle.setTextColor(innerCircleColor[1]);
+    }
+
+    private static LerpColor(
+      from: mod.Vector,
+      to: mod.Vector,
+      t: number,
+    ): mod.Vector {
+      const clampedT = Math.max(0, Math.min(1, t));
+
+      return mod.CreateVector(
+        mod.XComponentOf(from) +
+          (mod.XComponentOf(to) - mod.XComponentOf(from)) * clampedT,
+        mod.YComponentOf(from) +
+          (mod.YComponentOf(to) - mod.YComponentOf(from)) * clampedT,
+        mod.ZComponentOf(from) +
+          (mod.ZComponentOf(to) - mod.ZComponentOf(from)) * clampedT,
+      );
+    }
+
+    public setCaptureProgress(
+      progress: number,
+      isActivelyCapturing: boolean,
+      ownerId: number,
+    ): this {
+      if (!isActivelyCapturing) {
+        this.applyOwnerState(ownerId);
+        this.show();
+        this.captureProgressFill.hide();
+        return this;
+      }
+
+      if (ownerId === this.teamId) {
+        this.captureProgressFill.hide();
+
+        this.setShape(ObjectiveFlagShapeType.Circle);
+        this.outerCircle.setTextColor(UITheme.colors.BF.BLUE_BRIGHT);
+        this.innerCircle.setTextColor(UITheme.colors.BLACK);
+        this.letterLabel.setTextColor(UITheme.colors.BF.BLUE_BRIGHT);
+
+        this.stateLabel.setMessage(
+          mod.Message(mod.stringkeys.capturingState.defending),
+        );
+
+        this.show();
+        return this;
+      }
+
+      this.setShape(ObjectiveFlagShapeType.Square);
+
+      if (ownerId === Teams.NeutralId) {
+        this.square.setBgColor(UITheme.colors.BF.GREY_MID);
+        this.square.setOutlineColor(UITheme.colors.BF.GREY_MID_LIGHT);
+        this.captureProgressFill.setBgColor(UITheme.colors.BF.BLUE_BRIGHT);
+        this.letterLabel.setTextColor(UITheme.colors.WHITE);
+      } else {
+        this.square.setBgColor(UITheme.colors.BF.RED_DARK);
+        this.square.setOutlineColor(UITheme.colors.BF.RED_BRIGHT);
+        this.captureProgressFill.setBgColor(UITheme.colors.BF.RED_BRIGHT);
+        this.letterLabel.setTextColor(UITheme.colors.WHITE);
+      }
+
+      this.stateLabel.setMessage(
+        mod.Message(mod.stringkeys.capturingState.capturing),
+      );
+
+      this.captureProgressFill.setSize({
+        width: Flag.squareSize,
+        height: Math.round(Flag.squareSize * progress),
+      });
+
+      this.show();
+      this.captureProgressFill.show();
+
+      return this;
+    }
+
+    public destroy(): void {
+      this.root.destroy();
+    }
+
+    private applyShapeVisibility(): void {
+      if (!this.visibleValue) {
+        this.square.hide();
+        this.outerCircle.hide();
+        this.innerCircle.hide();
+        this.captureProgressFill.hide();
+        return;
+      }
+
+      if (this.shapeValue === ObjectiveFlagShapeType.Circle) {
+        this.square.hide();
+        this.outerCircle.show();
+        this.innerCircle.show();
+        this.captureProgressFill.hide();
         return;
       }
 

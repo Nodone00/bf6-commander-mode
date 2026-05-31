@@ -188,6 +188,10 @@ export const V3 = {
     return Math.atan2(dx, dz); // radians
   },
 
+  ForwardFromYaw(yaw: number): V3 {
+    return V3.Normalize(V3.Create(Math.sin(yaw), 0, Math.cos(yaw)));
+  },
+
   PitchTowards(from: V3, to: V3): number {
     const dx = to.x - from.x;
     const dy = to.y - from.y;

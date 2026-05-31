@@ -2,27 +2,37 @@ import { CapturePointManager } from "../capturepoint/capturepoint-manager";
 import { Teams, TeamsManager } from "../teams/teams";
 import { Logger } from "../utils/debugger";
 import { RadioManager, RadioChannel, RadioBiome } from "../sound/radio-manager";
+import { ScoreUI } from "../ui/ui-score";
+import { GameTimerManager } from "../timer/time-manager";
 
 export class ScoreManager {
   private static isRunning = false;
   private static updateRate: number; // seconds
-  private static maxScore: number;
+  private static startingTickets: number;
 
   /**
    * @param updateRate Score refresh rate in seconds
-   * @param maxScore Maximum score before triggering score limit reached event
+   * @param startingTickets Starting tickets for each team
    */
-  public static Init(updateRate: number, maxScore: number): void {
+  public static Init(updateRate: number, startingTickets: number): void {
     ScoreManager.updateRate = updateRate;
-    ScoreManager.maxScore = maxScore;
+    ScoreManager.startingTickets = startingTickets;
 
     Logger.NewEvent(
       "ScoreManager.Init",
-      `Initializing with update rate: ${updateRate} seconds, max score: ${maxScore}`,
+      `Initializing with update rate: ${updateRate} seconds, starting tickets: ${startingTickets}`,
     );
 
     ScoreManager.StopLoop();
-    TeamsManager.ResetScore();
+    TeamsManager.ResetTickets();
+    ScoreManager.SetTickets(Teams.Team1Id, startingTickets);
+    ScoreManager.SetTickets(Teams.Team2Id, startingTickets);
+
+    ScoreUI.UpdateAllTickets(
+      ScoreManager.GetTickets(Teams.Team1Id),
+      ScoreManager.GetTickets(Teams.Team2Id),
+      ScoreManager.startingTickets,
+    );
 
     ScoreManager.StartLoop();
   }
@@ -53,87 +63,105 @@ export class ScoreManager {
     Logger.NewEvent("ScoreManager.StopLoop", "Stopped");
   }
 
-  public static GetScore(teamId: number): number {
-    return TeamsManager.GetScore(teamId);
+  public static GetTickets(teamId: number): number {
+    return TeamsManager.GetTickets(teamId);
   }
 
-  public static GetTeam1Score(): number {
-    return TeamsManager.GetScore(Teams.Team1Id);
+  public static GetTeam1Tickets(): number {
+    return TeamsManager.GetTickets(Teams.Team1Id);
   }
 
-  public static GetTeam2Score(): number {
-    return TeamsManager.GetScore(Teams.Team2Id);
+  public static GetTeam2Tickets(): number {
+    return TeamsManager.GetTickets(Teams.Team2Id);
   }
 
-  public static AddScore(teamId: number, amount: number): void {
-    TeamsManager.AddScore(teamId, amount);
+  public static RemoveTickets(teamId: number, amount: number): void {
+    TeamsManager.RemoveTickets(teamId, amount);
   }
 
-  public static SetScore(teamId: number, score: number): void {
-    TeamsManager.SetScore(teamId, score);
+  public static SetTickets(teamId: number, tickets: number): void {
+    TeamsManager.SetTickets(teamId, tickets);
   }
 
   private static Update(): void {
     const enabledPoints = CapturePointManager.GetEnabledPointsById();
     if (enabledPoints.size === 0) return;
 
-    let team1ScoreToAdd = 0;
-    let team2ScoreToAdd = 0;
+    let team1TicketsToSubstract = 0;
+    let team2TicketsToSubstract = 0;
 
     for (const point of enabledPoints.values()) {
       const ownerId = point.GetOwnerId();
 
-      const scoreToAdd = point.scorePerSecond * ScoreManager.updateRate;
+      const ticketsToSubstract =
+        point.ticketsBleedPerSecond * ScoreManager.updateRate;
 
       if (ownerId === Teams.Team1Id) {
-        team1ScoreToAdd += scoreToAdd;
+        team2TicketsToSubstract += ticketsToSubstract;
       } else if (ownerId === Teams.Team2Id) {
-        team2ScoreToAdd += scoreToAdd;
+        team1TicketsToSubstract += ticketsToSubstract;
       }
     }
 
-    if (team1ScoreToAdd <= 0 && team2ScoreToAdd <= 0) return;
+    if (team1TicketsToSubstract <= 0 && team2TicketsToSubstract <= 0) return;
 
-    if (team1ScoreToAdd > 0) {
-      ScoreManager.AddScore(Teams.Team1Id, team1ScoreToAdd);
+    if (team1TicketsToSubstract > 0) {
+      ScoreManager.RemoveTickets(Teams.Team1Id, team1TicketsToSubstract);
     }
 
-    if (team2ScoreToAdd > 0) {
-      ScoreManager.AddScore(Teams.Team2Id, team2ScoreToAdd);
+    if (team2TicketsToSubstract > 0) {
+      ScoreManager.RemoveTickets(Teams.Team2Id, team2TicketsToSubstract);
     }
 
-    const team1Score = ScoreManager.GetScore(Teams.Team1Id);
-    const team2Score = ScoreManager.GetScore(Teams.Team2Id);
+    const team1Tickets = ScoreManager.GetTickets(Teams.Team1Id);
+    const team2Tickets = ScoreManager.GetTickets(Teams.Team2Id);
+
+    ScoreUI.UpdateAllTickets(
+      team1Tickets,
+      team2Tickets,
+      ScoreManager.startingTickets,
+    );
 
     Logger.NewEvent(
       "ScoreManager.Update",
-      `Score updated: Team ${Teams.Team1Id} : ${team1Score} (+${team1ScoreToAdd}) / Team ${Teams.Team2Id} : ${team2Score} (+${team2ScoreToAdd})`,
+      `Score updated: Team ${Teams.Team1Id} : ${team1Tickets} (-${team1TicketsToSubstract}) / Team ${Teams.Team2Id} : ${team2Tickets} (-${team2TicketsToSubstract})`,
     );
 
-    if (team1Score >= ScoreManager.maxScore) {
-      ScoreManager.OnScoreLimitReached(Teams.Team1Id);
+    if (team1Tickets <= 0) {
+      ScoreManager.OnZeroTicketsReached(Teams.Team1Id);
       return;
     }
 
-    if (team2Score >= ScoreManager.maxScore) {
-      ScoreManager.OnScoreLimitReached(Teams.Team2Id);
+    if (team2Tickets <= 0) {
+      ScoreManager.OnZeroTicketsReached(Teams.Team2Id);
     }
   }
 
-  private static async OnScoreLimitReached(
-    winningTeamId: number,
+  private static async OnZeroTicketsReached(
+    losingTeamId: number,
   ): Promise<void> {
     Logger.NewEvent(
-      "ScoreManager.OnScoreLimitReached",
-      `Score limit reached by Team ${winningTeamId}`,
+      "ScoreManager.OnZeroTicketsReached",
+      `Zero tickets reached by Team ${losingTeamId}`,
     );
 
+    if (!ScoreManager.isRunning) return;
+
     this.StopLoop();
-    TeamsManager.SetScore(winningTeamId, ScoreManager.maxScore);
+    GameTimerManager.Stop();
+
+    const winningTeamId = Teams.GetOtherTeamId(losingTeamId) ?? -1;
+    ScoreManager.SetTickets(losingTeamId, 0);
+
+    ScoreUI.UpdateAllTickets(
+      ScoreManager.GetTickets(Teams.Team1Id),
+      ScoreManager.GetTickets(Teams.Team2Id),
+      ScoreManager.startingTickets,
+    );
 
     Logger.NewEvent(
-      "ScoreManager.OnScoreLimitReached",
-      `Final scores - Team ${winningTeamId}: ${ScoreManager.GetScore(winningTeamId)} / Team ${Teams.GetOtherTeamId(winningTeamId)}: ${ScoreManager.GetScore(Teams.GetOtherTeamId(winningTeamId) ?? -1)}`,
+      "ScoreManager.OnZeroTicketsReached",
+      `Final scores - Team ${winningTeamId}: ${ScoreManager.GetTickets(winningTeamId)} / Team ${losingTeamId}: ${ScoreManager.GetTickets(losingTeamId)}`,
     );
 
     const track = Math.random() < 0.5 ? 2 : 9;

@@ -5,7 +5,7 @@ export interface CapturePointRuntimeConfig {
   voFlag: mod.VoiceOverFlags;
   captureTime: number;
   neutralizationTime: number;
-  scorePerSecond: number;
+  ticketsBleedPerSecond: number;
 }
 
 export class CapturePoint {
@@ -14,7 +14,7 @@ export class CapturePoint {
   public readonly letter: string;
   public readonly point: mod.CapturePoint;
   public readonly voFlag: mod.VoiceOverFlags;
-  public readonly scorePerSecond: number;
+  public readonly ticketsBleedPerSecond: number;
 
   private isEnabled = false;
 
@@ -24,7 +24,7 @@ export class CapturePoint {
     this.letter = config.letter;
     this.point = mod.GetCapturePoint(config.godotObjId);
     this.voFlag = config.voFlag;
-    this.scorePerSecond = config.scorePerSecond;
+    this.ticketsBleedPerSecond = config.ticketsBleedPerSecond;
 
     mod.SetCapturePointCapturingTime(this.point, config.captureTime);
     mod.SetCapturePointNeutralizationTime(

@@ -1,7 +1,11 @@
+import { GAMEMODE_DEFAULTS, TEAM_FIXED_CAMERAS } from "../main";
+import { TEAM_HEADQUARTERS } from "../main";
+import { Vector } from "../utils/vector-math";
+
 export interface TeamState {
   teamId: number;
-  previousUpdatedScore: number;
-  score: number;
+  previousUpdatedTickets: number;
+  tickets: number;
   capturePointsOwned: number;
   commanderPlayerId: number | null;
 }
@@ -42,19 +46,30 @@ export class TeamsManager {
 
     TeamsManager.states.set(Teams.Team1Id, {
       teamId: Teams.Team1Id,
-      previousUpdatedScore: 0,
-      score: 0,
+      previousUpdatedTickets: 0,
+      tickets: 0,
       capturePointsOwned: 0,
       commanderPlayerId: null,
     });
 
     TeamsManager.states.set(Teams.Team2Id, {
       teamId: Teams.Team2Id,
-      previousUpdatedScore: 0,
-      score: 0,
+      previousUpdatedTickets: 0,
+      tickets: 0,
       capturePointsOwned: 0,
       commanderPlayerId: null,
     });
+
+    TEAM_HEADQUARTERS[Teams.Team1Id].position = Vector.ToV3(
+      mod.GetObjectPosition(
+        mod.GetHQ(TEAM_HEADQUARTERS[Teams.Team1Id].godotObjId),
+      ),
+    );
+    TEAM_HEADQUARTERS[Teams.Team2Id].position = Vector.ToV3(
+      mod.GetObjectPosition(
+        mod.GetHQ(TEAM_HEADQUARTERS[Teams.Team2Id].godotObjId),
+      ),
+    );
   }
 
   public static Get(teamOrId: mod.Team | number): TeamState | null {
@@ -64,41 +79,44 @@ export class TeamsManager {
     return TeamsManager.states.get(teamId) ?? null;
   }
 
-  public static GetScore(teamOrId: mod.Team | number): number {
+  public static GetTickets(teamOrId: mod.Team | number): number {
     const state = TeamsManager.Get(teamOrId);
     if (state === null) return 0;
 
-    return state.score;
+    return state.tickets;
   }
 
-  public static GetPreviousUpdatedScore(teamOrId: mod.Team | number): number {
+  public static GetPreviousUpdatedTickets(teamOrId: mod.Team | number): number {
     const state = TeamsManager.Get(teamOrId);
     if (state === null) return 0;
 
-    return state.previousUpdatedScore;
+    return state.previousUpdatedTickets;
   }
 
-  public static SetScore(teamOrId: mod.Team | number, score: number): void {
+  public static SetTickets(teamOrId: mod.Team | number, tickets: number): void {
     const state = TeamsManager.Get(teamOrId);
     if (state === null) return;
 
-    state.score = score;
-    state.previousUpdatedScore = score;
+    state.tickets = tickets;
+    state.previousUpdatedTickets = tickets;
   }
 
-  public static AddScore(teamOrId: mod.Team | number, amount: number): void {
+  public static RemoveTickets(
+    teamOrId: mod.Team | number,
+    amount: number,
+  ): void {
     if (amount === 0) return;
 
     const state = TeamsManager.Get(teamOrId);
     if (state === null) return;
 
-    state.score += amount;
-    state.previousUpdatedScore = state.score;
+    state.tickets -= amount;
+    state.previousUpdatedTickets = state.tickets;
   }
 
-  public static ResetScore(): void {
-    TeamsManager.SetScore(Teams.Team1Id, 0);
-    TeamsManager.SetScore(Teams.Team2Id, 0);
+  public static ResetTickets(): void {
+    TeamsManager.SetTickets(Teams.Team1Id, GAMEMODE_DEFAULTS.startingTickets);
+    TeamsManager.SetTickets(Teams.Team2Id, GAMEMODE_DEFAULTS.startingTickets);
   }
 
   public static GetCapturePointsOwned(teamOrId: mod.Team | number): number {

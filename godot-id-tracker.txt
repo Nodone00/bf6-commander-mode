@@ -1,2 +1,8 @@
 Objective A: 101
 Objective B: 102
+
+HQTeam1: 201
+HQTeam2: 202
+
+Team1CommanderFixedCamera: 301
+Team2CommanderFixedCamera: 302
