@@ -4,7 +4,7 @@ import { Teams, TeamsManager } from "../teams/teams";
 import { CapturePoint } from "../capturepoint/capturepoint";
 import { CapturePointManager } from "../capturepoint/capturepoint-manager";
 import {
-  CommanderMenuUI,
+  CommanderActionMenuUI,
   CommanderInfoUI,
   CommanderViewUI,
 } from "../ui/ui-commander";
@@ -107,13 +107,20 @@ export class Player {
 
   public static RemoveById(playerId: number): void {
     const existing = Player.registry[playerId];
-    if (!existing) return;
 
-    existing.DestroySFX();
+    if (existing) {
+      existing.DestroySFX();
+      CapturePointManager.DestroyCaptureAreaFlagForPlayerId(playerId);
 
-    if (existing.commanderState?.isCommander) {
-      existing.SetIsCommander(false);
+      if (existing.commanderState?.isCommander) {
+        existing.ClearCommanderStateAfterLeave();
+      }
     }
+
+    TeamsManager.ClearCommanderPlayerId(playerId);
+    CommanderActionMenuUI.DestroyByPlayerId(playerId);
+    CommanderViewUI.DestroyByPlayerId(playerId);
+    CommanderInfoUI.UpdateForAllTeams();
 
     delete Player.registry[playerId];
   }
@@ -170,7 +177,7 @@ export class Player {
         this.commanderState.controlRoomPosition = null;
       }
       PlayerStates.RemovePortalGadget(this.playerObject);
-      CommanderMenuUI.DestroyByPlayerId(this.playerId);
+      CommanderActionMenuUI.DestroyByPlayerId(this.playerId);
       CommanderViewUI.DestroyByPlayerId(this.playerId);
       mod.UndeployPlayer(this.playerObject);
       mod.SetCameraTypeForPlayer(this.playerObject, mod.Cameras.FirstPerson);
@@ -206,6 +213,20 @@ export class Player {
 
   public GetIsCommander(): boolean {
     return this.commanderState?.isCommander ?? false;
+  }
+
+  private ClearCommanderStateAfterLeave(): void {
+    if (this.commanderState) {
+      this.commanderState.isCommander = false;
+      this.commanderState.controlRoomPosition = null;
+      this.commanderState.commanderMenuLocked = false;
+    }
+
+    TeamsManager.ClearCommanderPlayerId(this.playerId);
+
+    CommanderActionMenuUI.DestroyByPlayerId(this.playerId);
+    CommanderViewUI.DestroyByPlayerId(this.playerId);
+    CommanderInfoUI.UpdateForAllTeams();
   }
 
   // Capture Point

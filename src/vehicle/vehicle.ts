@@ -107,9 +107,9 @@ export class VehicleSpawn {
   public Unspawn(): void {
     if (this.unspawned) return;
 
-    if (this.vehicle !== null) {
+    /*if (this.vehicle !== null) {
       mod.UnspawnObject(this.vehicle);
-    }
+    }*/
 
     mod.UnspawnObject(this.object);
 

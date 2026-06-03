@@ -30,7 +30,12 @@
         "supportSmoke": "Smoke Barrage",
         "supportUAV": "UAV",
         "supportSupply": "Supply Drop",
-        "supportVehicle": "Vehicle Drop",
+        "supportVehicle": "Vehicle Drop  >",
+        "supportVehicleTank": "Tank",
+        "supportVehicleLightTransport": "Light Transport",
+        "supportVehicleHeavyTransport": "Heavy Transport",
+        "supportVehicleAntiAir": "Anti-Air",
+        "supportVehicleSupportHelicopter": "Support Helicopter",
         "launch": "LAUNCH",
         "deploy": "DEPLOY",
         "cancel": "CANCEL"

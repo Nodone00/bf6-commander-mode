@@ -166,4 +166,12 @@ export class TeamsManager {
 
     state.commanderPlayerId = playerId;
   }
+
+  public static ClearCommanderPlayerId(playerId: number): void {
+    for (const state of TeamsManager.states.values()) {
+      if (state.commanderPlayerId === playerId) {
+        state.commanderPlayerId = null;
+      }
+    }
+  }
 }

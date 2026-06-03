@@ -11,6 +11,8 @@ import { SFX } from "../sound/sfx-spawner";
 import { VOManager } from "../sound/vo-manager";
 import { V3, Vector } from "../utils/vector-math";
 import { Teams } from "../teams/teams";
+import { Logger } from "../utils/debugger";
+import { CommanderCameraManager } from "./cameras";
 
 export class MissileStrikeAction extends CommanderAction {
   public constructor() {
@@ -63,12 +65,12 @@ export class MissileStrikeAction extends CommanderAction {
       V3.ToVector(targetPos),
       true,
       {
-        duration: 11,
+        duration: 6,
         rotation: Vector.Create(smokeRotationDegs, 0, 0),
       },
     );
 
-    await mod.Wait(6);
+    await mod.Wait(1);
 
     SFX.SpawnAndPlay(
       mod.RuntimeSpawn_Common
@@ -111,7 +113,7 @@ export class MissileStrikeAction extends CommanderAction {
         explosionPos: V3.ToVector(targetPos),
         radius: 20,
         maxPlayerDamage: 150,
-        maxVehicleDamage: 200,
+        maxVehicleDamage: 500,
         attackerTeamId: ctx.teamId,
         damageGiver: ctx.commander,
       });
@@ -120,7 +122,7 @@ export class MissileStrikeAction extends CommanderAction {
         explosionPos: V3.ToVector(targetPos),
         radius: 20,
         maxPlayerDamage: 150,
-        maxVehicleDamage: 200,
+        maxVehicleDamage: 500,
         attackerTeamId: ctx.teamId,
       });
     }
@@ -256,7 +258,11 @@ function ApplyExplosionDamageToEnemyPlayers(
 
     const playerPosY = mod.YComponentOf(playerPos);
     const verticalDistance = explosionPosY - playerPosY;
-    if (verticalDistance > 2) {
+    if (verticalDistance > 5) {
+      Logger.NewEvent(
+        ApplyExplosionDamageToEnemyPlayers.name,
+        `Skipping Player ${mod.GetObjId(player)} damage due to vertical distance of ${verticalDistance} (explosion Y: ${explosionPosY}, player Y: ${playerPosY})`,
+      );
       continue; // No damage if the player below the explosion
     }
 
@@ -269,6 +275,11 @@ function ApplyExplosionDamageToEnemyPlayers(
     );
 
     if (damage <= 0) continue;
+
+    Logger.NewEvent(
+      ApplyExplosionDamageToEnemyPlayers.name,
+      `Dealing ${damage} damage to Player ${mod.GetObjId(player)} (explosion Y: ${explosionPosY}, player Y: ${playerPosY})`,
+    );
 
     if (options.damageGiver) {
       mod.DealDamage(player, damage, options.damageGiver);
@@ -302,7 +313,11 @@ function ApplyExplosionDamageToEnemyVehicles(
     const vehiclePosY = mod.YComponentOf(vehiclePos);
     const verticalDistance = explosionPosY - vehiclePosY;
 
-    if (verticalDistance > 2) {
+    if (verticalDistance > 8) {
+      Logger.NewEvent(
+        ApplyExplosionDamageToEnemyVehicles.name,
+        `Skipping Vehicle ${mod.GetObjId(vehicle)} damage due to vertical distance of ${verticalDistance} (explosion Y: ${explosionPosY}, vehicle Y: ${vehiclePosY})`,
+      );
       continue; // No damage if the vehicle below the explosion
     }
 
@@ -316,6 +331,10 @@ function ApplyExplosionDamageToEnemyVehicles(
 
     if (damage <= 0) continue;
 
+    Logger.NewEvent(
+      ApplyExplosionDamageToEnemyVehicles.name,
+      `Dealing ${damage} damage to Vehicle ${mod.GetObjId(vehicle)} (explosion Y: ${explosionPosY}, vehicle Y: ${vehiclePosY})`,
+    );
     mod.DealDamage(vehicle, damage);
   }
 }

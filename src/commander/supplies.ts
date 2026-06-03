@@ -35,7 +35,7 @@ export class SupplyDropAction extends CommanderAction {
     );
 
     const ammoWorldIcon = WorldIcons.New(V3.ToVector(targetPos), {
-      text: mod.Message(mod.stringkeys.supplyCrateWorldIcon),
+      text: mod.Message(mod.stringkeys.commander.supplyCrateWorldIcon),
       textVisible: true,
       teamReceiver: mod.GetTeam(ctx.teamId),
       color: UITheme.colors.BF.GREEN_BRIGHT,
@@ -68,11 +68,11 @@ export class SupplyDropAction extends CommanderAction {
   }
 }
 
-export class VehicleDropAction extends CommanderAction {
+export class VehicleDropTankAction extends CommanderAction {
   public constructor() {
     super({
-      id: CommanderActionId.VehicleDrop,
-      name: "Vehicle Drop",
+      id: CommanderActionId.VehicleDropTank,
+      name: "Vehicle Drop (Tank)",
       kind: CommanderActionKind.Supply,
       cooldownSeconds: 30,
       castTimeSeconds: 1,
@@ -84,30 +84,254 @@ export class VehicleDropAction extends CommanderAction {
     const targetPos = this.GetTargetPosition(ctx);
     if (targetPos === null) return;
 
+    const rangeIndicatorDurationSeconds = 5;
+    const spawnPosYOffset = 10;
+
+    const vehicles = [
+      mod.VehicleList.Abrams,
+      mod.VehicleList.Leopard,
+      mod.VehicleList.M2Bradley,
+      mod.VehicleList.CV90,
+    ];
+    const randomVehicle = vehicles[Math.floor(Math.random() * vehicles.length)];
+
     VehicleManager.CreateAndForceSpawn({
-      vehicleType: mod.VehicleList.Abrams,
-      position: V3.Create(targetPos.x, targetPos.y + 10, targetPos.z),
+      vehicleType: randomVehicle,
+      position: V3.Create(
+        targetPos.x,
+        targetPos.y + spawnPosYOffset,
+        targetPos.z,
+      ),
     });
 
     const vehicleWorldIcon = WorldIcons.New(V3.ToVector(targetPos), {
-      text: mod.Message(mod.stringkeys.vehicleWorldIcon),
+      text: mod.Message(mod.stringkeys.commander.vehicleWorldIcon),
       textVisible: true,
       teamReceiver: mod.GetTeam(ctx.teamId),
       color: UITheme.colors.BF.BLUE_BRIGHT,
     });
-
-    const durationSeconds = 5;
 
     VFX.Spawn(
       mod.RuntimeSpawn_Common.FX_Gadget_Trophy_Range_Indicator,
       V3.ToVector(targetPos),
       true,
       {
-        duration: durationSeconds,
+        duration: rangeIndicatorDurationSeconds,
       },
     );
 
-    await mod.Wait(durationSeconds);
+    await mod.Wait(rangeIndicatorDurationSeconds);
+
+    WorldIcons.Delete(vehicleWorldIcon);
+  }
+}
+
+export class VehicleDropLightTransportAction extends CommanderAction {
+  public constructor() {
+    super({
+      id: CommanderActionId.VehicleDropLightTransport,
+      name: "Vehicle Drop (Light Transport)",
+      kind: CommanderActionKind.Supply,
+      cooldownSeconds: 30,
+      castTimeSeconds: 1,
+      maxActive: 1,
+    });
+  }
+
+  protected async execute(ctx: CommanderActionContext): Promise<void> {
+    const targetPos = this.GetTargetPosition(ctx);
+    if (targetPos === null) return;
+
+    const rangeIndicatorDurationSeconds = 5;
+    const spawnPosYOffset = 10;
+
+    const vehicles = [mod.VehicleList.Flyer60, mod.VehicleList.Vector];
+    const randomVehicle = vehicles[Math.floor(Math.random() * vehicles.length)];
+
+    VehicleManager.CreateAndForceSpawn({
+      vehicleType: randomVehicle,
+      position: V3.Create(
+        targetPos.x,
+        targetPos.y + spawnPosYOffset,
+        targetPos.z,
+      ),
+    });
+
+    const vehicleWorldIcon = WorldIcons.New(V3.ToVector(targetPos), {
+      text: mod.Message(mod.stringkeys.commander.vehicleWorldIcon),
+      textVisible: true,
+      teamReceiver: mod.GetTeam(ctx.teamId),
+      color: UITheme.colors.BF.BLUE_BRIGHT,
+    });
+
+    VFX.Spawn(
+      mod.RuntimeSpawn_Common.FX_Gadget_Trophy_Range_Indicator,
+      V3.ToVector(targetPos),
+      true,
+      {
+        duration: rangeIndicatorDurationSeconds,
+      },
+    );
+
+    await mod.Wait(rangeIndicatorDurationSeconds);
+
+    WorldIcons.Delete(vehicleWorldIcon);
+  }
+}
+
+export class VehicleDropHeavyTransportAction extends CommanderAction {
+  public constructor() {
+    super({
+      id: CommanderActionId.VehicleDropHeavyTransport,
+      name: "Vehicle Drop (Heavy Transport)",
+      kind: CommanderActionKind.Supply,
+      cooldownSeconds: 30,
+      castTimeSeconds: 1,
+      maxActive: 1,
+    });
+  }
+
+  protected async execute(ctx: CommanderActionContext): Promise<void> {
+    const targetPos = this.GetTargetPosition(ctx);
+    if (targetPos === null) return;
+
+    const rangeIndicatorDurationSeconds = 5;
+    const spawnPosYOffset = 10;
+
+    const vehicles = [mod.VehicleList.Marauder, mod.VehicleList.Marauder_Pax];
+    const randomVehicle = vehicles[Math.floor(Math.random() * vehicles.length)];
+
+    VehicleManager.CreateAndForceSpawn({
+      vehicleType: randomVehicle,
+      position: V3.Create(
+        targetPos.x,
+        targetPos.y + spawnPosYOffset,
+        targetPos.z,
+      ),
+    });
+
+    const vehicleWorldIcon = WorldIcons.New(V3.ToVector(targetPos), {
+      text: mod.Message(mod.stringkeys.commander.vehicleWorldIcon),
+      textVisible: true,
+      teamReceiver: mod.GetTeam(ctx.teamId),
+      color: UITheme.colors.BF.BLUE_BRIGHT,
+    });
+
+    VFX.Spawn(
+      mod.RuntimeSpawn_Common.FX_Gadget_Trophy_Range_Indicator,
+      V3.ToVector(targetPos),
+      true,
+      {
+        duration: rangeIndicatorDurationSeconds,
+      },
+    );
+
+    await mod.Wait(rangeIndicatorDurationSeconds);
+
+    WorldIcons.Delete(vehicleWorldIcon);
+  }
+}
+
+export class VehicleDropAntiAirAction extends CommanderAction {
+  public constructor() {
+    super({
+      id: CommanderActionId.VehicleDropAntiAir,
+      name: "Vehicle Drop (Anti-Air)",
+      kind: CommanderActionKind.Supply,
+      cooldownSeconds: 30,
+      castTimeSeconds: 1,
+      maxActive: 1,
+    });
+  }
+
+  protected async execute(ctx: CommanderActionContext): Promise<void> {
+    const targetPos = this.GetTargetPosition(ctx);
+    if (targetPos === null) return;
+
+    const rangeIndicatorDurationSeconds = 5;
+    const spawnPosYOffset = 10;
+
+    const vehicles = [mod.VehicleList.Gepard, mod.VehicleList.Cheetah];
+    const randomVehicle = vehicles[Math.floor(Math.random() * vehicles.length)];
+
+    VehicleManager.CreateAndForceSpawn({
+      vehicleType: randomVehicle,
+      position: V3.Create(
+        targetPos.x,
+        targetPos.y + spawnPosYOffset,
+        targetPos.z,
+      ),
+    });
+
+    const vehicleWorldIcon = WorldIcons.New(V3.ToVector(targetPos), {
+      text: mod.Message(mod.stringkeys.commander.vehicleWorldIcon),
+      textVisible: true,
+      teamReceiver: mod.GetTeam(ctx.teamId),
+      color: UITheme.colors.BF.BLUE_BRIGHT,
+    });
+
+    VFX.Spawn(
+      mod.RuntimeSpawn_Common.FX_Gadget_Trophy_Range_Indicator,
+      V3.ToVector(targetPos),
+      true,
+      {
+        duration: rangeIndicatorDurationSeconds,
+      },
+    );
+
+    await mod.Wait(rangeIndicatorDurationSeconds);
+
+    WorldIcons.Delete(vehicleWorldIcon);
+  }
+}
+
+export class VehicleDropSupportHelicopterAction extends CommanderAction {
+  public constructor() {
+    super({
+      id: CommanderActionId.VehicleDropSupportHelicopter,
+      name: "Vehicle Drop (Support Helicopter)",
+      kind: CommanderActionKind.Supply,
+      cooldownSeconds: 30,
+      castTimeSeconds: 1,
+      maxActive: 1,
+    });
+  }
+
+  protected async execute(ctx: CommanderActionContext): Promise<void> {
+    const targetPos = this.GetTargetPosition(ctx);
+    if (targetPos === null) return;
+
+    const rangeIndicatorDurationSeconds = 5;
+    const spawnPosYOffset = 10;
+
+    const vehicle = mod.VehicleList.UH60;
+
+    VehicleManager.CreateAndForceSpawn({
+      vehicleType: vehicle,
+      position: V3.Create(
+        targetPos.x,
+        targetPos.y + spawnPosYOffset,
+        targetPos.z,
+      ),
+    });
+
+    const vehicleWorldIcon = WorldIcons.New(V3.ToVector(targetPos), {
+      text: mod.Message(mod.stringkeys.commander.vehicleWorldIcon),
+      textVisible: true,
+      teamReceiver: mod.GetTeam(ctx.teamId),
+      color: UITheme.colors.BF.BLUE_BRIGHT,
+    });
+
+    VFX.Spawn(
+      mod.RuntimeSpawn_Common.FX_Gadget_Trophy_Range_Indicator,
+      V3.ToVector(targetPos),
+      true,
+      {
+        duration: rangeIndicatorDurationSeconds,
+      },
+    );
+
+    await mod.Wait(rangeIndicatorDurationSeconds);
 
     WorldIcons.Delete(vehicleWorldIcon);
   }
@@ -115,7 +339,11 @@ export class VehicleDropAction extends CommanderAction {
 
 export function RegisterCommanderSupplies(): void {
   CommanderActionRegistry.Register(new SupplyDropAction());
-  CommanderActionRegistry.Register(new VehicleDropAction());
+  CommanderActionRegistry.Register(new VehicleDropTankAction());
+  CommanderActionRegistry.Register(new VehicleDropLightTransportAction());
+  CommanderActionRegistry.Register(new VehicleDropHeavyTransportAction());
+  CommanderActionRegistry.Register(new VehicleDropAntiAirAction());
+  CommanderActionRegistry.Register(new VehicleDropSupportHelicopterAction());
 }
 
 function ForEachTeamPlayerInRadius(

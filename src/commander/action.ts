@@ -15,7 +15,11 @@ export enum CommanderActionId {
   ArtilleryStrike = "artillery_strike",
   SmokeBarrage = "smoke_barrage",
   SupplyDrop = "supply_drop",
-  VehicleDrop = "vehicle_drop",
+  VehicleDropTank = "vehicle_drop_tank",
+  VehicleDropLightTransport = "vehicle_drop_light_transport",
+  VehicleDropHeavyTransport = "vehicle_drop_heavy_transport",
+  VehicleDropAntiAir = "vehicle_drop_anti_air",
+  VehicleDropSupportHelicopter = "vehicle_drop_support_helicopter",
 }
 
 export type CommanderActionContext = {
@@ -247,7 +251,7 @@ export class CommanderTargeting {
 
     state.worldIconId = WorldIcons.New(V3.ToVector(targetPos), {
       textVisible: true,
-      text: mod.Message(mod.stringkeys.target),
+      text: mod.Message(mod.stringkeys.commander.target),
       playerReceiver: ctx.commander,
     });
   }

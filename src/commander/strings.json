@@ -1,4 +1,7 @@
 {
-    "target": "X",
-    "supplyCrateWorldIcon": "Supply Crate"
+    "commander" : {
+        "target": "X",
+        "supplyCrateWorldIcon": "Supply Crate",
+        "vehicleWorldIcon": "Vehicle Drop"
+    }
 }

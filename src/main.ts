@@ -11,7 +11,7 @@ import { ScoreUI } from "./ui/ui-score";
 import { UITheme } from "./ui/ui-theme";
 import { UIComponents_Score } from "./ui/ui-components";
 import { GameTimerManager } from "./timer/time-manager";
-import { CommanderMenuUI, CommanderInfoUI } from "./ui/ui-commander";
+import { CommanderActionMenuUI, CommanderInfoUI } from "./ui/ui-commander";
 import { UI } from "./ui/ui";
 import { V3 } from "./utils/vector-math";
 import { CommanderControlRoomsManager } from "./commander/core";
@@ -377,7 +377,7 @@ export function OnPortalGadgetFireStart(eventPlayer: mod.Player): void {
     COMMANDER_SPAWN_MODE === "ground" ? true : false, // fromPlayer = true to start raycast from player position instead of camera / tied to Set in Player.SetIsCommander
   );
 
-  CommanderMenuUI.ShowOrCreate(eventPlayer);
+  CommanderActionMenuUI.ShowOrCreate(eventPlayer);
 }
 
 export function OnPortalGadgetLaserToggle(

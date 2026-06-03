@@ -223,7 +223,7 @@ export type CommanderMainButtonDefinition = {
   subButtons?: CommanderSubButtonDefinition[];
 };
 
-export class CommanderMenuUI {
+export class CommanderActionMenuUI {
   private static readonly COLORS = UITheme.colors;
   private static readonly ALPHA = UITheme.alpha;
   private static readonly FONT_SIZE = UITheme.fontSize;
@@ -273,19 +273,55 @@ export class CommanderMenuUI {
       {
         id: "vehicle_drop",
         label: mod.Message(mod.stringkeys.commanderMenu.supportVehicle),
-        actionId: CommanderActionId.VehicleDrop,
+        subButtons: [
+          {
+            id: "vehicle_tank",
+            label: mod.Message(mod.stringkeys.commanderMenu.supportVehicleTank),
+            actionId: CommanderActionId.VehicleDropTank,
+          },
+          {
+            id: "vehicle_light_transport",
+            label: mod.Message(
+              mod.stringkeys.commanderMenu.supportVehicleLightTransport,
+            ),
+            actionId: CommanderActionId.VehicleDropLightTransport,
+          },
+          {
+            id: "vehicle_heavy_transport",
+            label: mod.Message(
+              mod.stringkeys.commanderMenu.supportVehicleHeavyTransport,
+            ),
+            actionId: CommanderActionId.VehicleDropHeavyTransport,
+          },
+          {
+            id: "vehicle_antiair",
+            label: mod.Message(
+              mod.stringkeys.commanderMenu.supportVehicleAntiAir,
+            ),
+            actionId: CommanderActionId.VehicleDropAntiAir,
+          },
+          {
+            id: "vehicle_support_helicopter",
+            label: mod.Message(
+              mod.stringkeys.commanderMenu.supportVehicleSupportHelicopter,
+            ),
+            actionId: CommanderActionId.VehicleDropSupportHelicopter,
+          },
+        ],
       },
       {
         id: "cancel",
         label: mod.Message(mod.stringkeys.commanderMenu.cancel),
         onClick: async (player: mod.Player): Promise<void> => {
-          CommanderMenuUI.Hide(player);
+          CommanderActionMenuUI.Hide(player);
         },
       },
     ];
 
-  private static instanceByPlayerId: Record<number, CommanderMenuUI | null> =
-    {};
+  private static instanceByPlayerId: Record<
+    number,
+    CommanderActionMenuUI | null
+  > = {};
 
   public readonly root: UI.Container;
 
@@ -300,7 +336,7 @@ export class CommanderMenuUI {
 
   public constructor(
     receiver: mod.Player,
-    definitions: CommanderMainButtonDefinition[] = CommanderMenuUI.defaultButtonDefinitions,
+    definitions: CommanderMainButtonDefinition[] = CommanderActionMenuUI.defaultButtonDefinitions,
   ) {
     this.receiver = receiver;
     this.definitions = definitions;
@@ -308,23 +344,23 @@ export class CommanderMenuUI {
     this.root = new UI.Container(
       {
         // Top-left corner starts at screen center.
-        x: CommanderMenuUI.layout.menuWidth / 2,
-        y: CommanderMenuUI.layout.menuHeight / 2,
+        x: CommanderActionMenuUI.layout.menuWidth / 2,
+        y: CommanderActionMenuUI.layout.menuHeight / 2,
 
-        width: CommanderMenuUI.layout.menuWidth,
-        height: CommanderMenuUI.layout.menuHeight,
+        width: CommanderActionMenuUI.layout.menuWidth,
+        height: CommanderActionMenuUI.layout.menuHeight,
         anchor: mod.UIAnchor.Center,
 
         visible: true,
         depth: mod.UIDepth.AboveGameUI,
 
         bgFill: mod.UIBgFill.None,
-        //bgColor: CommanderMenuUI.COLORS.BF.GREY_DARK,
+        //bgColor: CommanderActionMenuUI.COLORS.BF.GREY_DARK,
         //bgAlpha: 1,
 
         showOutline: false,
         //outlineThickness: mod.UIBgFill.OutlineThin,
-        //outlineColor: CommanderMenuUI.COLORS.BF.BLUE_BRIGHT,
+        //outlineColor: CommanderActionMenuUI.COLORS.BF.BLUE_BRIGHT,
         //outlineAlpha: 0.65,
       },
       receiver,
@@ -335,19 +371,19 @@ export class CommanderMenuUI {
 
     const playerId = Player.GetId(receiver);
     if (playerId !== null) {
-      CommanderMenuUI.instanceByPlayerId[playerId] = this;
+      CommanderActionMenuUI.instanceByPlayerId[playerId] = this;
       Player.GetOrCreate(receiver);
     }
   }
 
   public static ShowOrCreate(
     receiver: mod.Player,
-    definitions: CommanderMainButtonDefinition[] = CommanderMenuUI.defaultButtonDefinitions,
-  ): CommanderMenuUI | null {
+    definitions: CommanderMainButtonDefinition[] = CommanderActionMenuUI.defaultButtonDefinitions,
+  ): CommanderActionMenuUI | null {
     const playerId = Player.GetId(receiver);
     if (playerId === null) return null;
 
-    const existing = CommanderMenuUI.instanceByPlayerId[playerId] ?? null;
+    const existing = CommanderActionMenuUI.instanceByPlayerId[playerId] ?? null;
     if (existing) {
       mod.EnableUIInputMode(true, receiver);
       existing.show();
@@ -355,19 +391,20 @@ export class CommanderMenuUI {
     }
 
     mod.EnableUIInputMode(true, receiver);
-    return new CommanderMenuUI(receiver, definitions);
+    return new CommanderActionMenuUI(receiver, definitions);
   }
 
-  public static Get(receiver: mod.Player): CommanderMenuUI | null {
+  public static Get(receiver: mod.Player): CommanderActionMenuUI | null {
     const playerId = Player.GetId(receiver);
     if (playerId === null) return null;
 
-    return CommanderMenuUI.instanceByPlayerId[playerId] ?? null;
+    return CommanderActionMenuUI.instanceByPlayerId[playerId] ?? null;
   }
 
   public static Show(receiver: mod.Player): void {
     const menu =
-      CommanderMenuUI.Get(receiver) ?? CommanderMenuUI.ShowOrCreate(receiver);
+      CommanderActionMenuUI.Get(receiver) ??
+      CommanderActionMenuUI.ShowOrCreate(receiver);
 
     if (!menu) return;
     mod.EnableUIInputMode(true, receiver);
@@ -378,7 +415,7 @@ export class CommanderMenuUI {
     const ps = Player.Get(receiver);
     if (!ps) return;
 
-    const menu = CommanderMenuUI.Get(receiver);
+    const menu = CommanderActionMenuUI.Get(receiver);
     if (!menu) return;
 
     menu.hideAllSubButtons();
@@ -392,7 +429,8 @@ export class CommanderMenuUI {
 
   public static Toggle(receiver: mod.Player): void {
     const menu =
-      CommanderMenuUI.Get(receiver) ?? CommanderMenuUI.ShowOrCreate(receiver);
+      CommanderActionMenuUI.Get(receiver) ??
+      CommanderActionMenuUI.ShowOrCreate(receiver);
     menu?.toggle();
   }
 
@@ -405,7 +443,7 @@ export class CommanderMenuUI {
     const action = CommanderActionRegistry.Get(actionId);
     if (action === null) return;
 
-    CommanderMenuUI.Hide(player);
+    CommanderActionMenuUI.Hide(player);
 
     await action.use({
       commander: player,
@@ -417,15 +455,15 @@ export class CommanderMenuUI {
     const playerId = Player.GetId(receiver);
     if (playerId === null) return;
 
-    CommanderMenuUI.DestroyByPlayerId(playerId);
+    CommanderActionMenuUI.DestroyByPlayerId(playerId);
   }
 
   public static DestroyByPlayerId(playerId: number): void {
-    const instance = CommanderMenuUI.instanceByPlayerId[playerId] ?? null;
+    const instance = CommanderActionMenuUI.instanceByPlayerId[playerId] ?? null;
     if (!instance) return;
 
     instance.destroy();
-    CommanderMenuUI.instanceByPlayerId[playerId] = null;
+    CommanderActionMenuUI.instanceByPlayerId[playerId] = null;
   }
 
   private createButtons(): void {
@@ -461,46 +499,46 @@ export class CommanderMenuUI {
       {
         parent: this.root,
 
-        x: CommanderMenuUI.layout.mainButtonX,
+        x: CommanderActionMenuUI.layout.mainButtonX,
         y:
-          CommanderMenuUI.layout.mainButtonY +
+          CommanderActionMenuUI.layout.mainButtonY +
           index *
-            (CommanderMenuUI.layout.buttonHeight +
-              CommanderMenuUI.layout.buttonGap),
+            (CommanderActionMenuUI.layout.buttonHeight +
+              CommanderActionMenuUI.layout.buttonGap),
 
-        width: CommanderMenuUI.layout.mainButtonWidth,
-        height: CommanderMenuUI.layout.buttonHeight,
+        width: CommanderActionMenuUI.layout.mainButtonWidth,
+        height: CommanderActionMenuUI.layout.buttonHeight,
         anchor: mod.UIAnchor.TopLeft,
 
         visible: true,
         depth: mod.UIDepth.AboveGameUI,
 
         bgFill: mod.UIBgFill.Solid,
-        bgColor: CommanderMenuUI.COLORS.BF.GREY_MID,
-        bgAlpha: 0.85,
+        bgColor: CommanderActionMenuUI.COLORS.BF.GREY_MID,
+        bgAlpha: 0.98,
 
         buttonEnabled: definition.buttonEnabled ?? true,
         disabledOnClick: definition.disabledOnClick ?? false,
 
-        baseColor: CommanderMenuUI.COLORS.BF.GREY_MID,
+        baseColor: CommanderActionMenuUI.COLORS.BF.GREY_MID,
         baseAlpha: 0.85,
-        hoverColor: CommanderMenuUI.COLORS.BF.BLUE_DARK,
+        hoverColor: CommanderActionMenuUI.COLORS.BF.BLUE_BRIGHT,
         hoverAlpha: 1,
-        pressedColor: CommanderMenuUI.COLORS.BF.BLUE_BRIGHT,
+        pressedColor: CommanderActionMenuUI.COLORS.BF.BLUE_BRIGHT,
         pressedAlpha: 0.45,
-        focusedColor: CommanderMenuUI.COLORS.BF.BLUE_DARK,
+        focusedColor: CommanderActionMenuUI.COLORS.BF.BLUE_DARK,
         focusedAlpha: 1,
-        disabledColor: CommanderMenuUI.COLORS.BF.GREY_MID,
+        disabledColor: CommanderActionMenuUI.COLORS.BF.GREY_MID,
         disabledAlpha: 0.25,
 
         label: {
           message: definition.label,
-          textSize: CommanderMenuUI.FONT_SIZE.smallest,
-          textColor: CommanderMenuUI.COLORS.WHITE,
-          textAlpha: CommanderMenuUI.ALPHA.full,
+          textSize: CommanderActionMenuUI.FONT_SIZE.smallest,
+          textColor: CommanderActionMenuUI.COLORS.WHITE,
+          textAlpha: CommanderActionMenuUI.ALPHA.full,
           textAnchor: mod.UIAnchor.Center,
           bgFill: mod.UIBgFill.OutlineThin,
-          bgColor: CommanderMenuUI.COLORS.BF.GREY_LIGHT,
+          bgColor: CommanderActionMenuUI.COLORS.BF.GREY_LIGHT,
           bgAlpha: 0.2,
         },
 
@@ -519,23 +557,23 @@ export class CommanderMenuUI {
     subButtonIndex: number,
   ): UI.Button {
     const yPos =
-      CommanderMenuUI.layout.mainButtonY +
+      CommanderActionMenuUI.layout.mainButtonY +
       mainButtonIndex *
-        (CommanderMenuUI.layout.buttonHeight +
-          CommanderMenuUI.layout.buttonGap) +
+        (CommanderActionMenuUI.layout.buttonHeight +
+          CommanderActionMenuUI.layout.buttonGap) +
       subButtonIndex *
-        (CommanderMenuUI.layout.buttonHeight +
-          CommanderMenuUI.layout.buttonGap);
+        (CommanderActionMenuUI.layout.buttonHeight +
+          CommanderActionMenuUI.layout.buttonGap);
 
     return new UI.Button(
       {
         parent: this.root,
 
-        x: CommanderMenuUI.layout.subButtonX,
+        x: CommanderActionMenuUI.layout.subButtonX,
         y: yPos,
 
-        width: CommanderMenuUI.layout.subButtonWidth,
-        height: CommanderMenuUI.layout.buttonHeight,
+        width: CommanderActionMenuUI.layout.subButtonWidth,
+        height: CommanderActionMenuUI.layout.buttonHeight,
         anchor: mod.UIAnchor.TopLeft,
 
         visible: true,
@@ -544,41 +582,41 @@ export class CommanderMenuUI {
         bgFill: mod.UIBgFill.Solid,
         bgColor:
           mainButtonId === "cancel"
-            ? CommanderMenuUI.COLORS.BF.RED_DARK
-            : CommanderMenuUI.COLORS.BF.GREY_MID,
-        bgAlpha: 0.8,
+            ? CommanderActionMenuUI.COLORS.BF.RED_DARK
+            : CommanderActionMenuUI.COLORS.BF.GREY_MID,
+        bgAlpha: 0.98,
 
         buttonEnabled: definition.buttonEnabled ?? true,
         disabledOnClick: definition.disabledOnClick ?? true,
 
         baseColor:
           mainButtonId === "cancel"
-            ? CommanderMenuUI.COLORS.BF.RED_DARK
-            : CommanderMenuUI.COLORS.BF.GREY_MID,
+            ? CommanderActionMenuUI.COLORS.BF.RED_DARK
+            : CommanderActionMenuUI.COLORS.BF.GREY_MID,
         baseAlpha: 0.8,
-        hoverColor: CommanderMenuUI.COLORS.BF.BLUE_DARK,
+        hoverColor: CommanderActionMenuUI.COLORS.BF.BLUE_BRIGHT,
         hoverAlpha: 1,
-        pressedColor: CommanderMenuUI.COLORS.BF.BLUE_BRIGHT,
+        pressedColor: CommanderActionMenuUI.COLORS.BF.BLUE_BRIGHT,
         pressedAlpha: 0.45,
-        focusedColor: CommanderMenuUI.COLORS.BF.BLUE_DARK,
+        focusedColor: CommanderActionMenuUI.COLORS.BF.BLUE_DARK,
         focusedAlpha: 1,
-        disabledColor: CommanderMenuUI.COLORS.BF.GREY_MID,
+        disabledColor: CommanderActionMenuUI.COLORS.BF.GREY_MID,
         disabledAlpha: 0.25,
 
         label: {
           message: definition.label,
-          textSize: CommanderMenuUI.FONT_SIZE.smallest,
-          textColor: CommanderMenuUI.COLORS.WHITE,
-          textAlpha: CommanderMenuUI.ALPHA.full,
+          textSize: CommanderActionMenuUI.FONT_SIZE.smallest,
+          textColor: CommanderActionMenuUI.COLORS.WHITE,
+          textAlpha: CommanderActionMenuUI.ALPHA.full,
           textAnchor: mod.UIAnchor.Center,
           bgFill: mod.UIBgFill.OutlineThin,
-          bgColor: CommanderMenuUI.COLORS.BF.GREY_LIGHT,
+          bgColor: CommanderActionMenuUI.COLORS.BF.GREY_LIGHT,
           bgAlpha: 0.2,
         },
 
         onClick: async (player: mod.Player): Promise<void> => {
           if (definition.actionId !== undefined) {
-            await CommanderMenuUI.UseAction(player, definition.actionId);
+            await CommanderActionMenuUI.UseAction(player, definition.actionId);
             return;
           }
 
@@ -596,7 +634,7 @@ export class CommanderMenuUI {
     definition: CommanderMainButtonDefinition,
   ): Promise<void> {
     if (definition.actionId !== undefined) {
-      await CommanderMenuUI.UseAction(player, definition.actionId);
+      await CommanderActionMenuUI.UseAction(player, definition.actionId);
       return;
     }
 
@@ -617,8 +655,8 @@ export class CommanderMenuUI {
       if (mainButton) {
         mainButton.setColorBase(
           isSelected
-            ? CommanderMenuUI.COLORS.BF.BLUE_DARK
-            : CommanderMenuUI.COLORS.BF.GREY_MID,
+            ? CommanderActionMenuUI.COLORS.BF.BLUE_DARK
+            : CommanderActionMenuUI.COLORS.BF.GREY_MID,
         );
 
         mainButton.setAlphaBase(isSelected ? 1 : 0.85);
@@ -639,7 +677,7 @@ export class CommanderMenuUI {
       const mainButton = this.mainButtonsById[id] ?? null;
 
       if (mainButton) {
-        mainButton.setColorBase(CommanderMenuUI.COLORS.BF.GREY_MID);
+        mainButton.setColorBase(CommanderActionMenuUI.COLORS.BF.GREY_MID);
         mainButton.setAlphaBase(0.85);
       }
 
@@ -698,7 +736,7 @@ export class CommanderMenuUI {
     this.root.destroy();
 
     if (playerId !== null) {
-      CommanderMenuUI.instanceByPlayerId[playerId] = null;
+      CommanderActionMenuUI.instanceByPlayerId[playerId] = null;
     }
   }
 
