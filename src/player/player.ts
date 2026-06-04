@@ -4,6 +4,7 @@ import { Teams, TeamsManager } from "../teams/teams";
 import { CapturePoint } from "../capturepoint/capturepoint";
 import { CapturePointManager } from "../capturepoint/capturepoint-manager";
 import {
+  CommanderActionCooldownUI,
   CommanderActionMenuUI,
   CommanderInfoUI,
   CommanderViewUI,
@@ -120,6 +121,7 @@ export class Player {
     TeamsManager.ClearCommanderPlayerId(playerId);
     CommanderActionMenuUI.DestroyByPlayerId(playerId);
     CommanderViewUI.DestroyByPlayerId(playerId);
+    CommanderActionCooldownUI.DestroyByPlayerId(playerId);
     CommanderInfoUI.UpdateForAllTeams();
 
     delete Player.registry[playerId];
@@ -141,6 +143,7 @@ export class Player {
     if (isCommander && playerIsAlreadyCommander) {
       PlayerStates.GivePortalGadget(this.playerObject);
       CommanderViewUI.ShowOrCreate(this.playerObject);
+      CommanderActionCooldownUI.ShowOrCreate(this.playerObject);
       if (COMMANDER_SPAWN_MODE === "camera") {
         CommanderManager.Set(this.playerObject);
       }
@@ -172,6 +175,7 @@ export class Player {
     if (isCommander) {
       PlayerStates.GivePortalGadget(this.playerObject);
       CommanderViewUI.ShowOrCreate(this.playerObject);
+      CommanderActionCooldownUI.ShowOrCreate(this.playerObject);
     } else {
       if (this.commanderState) {
         this.commanderState.controlRoomPosition = null;
@@ -179,6 +183,7 @@ export class Player {
       PlayerStates.RemovePortalGadget(this.playerObject);
       CommanderActionMenuUI.DestroyByPlayerId(this.playerId);
       CommanderViewUI.DestroyByPlayerId(this.playerId);
+      CommanderActionCooldownUI.DestroyByPlayerId(this.playerId);
       mod.UndeployPlayer(this.playerObject);
       mod.SetCameraTypeForPlayer(this.playerObject, mod.Cameras.FirstPerson);
     }
@@ -226,6 +231,7 @@ export class Player {
 
     CommanderActionMenuUI.DestroyByPlayerId(this.playerId);
     CommanderViewUI.DestroyByPlayerId(this.playerId);
+    CommanderActionCooldownUI.DestroyByPlayerId(this.playerId);
     CommanderInfoUI.UpdateForAllTeams();
   }
 

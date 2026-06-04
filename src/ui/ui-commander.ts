@@ -4,9 +4,11 @@ import { Player } from "../player/player";
 import { Teams, TeamsManager } from "../teams/teams";
 import { Logger } from "../utils/debugger";
 import {
+  CommanderActionContext,
   CommanderActionId,
   CommanderActionRegistry,
 } from "../commander/action";
+import { CooldownTimer } from "../timer/cooldown-timer";
 
 export class CommanderInfoUI {
   private static readonly COLORS = UITheme.colors;
@@ -229,8 +231,8 @@ export class CommanderActionMenuUI {
   private static readonly FONT_SIZE = UITheme.fontSize;
 
   private static readonly layout = {
-    menuWidth: 520,
-    menuHeight: 360,
+    menuWidth: 220,
+    menuHeight: 360, // adjusted automatically based on number of buttons; this is starting point only
 
     padding: 0,
     buttonGap: 2,
@@ -239,8 +241,8 @@ export class CommanderActionMenuUI {
     subButtonWidth: 220,
     buttonHeight: 30,
 
-    mainButtonX: 15,
-    mainButtonY: -10,
+    mainButtonX: 0,
+    mainButtonY: 0,
 
     subButtonX: 237,
     subButtonY: -10,
@@ -341,11 +343,13 @@ export class CommanderActionMenuUI {
     this.receiver = receiver;
     this.definitions = definitions;
 
+    const menuOffset = 10;
+
     this.root = new UI.Container(
       {
-        // Top-left corner starts at screen center.
-        x: CommanderActionMenuUI.layout.menuWidth / 2,
-        y: CommanderActionMenuUI.layout.menuHeight / 2,
+        // Top-left corner starts at screen center (+10).
+        x: CommanderActionMenuUI.layout.menuWidth / 2 + menuOffset,
+        y: CommanderActionMenuUI.layout.menuHeight / 2 + menuOffset,
 
         width: CommanderActionMenuUI.layout.menuWidth,
         height: CommanderActionMenuUI.layout.menuHeight,
@@ -354,9 +358,9 @@ export class CommanderActionMenuUI {
         visible: true,
         depth: mod.UIDepth.AboveGameUI,
 
-        bgFill: mod.UIBgFill.None,
+        bgFill: mod.UIBgFill.Blur,
         //bgColor: CommanderActionMenuUI.COLORS.BF.GREY_DARK,
-        //bgAlpha: 1,
+        bgAlpha: 1,
 
         showOutline: false,
         //outlineThickness: mod.UIBgFill.OutlineThin,
@@ -368,6 +372,21 @@ export class CommanderActionMenuUI {
 
     this.createButtons();
     this.hideAllSubButtons();
+
+    const menuHeight =
+      this.definitions.length *
+      (CommanderActionMenuUI.layout.buttonHeight +
+        CommanderActionMenuUI.layout.buttonGap);
+
+    this.root.setSize({
+      width: CommanderActionMenuUI.layout.menuWidth,
+      height: menuHeight,
+    });
+
+    this.root.setPosition({
+      x: CommanderActionMenuUI.layout.menuWidth / 2 + menuOffset,
+      y: menuHeight / 2 + menuOffset,
+    });
 
     const playerId = Player.GetId(receiver);
     if (playerId !== null) {
@@ -443,12 +462,20 @@ export class CommanderActionMenuUI {
     const action = CommanderActionRegistry.Get(actionId);
     if (action === null) return;
 
-    CommanderActionMenuUI.Hide(player);
-
-    await action.use({
+    const ctx: CommanderActionContext = {
       commander: player,
       teamId,
-    });
+    };
+
+    //if (CommanderActionCooldownUI.IsOnCooldown(player, actionId)) return;
+    if (!action.canUse(ctx)) return;
+
+    void CommanderActionMenuUI.Hide(player);
+
+    CommanderActionCooldownUI.ShowOrCreate(player);
+    CommanderActionCooldownUI.StartCooldown(player, actionId);
+
+    await action.use(ctx);
   }
 
   public static Destroy(receiver: mod.Player): void {
@@ -958,5 +985,446 @@ export class CommanderViewUI {
 
   public getPlayerId(): number {
     return this.playerId;
+  }
+}
+
+type CommanderActionCooldownRow = {
+  actionId: CommanderActionId;
+  label: mod.Message;
+  cooldownSeconds: number;
+  root: UI.Container;
+  fill: UI.Container;
+  labelText: UI.Text;
+  timerText: UI.Text;
+};
+
+type CommanderActionCooldownSource = {
+  actionId: CommanderActionId;
+  label: mod.Message;
+  cooldownSeconds: number;
+};
+
+export class CommanderActionCooldownUI {
+  private static readonly COLORS = UITheme.colors;
+
+  private static readonly instanceByPlayerId: Record<
+    number,
+    CommanderActionCooldownUI | null
+  > = {};
+
+  private static readonly cooldownTimerByKey = new Map<string, CooldownTimer>();
+
+  private static readonly layout = {
+    panelWidth: 260,
+    rowWidth: 260,
+    rowHeight: 30,
+    rowGap: 6,
+    x: 20,
+    y: 260,
+  };
+
+  private readonly receiver: mod.Player;
+  private readonly playerId: number;
+  private readonly root: UI.Container;
+  private readonly rowsByActionId: Partial<
+    Record<CommanderActionId, CommanderActionCooldownRow>
+  > = {};
+
+  public constructor(receiver: mod.Player) {
+    UITheme.Init();
+
+    const playerId = Player.GetId(receiver);
+    if (playerId === null) {
+      throw new Error(
+        "Cannot create CommanderActionCooldownUI without player id.",
+      );
+    }
+
+    this.receiver = receiver;
+    this.playerId = playerId;
+
+    const actions = CommanderActionCooldownUI.GetActionSources();
+
+    this.root = new UI.Container(
+      {
+        x: CommanderActionCooldownUI.layout.x,
+        y: CommanderActionCooldownUI.layout.y,
+        width: CommanderActionCooldownUI.layout.panelWidth,
+        height:
+          actions.length *
+            (CommanderActionCooldownUI.layout.rowHeight +
+              CommanderActionCooldownUI.layout.rowGap) -
+          CommanderActionCooldownUI.layout.rowGap,
+        anchor: mod.UIAnchor.TopLeft,
+        visible: true,
+        depth: mod.UIDepth.AboveGameUI,
+        bgFill: mod.UIBgFill.Blur,
+        bgAlpha: 1,
+        showOutline: false,
+      },
+      receiver,
+    );
+
+    this.createRows(actions);
+
+    CommanderActionCooldownUI.instanceByPlayerId[playerId] = this;
+
+    this.update();
+  }
+
+  public static ShowOrCreate(
+    receiver: mod.Player,
+  ): CommanderActionCooldownUI | null {
+    const playerId = Player.GetId(receiver);
+    if (playerId === null) return null;
+
+    const existing =
+      CommanderActionCooldownUI.instanceByPlayerId[playerId] ?? null;
+
+    if (existing) {
+      existing.show();
+      return existing;
+    }
+
+    return new CommanderActionCooldownUI(receiver);
+  }
+
+  public static Get(receiver: mod.Player): CommanderActionCooldownUI | null {
+    const playerId = Player.GetId(receiver);
+    if (playerId === null) return null;
+
+    return CommanderActionCooldownUI.instanceByPlayerId[playerId] ?? null;
+  }
+
+  private static GetActionSources(): CommanderActionCooldownSource[] {
+    const sources: CommanderActionCooldownSource[] = [];
+    const definitions = CommanderActionMenuUI.defaultButtonDefinitions;
+
+    for (let i = 0; i < definitions.length; i++) {
+      const definition = definitions[i];
+
+      if (definition.actionId !== undefined) {
+        const action = CommanderActionRegistry.Get(definition.actionId);
+
+        if (action !== null) {
+          sources.push({
+            actionId: definition.actionId,
+            label: definition.label,
+            cooldownSeconds: action.config.cooldownSeconds,
+          });
+        }
+      }
+
+      const subButtons = definition.subButtons ?? [];
+
+      for (let j = 0; j < subButtons.length; j++) {
+        const subButton = subButtons[j];
+
+        if (subButton.actionId === undefined) continue;
+
+        const action = CommanderActionRegistry.Get(subButton.actionId);
+
+        if (action === null) continue;
+
+        sources.push({
+          actionId: subButton.actionId,
+          label: subButton.label,
+          cooldownSeconds: action.config.cooldownSeconds,
+        });
+      }
+    }
+
+    return sources;
+  }
+
+  public static Destroy(receiver: mod.Player): void {
+    const playerId = Player.GetId(receiver);
+    if (playerId === null) return;
+
+    CommanderActionCooldownUI.DestroyByPlayerId(playerId);
+  }
+
+  public static DestroyByPlayerId(playerId: number): void {
+    CommanderActionCooldownUI.StopCooldownsForPlayerId(playerId);
+
+    const instance =
+      CommanderActionCooldownUI.instanceByPlayerId[playerId] ?? null;
+
+    if (!instance) return;
+
+    instance.destroy();
+    CommanderActionCooldownUI.instanceByPlayerId[playerId] = null;
+  }
+
+  public static StartCooldown(
+    player: mod.Player,
+    actionId: CommanderActionId,
+  ): void {
+    const playerId = Player.GetId(player);
+    if (playerId === null) return;
+
+    const action = CommanderActionRegistry.Get(actionId);
+    if (action === null) return;
+
+    const cooldownSeconds = action.config.cooldownSeconds;
+    if (cooldownSeconds <= 0) return;
+
+    const key = CommanderActionCooldownUI.GetCooldownKey(playerId, actionId);
+    const instance =
+      CommanderActionCooldownUI.instanceByPlayerId[playerId] ?? null;
+
+    const existingTimer = CommanderActionCooldownUI.cooldownTimerByKey.get(key);
+    existingTimer?.stop();
+
+    const timer = new CooldownTimer({
+      durationSeconds: cooldownSeconds,
+      updateRateSeconds: 1,
+      onSecond: () => {
+        instance?.update();
+      },
+      onComplete: () => {
+        CommanderActionCooldownUI.cooldownTimerByKey.delete(key);
+        instance?.update();
+      },
+    });
+
+    CommanderActionCooldownUI.cooldownTimerByKey.set(key, timer);
+    timer.start();
+
+    instance?.update();
+  }
+
+  public static IsOnCooldown(
+    player: mod.Player,
+    actionId: CommanderActionId,
+  ): boolean {
+    const playerId = Player.GetId(player);
+    if (playerId === null) return false;
+
+    return (
+      CommanderActionCooldownUI.GetRemainingSecondsByPlayerId(
+        playerId,
+        actionId,
+      ) > 0
+    );
+  }
+
+  private static StopCooldownsForPlayerId(playerId: number): void {
+    const prefix = `${playerId}_`;
+
+    for (const [key, timer] of CommanderActionCooldownUI.cooldownTimerByKey) {
+      if (!key.startsWith(prefix)) continue;
+
+      timer.stop();
+      CommanderActionCooldownUI.cooldownTimerByKey.delete(key);
+    }
+  }
+
+  public static GetRemainingSeconds(
+    player: mod.Player,
+    actionId: CommanderActionId,
+  ): number {
+    const playerId = Player.GetId(player);
+    if (playerId === null) return 0;
+
+    return CommanderActionCooldownUI.GetRemainingSecondsByPlayerId(
+      playerId,
+      actionId,
+    );
+  }
+
+  private static GetRemainingSecondsByPlayerId(
+    playerId: number,
+    actionId: CommanderActionId,
+  ): number {
+    const key = CommanderActionCooldownUI.GetCooldownKey(playerId, actionId);
+    const timer = CommanderActionCooldownUI.cooldownTimerByKey.get(key);
+
+    return timer?.secondsLeft ?? 0;
+  }
+
+  private static GetCooldownKey(
+    playerId: number,
+    actionId: CommanderActionId,
+  ): string {
+    return `${playerId}_${actionId}`;
+  }
+
+  private static GetProgressByPlayerId(
+    playerId: number,
+    actionId: CommanderActionId,
+  ): number {
+    const key = CommanderActionCooldownUI.GetCooldownKey(playerId, actionId);
+    const timer = CommanderActionCooldownUI.cooldownTimerByKey.get(key);
+
+    return timer?.progress01 ?? 1;
+  }
+
+  private createRows(actions: CommanderActionCooldownSource[]): void {
+    for (let i = 0; i < actions.length; i++) {
+      const action = actions[i];
+      const y =
+        i *
+        (CommanderActionCooldownUI.layout.rowHeight +
+          CommanderActionCooldownUI.layout.rowGap);
+
+      const rowRoot = new UI.Container(
+        {
+          parent: this.root,
+          name: `commander_action_cooldown_${action.actionId}`,
+          x: 0,
+          y,
+          width: CommanderActionCooldownUI.layout.rowWidth,
+          height: CommanderActionCooldownUI.layout.rowHeight,
+          anchor: mod.UIAnchor.TopLeft,
+          visible: true,
+          depth: mod.UIDepth.AboveGameUI,
+          bgFill: mod.UIBgFill.Solid,
+          bgColor: CommanderActionCooldownUI.COLORS.BF.GREY_DARK,
+          bgAlpha: 0.85,
+          showOutline: true,
+          outlineColor: CommanderActionCooldownUI.COLORS.BF.BLUE_BRIGHT,
+          outlineAlpha: 0.55,
+        },
+        this.receiver,
+      );
+
+      const fill = new UI.Container(
+        {
+          parent: rowRoot,
+          name: `commander_action_cooldown_${action.actionId}_fill`,
+          x: 0,
+          y: 0,
+          width: 0,
+          height: CommanderActionCooldownUI.layout.rowHeight,
+          anchor: mod.UIAnchor.CenterLeft,
+          visible: true,
+          depth: mod.UIDepth.AboveGameUI,
+          bgFill: mod.UIBgFill.Solid,
+          bgColor: CommanderActionCooldownUI.COLORS.BF.BLUE_BRIGHT,
+          bgAlpha: 0.1,
+        },
+        this.receiver,
+      );
+
+      const labelText = new UI.Text(
+        {
+          parent: rowRoot,
+          name: `commander_action_cooldown_${action.actionId}_label`,
+          x: 8,
+          y: 0,
+          width: CommanderActionCooldownUI.layout.rowWidth - 50,
+          height: CommanderActionCooldownUI.layout.rowHeight,
+          anchor: mod.UIAnchor.CenterLeft,
+          visible: true,
+          depth: mod.UIDepth.AboveGameUI,
+          bgFill: mod.UIBgFill.None,
+          message: action.label,
+          textSize: UITheme.fontSize.smallest,
+          textColor: CommanderActionCooldownUI.COLORS.WHITE,
+          textAlpha: 0.8,
+          textAnchor: mod.UIAnchor.CenterLeft,
+        },
+        this.receiver,
+      );
+
+      const timerText = new UI.Text(
+        {
+          parent: rowRoot,
+          name: `commander_action_cooldown_${action.actionId}_timer`,
+          x: 8,
+          y: 0,
+          width: 45,
+          height: CommanderActionCooldownUI.layout.rowHeight,
+          anchor: mod.UIAnchor.CenterRight,
+          visible: true,
+          depth: mod.UIDepth.AboveGameUI,
+          bgFill: mod.UIBgFill.None,
+          message: mod.Message(""),
+          textSize: UITheme.fontSize.smallest - 2,
+          textColor: CommanderActionCooldownUI.COLORS.BF.RED_BRIGHT,
+          textAlpha: 0.8,
+          textAnchor: mod.UIAnchor.CenterRight,
+        },
+        this.receiver,
+      );
+
+      this.rowsByActionId[action.actionId] = {
+        actionId: action.actionId,
+        label: action.label,
+        cooldownSeconds: action.cooldownSeconds,
+        root: rowRoot,
+        fill,
+        labelText,
+        timerText,
+      };
+    }
+  }
+
+  private update(): void {
+    for (const actionIdString of Object.keys(this.rowsByActionId)) {
+      const actionId = actionIdString as CommanderActionId;
+      const row = this.rowsByActionId[actionId];
+      if (!row) continue;
+
+      const remaining = CommanderActionCooldownUI.GetRemainingSecondsByPlayerId(
+        this.playerId,
+        actionId,
+      );
+
+      const clampedProgress = CommanderActionCooldownUI.GetProgressByPlayerId(
+        this.playerId,
+        actionId,
+      );
+
+      const isOnCooldown = remaining > 0;
+
+      row.root.setBgColor(
+        isOnCooldown
+          ? CommanderActionCooldownUI.COLORS.BF.GREY_MID
+          : CommanderActionCooldownUI.COLORS.BF.GREY_DARK,
+      );
+      row.root.setOutlineColor(
+        isOnCooldown
+          ? CommanderActionCooldownUI.COLORS.BF.RED_BRIGHT
+          : CommanderActionCooldownUI.COLORS.BF.BLUE_BRIGHT,
+      );
+      row.root.setOutlineAlpha(isOnCooldown ? 0.3 : 0.55);
+
+      row.fill.setSize({
+        width: CommanderActionCooldownUI.layout.rowWidth * clampedProgress,
+        height: CommanderActionCooldownUI.layout.rowHeight,
+      });
+
+      row.fill.setBgAlpha(isOnCooldown ? 0.4 : 0.05);
+
+      row.fill.setBgColor(
+        isOnCooldown
+          ? CommanderActionCooldownUI.COLORS.BF.RED_DARK
+          : CommanderActionCooldownUI.COLORS.BF.BLUE_BRIGHT,
+      );
+
+      row.labelText.setTextAlpha(isOnCooldown ? 0.3 : 0.8);
+      row.timerText.setTextAlpha(isOnCooldown ? 0.8 : 0.5);
+
+      row.labelText.setMessage(row.label);
+      row.timerText.setMessage(
+        isOnCooldown ? mod.Message("{}", remaining) : mod.Message(""),
+      );
+    }
+  }
+
+  public show(): this {
+    this.root.show();
+    return this;
+  }
+
+  public hide(): this {
+    this.root.hide();
+    return this;
+  }
+
+  public destroy(): void {
+    this.root.destroy();
   }
 }

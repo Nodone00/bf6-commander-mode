@@ -24,7 +24,7 @@ import { VehicleManager } from "./vehicle/vehicle";
 
 Logger.SetDebugLevel(Logger.DebugLevel.Event);
 
-export const COMMANDER_SPAWN_MODE: "camera" | "ground" = "ground";
+export const COMMANDER_SPAWN_MODE: "camera" | "ground" = "camera";
 
 // HQ Configurations (position is set in Teams.Init())
 
