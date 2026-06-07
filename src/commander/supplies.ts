@@ -1,3 +1,4 @@
+import { PlayerStates } from "../player/player-helpers";
 import { Teams } from "../teams/teams";
 import { UITheme } from "../ui/ui-theme";
 import { WorldIcons } from "../ui/worldicons";
@@ -6,7 +7,7 @@ import { VehicleManager } from "../vehicle/vehicle";
 import { VFX } from "../vfx/vfx-spawner";
 import {
   CommanderAction,
-  CommanderActionContext,
+  CommanderActionExecutionContext,
   CommanderActionId,
   CommanderActionKind,
   CommanderActionRegistry,
@@ -18,15 +19,14 @@ export class SupplyDropAction extends CommanderAction {
       id: CommanderActionId.SupplyDrop,
       name: "Supply Drop",
       kind: CommanderActionKind.Supply,
-      cooldownSeconds: 20,
+      cooldownSeconds: 45,
       castTimeSeconds: 1,
-      maxActive: 2,
+      maxCharges: 1,
     });
   }
 
-  protected async execute(ctx: CommanderActionContext): Promise<void> {
-    const targetPos = this.GetTargetPosition(ctx);
-    if (targetPos === null) return;
+  protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
+    const targetPos = ctx.targetPos;
 
     const ammoCrate = mod.SpawnObject(
       mod.RuntimeSpawn_Common.FiringRangeCrate_01,
@@ -74,15 +74,14 @@ export class VehicleDropTankAction extends CommanderAction {
       id: CommanderActionId.VehicleDropTank,
       name: "Vehicle Drop (Tank)",
       kind: CommanderActionKind.Supply,
-      cooldownSeconds: 30,
+      cooldownSeconds: 180,
       castTimeSeconds: 1,
-      maxActive: 1,
+      maxCharges: 1,
     });
   }
 
-  protected async execute(ctx: CommanderActionContext): Promise<void> {
-    const targetPos = this.GetTargetPosition(ctx);
-    if (targetPos === null) return;
+  protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
+    const targetPos = ctx.targetPos;
 
     const rangeIndicatorDurationSeconds = 5;
     const spawnPosYOffset = 10;
@@ -132,15 +131,14 @@ export class VehicleDropLightTransportAction extends CommanderAction {
       id: CommanderActionId.VehicleDropLightTransport,
       name: "Vehicle Drop (Light Transport)",
       kind: CommanderActionKind.Supply,
-      cooldownSeconds: 30,
+      cooldownSeconds: 90,
       castTimeSeconds: 1,
-      maxActive: 1,
+      maxCharges: 1,
     });
   }
 
-  protected async execute(ctx: CommanderActionContext): Promise<void> {
-    const targetPos = this.GetTargetPosition(ctx);
-    if (targetPos === null) return;
+  protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
+    const targetPos = ctx.targetPos;
 
     const rangeIndicatorDurationSeconds = 5;
     const spawnPosYOffset = 10;
@@ -185,15 +183,14 @@ export class VehicleDropHeavyTransportAction extends CommanderAction {
       id: CommanderActionId.VehicleDropHeavyTransport,
       name: "Vehicle Drop (Heavy Transport)",
       kind: CommanderActionKind.Supply,
-      cooldownSeconds: 30,
+      cooldownSeconds: 90,
       castTimeSeconds: 1,
-      maxActive: 1,
+      maxCharges: 1,
     });
   }
 
-  protected async execute(ctx: CommanderActionContext): Promise<void> {
-    const targetPos = this.GetTargetPosition(ctx);
-    if (targetPos === null) return;
+  protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
+    const targetPos = ctx.targetPos;
 
     const rangeIndicatorDurationSeconds = 5;
     const spawnPosYOffset = 10;
@@ -238,15 +235,14 @@ export class VehicleDropAntiAirAction extends CommanderAction {
       id: CommanderActionId.VehicleDropAntiAir,
       name: "Vehicle Drop (Anti-Air)",
       kind: CommanderActionKind.Supply,
-      cooldownSeconds: 30,
+      cooldownSeconds: 180,
       castTimeSeconds: 1,
-      maxActive: 1,
+      maxCharges: 1,
     });
   }
 
-  protected async execute(ctx: CommanderActionContext): Promise<void> {
-    const targetPos = this.GetTargetPosition(ctx);
-    if (targetPos === null) return;
+  protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
+    const targetPos = ctx.targetPos;
 
     const rangeIndicatorDurationSeconds = 5;
     const spawnPosYOffset = 10;
@@ -285,21 +281,20 @@ export class VehicleDropAntiAirAction extends CommanderAction {
   }
 }
 
-export class VehicleDropSupportHelicopterAction extends CommanderAction {
+/*export class VehicleDropSupportHelicopterAction extends CommanderAction {
   public constructor() {
     super({
       id: CommanderActionId.VehicleDropSupportHelicopter,
       name: "Vehicle Drop (Support Helicopter)",
       kind: CommanderActionKind.Supply,
-      cooldownSeconds: 30,
+      cooldownSeconds: 180,
       castTimeSeconds: 1,
-      maxActive: 1,
+      maxCharges: 1,
     });
   }
 
   protected async execute(ctx: CommanderActionContext): Promise<void> {
-    const targetPos = this.GetTargetPosition(ctx);
-    if (targetPos === null) return;
+    const targetPos = ctx.targetPos;
 
     const rangeIndicatorDurationSeconds = 5;
     const spawnPosYOffset = 10;
@@ -335,7 +330,7 @@ export class VehicleDropSupportHelicopterAction extends CommanderAction {
 
     WorldIcons.Delete(vehicleWorldIcon);
   }
-}
+}*/
 
 export function RegisterCommanderSupplies(): void {
   CommanderActionRegistry.Register(new SupplyDropAction());
@@ -343,7 +338,7 @@ export function RegisterCommanderSupplies(): void {
   CommanderActionRegistry.Register(new VehicleDropLightTransportAction());
   CommanderActionRegistry.Register(new VehicleDropHeavyTransportAction());
   CommanderActionRegistry.Register(new VehicleDropAntiAirAction());
-  CommanderActionRegistry.Register(new VehicleDropSupportHelicopterAction());
+  //CommanderActionRegistry.Register(new VehicleDropSupportHelicopterAction());
 }
 
 function ForEachTeamPlayerInRadius(
@@ -362,17 +357,21 @@ function ForEachTeamPlayerInRadius(
     if (!mod.IsPlayerValid(player)) continue;
     if (Teams.GetId(mod.GetTeam(player)) !== teamId) continue;
 
-    const isAlive = mod.GetSoldierState(player, mod.SoldierStateBool.IsAlive);
-    const isManDown = mod.GetSoldierState(
+    const playerSnapshot = PlayerStates.GetStateSnapshot(
       player,
-      mod.SoldierStateBool.IsManDown,
+      { isAlive: true, isManDown: true, position: true },
+      { requireDeployed: true },
     );
+    if (!playerSnapshot) continue;
 
-    if (!isAlive || isManDown) continue;
+    const isAlive = playerSnapshot.isAlive;
+    if (!isAlive) continue;
 
-    const playerPos = Vector.ToV3(
-      mod.GetSoldierState(player, mod.SoldierStateVector.GetPosition),
-    );
+    const isManDown = playerSnapshot.isManDown;
+    if (isManDown) continue;
+
+    const playerPos = playerSnapshot.V3Position;
+    if (!playerPos) continue;
 
     if (DistanceSqXZ(center, playerPos) > radiusSq) continue;
 

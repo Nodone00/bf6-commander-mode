@@ -1,7 +1,6 @@
 import {
   CommanderAction,
-  CommanderActionConfig,
-  CommanderActionContext,
+  CommanderActionExecutionContext,
   CommanderActionId,
   CommanderActionKind,
   CommanderActionRegistry,
@@ -20,15 +19,14 @@ export class MissileStrikeAction extends CommanderAction {
       id: CommanderActionId.MissileStrike,
       name: "Missile Strike",
       kind: CommanderActionKind.Weapon,
-      cooldownSeconds: 30,
-      castTimeSeconds: 0,
-      maxActive: 1,
+      cooldownSeconds: 60,
+      castTimeSeconds: 1,
+      maxCharges: 2,
     });
   }
 
-  protected async execute(ctx: CommanderActionContext): Promise<void> {
-    const targetPos = this.GetTargetPosition(ctx);
-    if (targetPos === null) return;
+  protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
+    const targetPos = ctx.targetPos;
 
     VOManager.PlayForTeam(
       ctx.teamId,
@@ -108,6 +106,16 @@ export class MissileStrikeAction extends CommanderAction {
       true,
     );
 
+    SFX.SpawnAndPlay(
+      mod.RuntimeSpawn_Common
+        .SFX_Destruction_Buildings_SolarArray_Large_Distant_OneShot3D,
+      V3.ToVector(targetPos),
+      {
+        volume: 1,
+        attenuationRange: 2000,
+      },
+    );
+
     if (mod.IsPlayerValid(ctx.commander)) {
       ApplyExplosionDamageToEnemies({
         explosionPos: V3.ToVector(targetPos),
@@ -150,14 +158,14 @@ export class ArtilleryStrikeAction extends CommanderAction {
       id: CommanderActionId.ArtilleryStrike,
       name: "Artillery Strike",
       kind: CommanderActionKind.Weapon,
-      cooldownSeconds: 45,
+      cooldownSeconds: 20,
       castTimeSeconds: 1,
-      maxActive: 6,
+      maxCharges: 6,
     });
   }
 
-  protected async execute(ctx: CommanderActionContext): Promise<void> {
-    const targetPos = this.GetTargetPosition(ctx);
+  protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
+    const targetPos = ctx.targetPos;
     if (targetPos === null) return;
 
     const flybyVolume = Math.random() * 0.5 + 0.8;
@@ -197,14 +205,14 @@ export class SmokeBarrageAction extends CommanderAction {
       id: CommanderActionId.SmokeBarrage,
       name: "Smoke Barrage",
       kind: CommanderActionKind.Weapon,
-      cooldownSeconds: 25,
+      cooldownSeconds: 30,
       castTimeSeconds: 1,
-      maxActive: 1,
+      maxCharges: 2,
     });
   }
 
-  protected async execute(ctx: CommanderActionContext): Promise<void> {
-    const targetPos = this.GetTargetPosition(ctx);
+  protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
+    const targetPos = ctx.targetPos;
     if (targetPos === null) return;
 
     VFX.Spawn(

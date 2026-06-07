@@ -84,7 +84,7 @@ export class CommanderCameraManager {
     return null;
   }
 
-  private static GetSessionForPlayer(
+  public static GetSessionForPlayer(
     player: mod.Player,
   ): CommanderCameraSession | null {
     const playerId = Player.GetId(player);
@@ -380,23 +380,24 @@ export class CommanderCameraSession {
   private async RunLoop_FixedDown(version: number): Promise<void> {
     try {
       const baseY = TEAM_HEADQUARTERS[Teams.Team1Id].position.y;
-      const lockedHeight = baseY + 150;
+      const lockedHeight = baseY + 200; // 150
       const lockedPitch = Num.DegToRad(90);
       const lockedYaw = 0;
 
       const playerStateSnapshot = PlayerStates.GetStateSnapshot(
         this.player,
         {
-          Position: PlayerStates.Position,
+          position: true,
         },
-        true,
+        {
+          requireDeployed: true,
+        },
       );
 
       if (!playerStateSnapshot || !playerStateSnapshot.V3Position) {
-        Logger.NewError(
+        Logger.NewEvent(
           "CommanderCameraSession.RunLoop_FixedDown",
           `Failed to get initial player state snapshot for player ${Player.GetId(this.player)}`,
-          5,
         );
         return;
       }
@@ -426,9 +427,8 @@ export class CommanderCameraSession {
       while (this.running && this.loopVersion === version) {
         await mod.Wait(CommanderCameraSession.deltaTime);
 
-        iterationsUntilTeleport--;
-
-        if (!mod.IsPlayerValid(this.player)) {
+        const ps = Player.Get(this.player);
+        if (!ps) {
           break;
         }
 
@@ -436,16 +436,19 @@ export class CommanderCameraSession {
           this.player,
           {
             //FacingDirection: PlayerStates.FacingDirection,
-            LinearVelocity: PlayerStates.LinearVelocity,
-            IsSprinting: PlayerStates.IsSprinting,
+            linearVelocity: true,
+            isSprinting: true,
           },
-          true,
+          {
+            requireDeployed: true,
+          },
         );
 
-        if (snapshot === null || snapshot.isDeployed !== true) {
+        if (snapshot === null) {
           break;
         }
 
+        iterationsUntilTeleport--;
         if (iterationsUntilTeleport <= 0) {
           iterationsUntilTeleport = teleportIntervalIterations;
 

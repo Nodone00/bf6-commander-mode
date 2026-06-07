@@ -157,6 +157,10 @@ export class TeamsManager {
     return state.commanderPlayerId;
   }
 
+  public static HasCommander(teamId: number): boolean {
+    return TeamsManager.GetCommanderPlayerId(teamId) !== null;
+  }
+
   public static SetCommanderPlayerId(
     teamOrId: mod.Team | number,
     playerId: number | null,

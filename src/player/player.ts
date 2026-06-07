@@ -4,6 +4,7 @@ import { Teams, TeamsManager } from "../teams/teams";
 import { CapturePoint } from "../capturepoint/capturepoint";
 import { CapturePointManager } from "../capturepoint/capturepoint-manager";
 import {
+  CommanderTargetUI,
   CommanderActionCooldownUI,
   CommanderActionMenuUI,
   CommanderInfoUI,
@@ -13,6 +14,9 @@ import { Logger } from "../utils/debugger";
 import { PlayerStates } from "./player-helpers";
 import { CommanderManager } from "../commander/core";
 import { COMMANDER_SPAWN_MODE } from "../main";
+import { RadioManager } from "../sound/radio-manager";
+import { MusicManager } from "../sound/music-manager";
+import { CommanderCameraManager } from "../commander/cameras";
 
 export interface PlayerCaptureState {
   isOnPoint: boolean;
@@ -23,6 +27,11 @@ interface CommanderPlayerState {
   isCommander: boolean;
   controlRoomPosition: V3 | null;
   commanderMenuLocked: boolean;
+}
+
+interface CommanderAmbientSFXState {
+  name: string;
+  sfx: mod.SFX;
 }
 
 enum CaptureSFXType {
@@ -42,6 +51,7 @@ export class Player {
   };
 
   private commanderState: CommanderPlayerState | null = null;
+  private commanderAmbiantSFX: CommanderAmbientSFXState[] | null = null;
 
   private captureSFXRunId = 0;
   private capturingFriendlySFX: mod.SFX | null = null;
@@ -143,7 +153,7 @@ export class Player {
     if (isCommander && playerIsAlreadyCommander) {
       PlayerStates.GivePortalGadget(this.playerObject);
       CommanderViewUI.ShowOrCreate(this.playerObject);
-      CommanderActionCooldownUI.ShowOrCreate(this.playerObject);
+      //CommanderActionCooldownUI.ShowOrCreate(this.playerObject);
       if (COMMANDER_SPAWN_MODE === "camera") {
         CommanderManager.Set(this.playerObject);
       }
@@ -175,7 +185,9 @@ export class Player {
     if (isCommander) {
       PlayerStates.GivePortalGadget(this.playerObject);
       CommanderViewUI.ShowOrCreate(this.playerObject);
-      CommanderActionCooldownUI.ShowOrCreate(this.playerObject);
+      //CommanderActionCooldownUI.ShowOrCreate(this.playerObject);
+      CommanderTargetUI.ShowOrCreate(this.playerObject);
+      this.StartCommanderAmbiantSFX();
     } else {
       if (this.commanderState) {
         this.commanderState.controlRoomPosition = null;
@@ -184,8 +196,10 @@ export class Player {
       CommanderActionMenuUI.DestroyByPlayerId(this.playerId);
       CommanderViewUI.DestroyByPlayerId(this.playerId);
       CommanderActionCooldownUI.DestroyByPlayerId(this.playerId);
+      CommanderTargetUI.DestroyByPlayerId(this.playerId);
       mod.UndeployPlayer(this.playerObject);
       mod.SetCameraTypeForPlayer(this.playerObject, mod.Cameras.FirstPerson);
+      this.StopCommanderAmbiantSFX();
     }
 
     CommanderInfoUI.UpdateForAllTeams();
@@ -273,6 +287,112 @@ export class Player {
 
     this.ResetCaptureState();
     this.StopCapturingSFX();
+  }
+
+  // Commander SFX
+
+  private async StartCommanderAmbiantSFX(): Promise<void> {
+    if (this.commanderAmbiantSFX !== null) {
+      return;
+    }
+
+    this.commanderAmbiantSFX = [];
+    await this.commanderAmbiantSFX.push({
+      name: "Loop_Drone",
+      sfx: SFX.SpawnAndPlay(
+        mod.RuntimeSpawn_Common
+          .SFX_Soldier_Events_SoldierDown_Drone_HighIntensity_SimpleLoop2D,
+        Vector.Zero(),
+        {
+          isContinuous: true,
+          volume: 0.1,
+          attenuationRange: 1000,
+          receiverPlayer: this.playerObject,
+        },
+      ),
+    });
+    await this.commanderAmbiantSFX.push({
+      name: "Loop_Telemetry",
+      sfx: SFX.SpawnAndPlay(
+        mod.RuntimeSpawn_Common.SFX_UI_Map_MapMovement_IsZooming_SimpleLoop2D,
+        Vector.Zero(),
+        {
+          isContinuous: true,
+          volume: 0.05,
+          attenuationRange: 100,
+          receiverPlayer: this.playerObject,
+        },
+      ),
+    });
+
+    await this.commanderAmbiantSFX.push({
+      name: "OneShot_PoliceChatter",
+      sfx: SFX.Spawn(
+        mod.RuntimeSpawn_Common
+          .SFX_Levels_Brooklyn_Spots_PoliceChatter_OneShot_OneShot3D,
+        Vector.Zero(),
+      ),
+    });
+
+    await this.commanderAmbiantSFX.push({
+      name: "OneShot_RadioChatter",
+      sfx: SFX.Spawn(
+        mod.RuntimeSpawn_Common
+          .SFX_Levels_Brooklyn_Spots_RadioChatter_OneShot3D,
+        Vector.Zero(),
+      ),
+    });
+
+    const repeatedSFX = this.commanderAmbiantSFX.filter((sfx) =>
+      sfx.name.startsWith("OneShot_"),
+    );
+
+    const playerCameraSession = CommanderCameraManager.GetSessionForPlayer(
+      this.playerObject,
+    );
+
+    while (this.commanderAmbiantSFX) {
+      const awaitTime = Math.floor(Math.random() * 5 + 2); // between 2 and 7 seconds
+      await mod.Wait(awaitTime);
+
+      if (!this.commanderAmbiantSFX || !mod.IsPlayerValid(this.playerObject)) {
+        return;
+      }
+
+      const cameraPos = playerCameraSession?.GetCameraPosition() ?? V3.Zero();
+
+      const loopedSFX =
+        repeatedSFX[Math.floor(Math.random() * repeatedSFX.length)];
+      SFX.Play(loopedSFX.sfx, V3.ToVector(cameraPos), {
+        isContinuous: true,
+        volume: 0.5,
+        receiverPlayer: this.playerObject,
+      });
+    }
+  }
+
+  public SetCommanderAmbiantSFXPosition(position: V3): void {
+    if (this.commanderAmbiantSFX === null) {
+      return;
+    }
+
+    for (const sfx of this.commanderAmbiantSFX) {
+      mod.SetObjectTransform(
+        sfx.sfx,
+        mod.CreateTransform(V3.ToVector(position), Vector.Zero()),
+      );
+    }
+  }
+
+  private StopCommanderAmbiantSFX(): void {
+    if (this.commanderAmbiantSFX === null) {
+      return;
+    }
+
+    for (const sfx of this.commanderAmbiantSFX) {
+      SFX.Unspawn(sfx.sfx);
+    }
+    this.commanderAmbiantSFX = null;
   }
 
   // Capture Point SFX
@@ -415,5 +535,67 @@ export class Player {
     }
 
     this.activeCaptureSFXType = CaptureSFXType.None;
+  }
+}
+
+export namespace PlayerInteractPointManager {
+  const interactPointsByPlayerId = new Map<number, mod.InteractPoint>();
+
+  export async function SpawnPlayerInteractPoint(
+    player: mod.Player,
+  ): Promise<mod.InteractPoint | null> {
+    const playerId = Player.GetId(player);
+    if (playerId === null) return null;
+
+    await mod.Wait(0.5);
+
+    const oldInteractPoint = interactPointsByPlayerId.get(playerId);
+    if (oldInteractPoint) {
+      mod.UnspawnObject(oldInteractPoint);
+    }
+
+    const interactPoint = mod.SpawnObject(
+      mod.RuntimeSpawn_Common.InteractPoint,
+      V3.ToVector(PlayerStates.GetEyePosition(player)),
+      Vector.Zero(),
+    ) as mod.InteractPoint;
+
+    interactPointsByPlayerId.set(playerId, interactPoint);
+
+    InteractPointDeleteLoop(playerId);
+
+    return interactPoint;
+  }
+
+  export async function InteractPointDeleteLoop(
+    playerId: number,
+  ): Promise<void> {
+    const interactPoint = interactPointsByPlayerId.get(playerId);
+    if (!interactPoint) return;
+
+    await mod.Wait(10);
+
+    ClearPlayerInteractPoint(playerId);
+  }
+
+  export function ClearPlayerInteractPoint(playerId: number): void {
+    const interactPoint = interactPointsByPlayerId.get(playerId);
+    if (!interactPoint) return;
+
+    mod.UnspawnObject(interactPoint);
+    interactPointsByPlayerId.delete(playerId);
+  }
+
+  export function IsPlayerInteractPointId(
+    player: mod.Player,
+    interactPointId: number,
+  ): boolean {
+    const playerId = Player.GetId(player);
+    if (playerId === null) return false;
+
+    const interactPoint = interactPointsByPlayerId.get(playerId);
+    if (!interactPoint) return false;
+
+    return mod.GetObjId(interactPoint) === interactPointId;
   }
 }

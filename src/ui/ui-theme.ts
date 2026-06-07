@@ -37,6 +37,7 @@ export namespace UITheme {
   export const fontSize = {
     normal: 36,
     small: 24,
+    smaller: 18,
     smallest: 16,
     large: 48,
   };

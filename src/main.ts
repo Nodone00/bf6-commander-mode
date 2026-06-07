@@ -1,4 +1,4 @@
-import { Player } from "./player/player";
+import { Player, PlayerInteractPointManager } from "./player/player";
 import { CapturePointManager } from "./capturepoint/capturepoint-manager";
 import { Teams, TeamsManager } from "./teams/teams";
 import { VOManager } from "./sound/vo-manager";
@@ -11,9 +11,9 @@ import { ScoreUI } from "./ui/ui-score";
 import { UITheme } from "./ui/ui-theme";
 import { UIComponents_Score } from "./ui/ui-components";
 import { GameTimerManager } from "./timer/time-manager";
-import { CommanderActionMenuUI, CommanderInfoUI } from "./ui/ui-commander";
+import { CommanderInfoUI } from "./ui/ui-commander";
 import { UI } from "./ui/ui";
-import { V3 } from "./utils/vector-math";
+import { V3, Vector } from "./utils/vector-math";
 import { CommanderControlRoomsManager } from "./commander/core";
 import { CommanderCameraManager } from "./commander/cameras";
 import { CommanderTargeting } from "./commander/action";
@@ -21,6 +21,7 @@ import { CommanderActionRegistry } from "./commander/action";
 import { RegisterCommanderWeapons } from "./commander/weapons";
 import { RegisterCommanderSupplies } from "./commander/supplies";
 import { VehicleManager } from "./vehicle/vehicle";
+import { CommanderSFX, CommanderSFXManager } from "./commander/sound";
 
 Logger.SetDebugLevel(Logger.DebugLevel.Event);
 
@@ -232,14 +233,13 @@ export async function OnPlayerDeployed(player: mod.Player): Promise<void> {
   const ps = Player.GetOrCreate(player);
 
   if (ps && !PlayerStates.IsAIPlayer(player)) {
-    if (!ps.GetIsCommander()) {
-      await mod.Wait(1);
+    const playerTeamId = Teams.GetId(mod.GetTeam(player));
+    const pid = Player.GetId(player);
 
-      /*if (Teams.GetId(mod.GetTeam(player)) === Teams.Team1Id) {
-        mod.SetTeam(player, mod.GetTeam(Teams.Team2Id));
-      } else {
-        mod.SetTeam(player, mod.GetTeam(Teams.Team1Id));
-      }*/
+    PlayerInteractPointManager.SpawnPlayerInteractPoint(player);
+
+    if (!ps.GetIsCommander() && !TeamsManager.HasCommander(playerTeamId)) {
+      await mod.Wait(1);
 
       ps.SetIsCommander(true);
 
@@ -272,11 +272,43 @@ export async function OnPlayerDeployed(player: mod.Player): Promise<void> {
           mod.Cameras.Fixed,
           fixedCameraConfig.godotObjId,
         );
-        mod.UndeployPlayer(player);
+        //mod.UndeployPlayer(player);
       }
-    } else {
+
+      CommanderSFXManager.PlayForPlayer(
+        player,
+        CommanderSFX.CommanderLoadIntoPosition,
+      );
+      CommanderSFXManager.PlayForPlayer(
+        player,
+        CommanderSFX.CommanderInPosition,
+      );
+    } else if (ps.GetIsCommander()) {
       await mod.Wait(0.5);
       ps.SetIsCommander(true);
+    }
+  }
+}
+
+export function OnPlayerInteract(
+  eventPlayer: mod.Player,
+  eventInteractPoint: mod.InteractPoint,
+): void {
+  const pid = Player.GetId(eventPlayer);
+  if (!pid) return;
+
+  if (
+    PlayerInteractPointManager.IsPlayerInteractPointId(
+      eventPlayer,
+      mod.GetObjId(eventInteractPoint),
+    )
+  ) {
+    const otherTeamId = Teams.GetOtherTeamId(
+      Teams.GetId(mod.GetTeam(eventPlayer)),
+    );
+    if (otherTeamId) {
+      mod.SetTeam(eventPlayer, mod.GetTeam(otherTeamId));
+      mod.UndeployPlayer(eventPlayer);
     }
   }
 }
@@ -327,10 +359,14 @@ export function OnPlayerSwitchTeam(
 ): void {
   void eventTeam;
 
-  const playerId = Player.GetId(eventPlayer);
-  if (playerId === null) return;
+  const ps = Player.Get(eventPlayer);
+  if (!ps) return;
 
-  CapturePointManager.DestroyCaptureAreaFlagForPlayerId(playerId);
+  CapturePointManager.DestroyCaptureAreaFlagForPlayerId(ps.playerId);
+
+  if (ps.GetIsCommander()) {
+    ps.SetIsCommander(false);
+  }
 }
 
 export function OnPlayerDied(
@@ -364,20 +400,25 @@ export function OnPortalGadgetFireStart(eventPlayer: mod.Player): void {
   const ps = Player.Get(eventPlayer);
   if (!ps || !ps.GetIsCommander()) return;
 
-  if (ps.GetIsCommanderMenuLocked()) return;
+  if (ps.GetIsCommanderMenuLocked()) {
+    CommanderSFXManager.PlayForPlayer(eventPlayer, CommanderSFX.ActionBlocked);
+    return;
+  }
 
   const teamId = Teams.GetId(mod.GetTeam(eventPlayer));
   if (teamId === null) return;
 
-  CommanderTargeting.AcquireTarget(
+  const didStartTargeting = CommanderTargeting.AcquireTargetForMenu(
     {
       commander: eventPlayer,
       teamId,
     },
-    COMMANDER_SPAWN_MODE === "ground" ? true : false, // fromPlayer = true to start raycast from player position instead of camera / tied to Set in Player.SetIsCommander
+    COMMANDER_SPAWN_MODE === "ground", // fromPlayer = true to start raycast from player position instead of camera / tied to Set in Player.SetIsCommander
   );
 
-  CommanderActionMenuUI.ShowOrCreate(eventPlayer);
+  if (!didStartTargeting) {
+    // logic on failed to start raycast (TBD)
+  }
 }
 
 export function OnPortalGadgetLaserToggle(

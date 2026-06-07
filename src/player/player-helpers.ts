@@ -2,185 +2,204 @@ import { V3, Vector } from "../utils/vector-math";
 import { Player } from "../player/player";
 
 export namespace PlayerStates {
-  export const IsAI = "IsAI";
-  export const IsAlive = "IsAlive";
-  export const IsDead = "IsDead";
-  export const IsManDown = "IsManDown";
-  export const IsInWater = "IsInWater";
-  export const IsJumping = "IsJumping";
-  export const IsCrouching = "IsCrouching";
-  export const IsSprinting = "IsSprinting";
-  export const IsProne = "IsProne";
-  export const IsFiring = "IsFiring";
-  export const IsAiming = "IsAiming";
-  export const IsInteracting = "IsInteracting";
-  export const Position = "Position";
-  export const EyePosition = "EyePosition";
-  export const FacingDirection = "FacingDirection";
-  export const LinearVelocity = "LinearVelocity";
+  export type PlayerStateSnapshotRequest = {
+    isAI?: true;
+    isAlive?: true;
+    isDead?: true;
+    isManDown?: true;
+    isDeployed?: true;
 
-  export interface PlayerStateSnapshotRequest {
-    IsAI?: typeof IsAI;
-    IsAlive?: typeof IsAlive;
-    IsDead?: typeof IsDead;
-    IsManDown?: typeof IsManDown;
-    IsInWater?: typeof IsInWater;
-    IsJumping?: typeof IsJumping;
-    IsCrouching?: typeof IsCrouching;
-    IsSprinting?: typeof IsSprinting;
-    IsProne?: typeof IsProne;
-    IsFiring?: typeof IsFiring;
-    IsAiming?: typeof IsAiming;
-    IsInteracting?: typeof IsInteracting;
+    isInWater?: true;
+    isJumping?: true;
+    isCrouching?: true;
+    isSprinting?: true;
+    isProne?: true;
+    isFiring?: true;
+    isAiming?: true;
+    isInteracting?: true;
 
-    Position?: typeof Position;
-    EyePosition?: typeof EyePosition;
-    FacingDirection?: typeof FacingDirection;
-    LinearVelocity?: typeof LinearVelocity;
-  }
+    position?: true;
+    eyePosition?: true;
+    facingDirection?: true;
+    linearVelocity?: true;
+  };
 
-  export interface PlayerStateSnapshot {
+  export type PlayerStateSnapshotOptions = {
+    requireDeployed?: boolean;
+  };
+
+  type PlayerStateSnapshotBase = {
     player: mod.Player;
     playerId: number;
+  };
 
-    isAI?: boolean;
-    isAlive?: boolean;
-    isDead?: boolean;
-    isManDown?: boolean;
-    isInWater?: boolean;
-    isJumping?: boolean;
-    isCrouching?: boolean;
-    isSprinting?: boolean;
-    isProne?: boolean;
-    isFiring?: boolean;
-    isAiming?: boolean;
-    isInteracting?: boolean;
-    isDeployed?: boolean;
-
-    V3Position?: V3;
-    V3EyePosition?: V3;
-    V3FacingDirection?: V3;
-    V3LinearVelocity?: V3;
-
-    VectorPosition?: mod.Vector;
-    VectorEyePosition?: mod.Vector;
-    VectorFacingDirection?: mod.Vector;
-    VectorLinearVelocity?: mod.Vector;
-  }
+  type RequestedSnapshot<T extends PlayerStateSnapshotRequest> =
+    PlayerStateSnapshotBase &
+      (T["isAI"] extends true ? { isAI: boolean } : unknown) &
+      (T["isAlive"] extends true ? { isAlive: boolean } : unknown) &
+      (T["isDead"] extends true ? { isDead: boolean } : unknown) &
+      (T["isManDown"] extends true ? { isManDown: boolean } : unknown) &
+      (T["isDeployed"] extends true ? { isDeployed: boolean } : unknown) &
+      (T["isInWater"] extends true ? { isInWater: boolean } : unknown) &
+      (T["isJumping"] extends true ? { isJumping: boolean } : unknown) &
+      (T["isCrouching"] extends true ? { isCrouching: boolean } : unknown) &
+      (T["isSprinting"] extends true ? { isSprinting: boolean } : unknown) &
+      (T["isProne"] extends true ? { isProne: boolean } : unknown) &
+      (T["isFiring"] extends true ? { isFiring: boolean } : unknown) &
+      (T["isAiming"] extends true ? { isAiming: boolean } : unknown) &
+      (T["isInteracting"] extends true ? { isInteracting: boolean } : unknown) &
+      (T["position"] extends true
+        ? {
+            V3Position: V3;
+            VectorPosition: mod.Vector;
+          }
+        : unknown) &
+      (T["eyePosition"] extends true
+        ? {
+            V3EyePosition: V3;
+            VectorEyePosition: mod.Vector;
+          }
+        : unknown) &
+      (T["facingDirection"] extends true
+        ? {
+            V3FacingDirection: V3;
+            VectorFacingDirection: mod.Vector;
+          }
+        : unknown) &
+      (T["linearVelocity"] extends true
+        ? {
+            V3LinearVelocity: V3;
+            VectorLinearVelocity: mod.Vector;
+          }
+        : unknown);
 
   // General Snapshot Getter
 
   /**
-   * @param request specify which states to include in the snapshot. Includes: IsAI, IsAlive, IsDead, IsManDown, IsInWater, IsJumping, IsCrouching, IsSprinting, IsProne, IsFiring, IsAiming, IsInteracting, Position, EyePosition, FacingDirection, LinearVelocity
-   * @param checkIfDeployed if true, will check if the player is deployed.
+   * @player the player to get the snapshot of
+   * @param request specifies which states to include in the snapshot. Includes: isAI, isAlive, isDead, isManDown, isDeployed, isInWater, isJumping, isCrouching, isSprinting, isProne, isFiring, isAiming, isInteracting, position, eyePosition, facingDirection, linearVelocity
+   * @param options specify additional options for the snapshot. Options include: requireDeployed (if true, will return null if the player is not deployed)
    */
-  export function GetStateSnapshot(
+  export function GetStateSnapshot<T extends PlayerStateSnapshotRequest>(
     player: mod.Player,
-    request: PlayerStateSnapshotRequest,
-    checkIfDeployed: boolean = true,
-  ): PlayerStateSnapshot | null {
+    request: T,
+    options: PlayerStateSnapshotOptions = {},
+  ): RequestedSnapshot<T> | null {
+    if (!mod.IsPlayerValid(player)) return null;
+
     const playerId = Player.GetId(player);
     if (playerId === null) return null;
 
-    const snapshot: PlayerStateSnapshot = {
+    const snapshot: PlayerStateSnapshotBase & Record<string, unknown> = {
       player,
       playerId,
     };
 
-    if (request.IsAI !== undefined) {
+    const needsDeployedCheck =
+      request.isDeployed === true || options.requireDeployed === true;
+
+    let isAlive: boolean | null = null;
+    let isManDown: boolean | null = null;
+
+    if (request.isAI === true) {
       snapshot.isAI = mod.GetSoldierState(
         player,
         mod.SoldierStateBool.IsAISoldier,
       );
     }
 
-    if (request.IsAlive !== undefined || checkIfDeployed) {
-      snapshot.isAlive = mod.GetSoldierState(
-        player,
-        mod.SoldierStateBool.IsAlive,
-      );
+    if (request.isAlive === true || needsDeployedCheck) {
+      isAlive = mod.GetSoldierState(player, mod.SoldierStateBool.IsAlive);
+
+      if (request.isAlive === true) {
+        snapshot.isAlive = isAlive;
+      }
     }
 
-    if (request.IsDead !== undefined) {
+    if (request.isDead === true) {
       snapshot.isDead = mod.GetSoldierState(
         player,
         mod.SoldierStateBool.IsDead,
       );
     }
 
-    if (request.IsManDown !== undefined || checkIfDeployed) {
-      snapshot.isManDown = mod.GetSoldierState(
-        player,
-        mod.SoldierStateBool.IsManDown,
-      );
-    }
+    if (request.isManDown === true || needsDeployedCheck) {
+      isManDown = mod.GetSoldierState(player, mod.SoldierStateBool.IsManDown);
 
-    if (checkIfDeployed) {
-      snapshot.isDeployed =
-        snapshot.isAlive === true && snapshot.isManDown !== true;
-
-      if (!snapshot.isDeployed) {
-        return snapshot;
+      if (request.isManDown === true) {
+        snapshot.isManDown = isManDown;
       }
     }
 
-    if (request.IsInWater !== undefined) {
+    if (needsDeployedCheck) {
+      const isDeployed = isAlive === true && isManDown !== true;
+
+      if (request.isDeployed === true) {
+        snapshot.isDeployed = isDeployed;
+      }
+
+      if (options.requireDeployed === true && !isDeployed) {
+        return null;
+      }
+    }
+
+    if (request.isInWater === true) {
       snapshot.isInWater = mod.GetSoldierState(
         player,
         mod.SoldierStateBool.IsInWater,
       );
     }
 
-    if (request.IsJumping !== undefined) {
+    if (request.isJumping === true) {
       snapshot.isJumping = mod.GetSoldierState(
         player,
         mod.SoldierStateBool.IsJumping,
       );
     }
 
-    if (request.IsCrouching !== undefined) {
+    if (request.isCrouching === true) {
       snapshot.isCrouching = mod.GetSoldierState(
         player,
         mod.SoldierStateBool.IsCrouching,
       );
     }
 
-    if (request.IsSprinting !== undefined) {
+    if (request.isSprinting === true) {
       snapshot.isSprinting = mod.GetSoldierState(
         player,
         mod.SoldierStateBool.IsSprinting,
       );
     }
 
-    if (request.IsProne !== undefined) {
+    if (request.isProne === true) {
       snapshot.isProne = mod.GetSoldierState(
         player,
         mod.SoldierStateBool.IsProne,
       );
     }
 
-    if (request.IsFiring !== undefined) {
+    if (request.isFiring === true) {
       snapshot.isFiring = mod.GetSoldierState(
         player,
         mod.SoldierStateBool.IsFiring,
       );
     }
 
-    if (request.IsAiming !== undefined) {
+    if (request.isAiming === true) {
       snapshot.isAiming = mod.GetSoldierState(
         player,
         mod.SoldierStateBool.IsZooming,
       );
     }
 
-    if (request.IsInteracting !== undefined) {
+    if (request.isInteracting === true) {
       snapshot.isInteracting = mod.GetSoldierState(
         player,
         mod.SoldierStateBool.IsInteracting,
       );
     }
 
-    if (request.Position !== undefined) {
+    if (request.position === true) {
       const value = mod.GetSoldierState(
         player,
         mod.SoldierStateVector.GetPosition,
@@ -190,7 +209,7 @@ export namespace PlayerStates {
       snapshot.V3Position = Vector.ToV3(value);
     }
 
-    if (request.EyePosition !== undefined) {
+    if (request.eyePosition === true) {
       const value = mod.GetSoldierState(
         player,
         mod.SoldierStateVector.EyePosition,
@@ -200,7 +219,7 @@ export namespace PlayerStates {
       snapshot.V3EyePosition = Vector.ToV3(value);
     }
 
-    if (request.FacingDirection !== undefined) {
+    if (request.facingDirection === true) {
       const value = mod.GetSoldierState(
         player,
         mod.SoldierStateVector.GetFacingDirection,
@@ -210,7 +229,7 @@ export namespace PlayerStates {
       snapshot.V3FacingDirection = Vector.ToV3(value);
     }
 
-    if (request.LinearVelocity !== undefined) {
+    if (request.linearVelocity === true) {
       const value = mod.GetSoldierState(
         player,
         mod.SoldierStateVector.GetLinearVelocity,
@@ -220,7 +239,7 @@ export namespace PlayerStates {
       snapshot.V3LinearVelocity = Vector.ToV3(value);
     }
 
-    return snapshot;
+    return snapshot as RequestedSnapshot<T>;
   }
 
   // Individual Getters

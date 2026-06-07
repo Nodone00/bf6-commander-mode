@@ -4,6 +4,8 @@ import { Logger } from "../utils/debugger";
 import { Player } from "../player/player";
 import { WorldIcons } from "../ui/worldicons";
 import { PlayerStates } from "../player/player-helpers";
+import { CommanderTargetUI, CommanderActionMenuUI } from "../ui/ui-commander";
+import { SFX } from "../sound/sfx-spawner";
 
 export enum CommanderActionKind {
   Weapon = "weapon",
@@ -19,12 +21,24 @@ export enum CommanderActionId {
   VehicleDropLightTransport = "vehicle_drop_light_transport",
   VehicleDropHeavyTransport = "vehicle_drop_heavy_transport",
   VehicleDropAntiAir = "vehicle_drop_anti_air",
-  VehicleDropSupportHelicopter = "vehicle_drop_support_helicopter",
+  //VehicleDropSupportHelicopter = "vehicle_drop_support_helicopter",
+}
+
+export enum CommanderTargetStatus {
+  Initializing = "initializing",
+  Ready = "ready",
+  Acquiring = "acquiring",
+  Locked = "locked",
+  Failed = "failed",
 }
 
 export type CommanderActionContext = {
   commander: mod.Player;
   teamId: number;
+};
+
+export type CommanderActionExecutionContext = CommanderActionContext & {
+  targetPos: V3;
 };
 
 export type CommanderActionConfig = {
@@ -33,10 +47,11 @@ export type CommanderActionConfig = {
   kind: CommanderActionKind;
   cooldownSeconds: number;
   castTimeSeconds: number;
-  maxActive: number;
+  maxCharges: number;
 };
 
 type CommanderTargetState = {
+  status: CommanderTargetStatus;
   targetPos: V3 | null;
   worldIconId: string | null;
 };
@@ -53,22 +68,49 @@ export abstract class CommanderAction {
   }
 
   public canUse(ctx: CommanderActionContext): boolean {
-    return this.GetTargetPosition(ctx) !== null && this.isValidTarget(ctx);
+    const playerId = Player.GetId(ctx.commander);
+    if (playerId === null) return false;
+
+    return (
+      CommanderActionCharges.CanSpend(playerId, this.config.id) &&
+      this.GetTargetPosition(ctx) !== null &&
+      this.isValidTarget(ctx)
+    );
   }
 
-  public async use(ctx: CommanderActionContext): Promise<void> {
-    if (!this.canUse(ctx)) return;
+  public async use(ctx: CommanderActionContext): Promise<boolean> {
+    const playerId = Player.GetId(ctx.commander);
+    if (playerId === null) return false;
 
-    await this.onBeforeExecute(ctx);
+    const targetPos = this.GetTargetPosition(ctx);
+    if (targetPos === null) return false;
+
+    if (
+      !CommanderActionCharges.CanSpend(playerId, this.config.id) ||
+      !this.isValidTarget(ctx)
+    ) {
+      return false;
+    }
+
+    if (!CommanderActionCharges.Spend(playerId, this.config.id)) return false;
+
+    const executionCtx: CommanderActionExecutionContext = {
+      ...ctx,
+      targetPos,
+    };
+
+    await this.onBeforeExecute(executionCtx);
 
     if (this.config.castTimeSeconds > 0) {
       await mod.Wait(this.config.castTimeSeconds);
     }
 
-    await this.execute(ctx);
-    await this.onAfterExecute(ctx);
-
     CommanderTargeting.ClearTarget(ctx);
+
+    await this.execute(executionCtx);
+    await this.onAfterExecute(executionCtx);
+
+    return true;
   }
 
   protected isValidTarget(_ctx: CommanderActionContext): boolean {
@@ -76,12 +118,16 @@ export abstract class CommanderAction {
   }
 
   protected async onBeforeExecute(
-    _ctx: CommanderActionContext,
+    _ctx: CommanderActionExecutionContext,
   ): Promise<void> {}
 
-  protected abstract execute(ctx: CommanderActionContext): Promise<void>;
+  protected abstract execute(
+    ctx: CommanderActionExecutionContext,
+  ): Promise<void>;
 
-  protected async onAfterExecute(_ctx: CommanderActionContext): Promise<void> {}
+  protected async onAfterExecute(
+    _ctx: CommanderActionExecutionContext,
+  ): Promise<void> {}
 }
 
 export class CommanderActionRegistry {
@@ -113,6 +159,125 @@ export class CommanderActionRegistry {
   }
 }
 
+type CommanderActionChargeState = {
+  charges: number;
+};
+
+export class CommanderActionCharges {
+  private static readonly stateByKey = new Map<
+    string,
+    CommanderActionChargeState
+  >();
+
+  private static readonly uiUpdateByPlayerId = new Map<number, () => void>();
+
+  public static RegisterUIUpdate(playerId: number, update: () => void): void {
+    CommanderActionCharges.uiUpdateByPlayerId.set(playerId, update);
+  }
+
+  public static UnregisterUIUpdate(playerId: number): void {
+    CommanderActionCharges.uiUpdateByPlayerId.delete(playerId);
+  }
+
+  public static AddCharge(playerId: number, actionId: CommanderActionId): void {
+    const action = CommanderActionRegistry.Get(actionId);
+    if (action === null) return;
+
+    const state = CommanderActionCharges.GetOrCreateState(
+      playerId,
+      actionId,
+      action.config.maxCharges,
+    );
+
+    state.charges = Math.min(action.config.maxCharges, state.charges + 1);
+
+    CommanderActionCharges.UpdateUI(playerId);
+  }
+
+  public static GetCharges(
+    playerId: number,
+    actionId: CommanderActionId,
+  ): number {
+    const action = CommanderActionRegistry.Get(actionId);
+    if (action === null) return 0;
+
+    return CommanderActionCharges.GetOrCreateState(
+      playerId,
+      actionId,
+      action.config.maxCharges,
+    ).charges;
+  }
+
+  public static GetMaxCharges(actionId: CommanderActionId): number {
+    const action = CommanderActionRegistry.Get(actionId);
+    return action?.config.maxCharges ?? 0;
+  }
+
+  public static CanSpend(
+    playerId: number,
+    actionId: CommanderActionId,
+  ): boolean {
+    return CommanderActionCharges.GetCharges(playerId, actionId) > 0;
+  }
+
+  public static Spend(playerId: number, actionId: CommanderActionId): boolean {
+    const action = CommanderActionRegistry.Get(actionId);
+    if (action === null) return false;
+
+    const state = CommanderActionCharges.GetOrCreateState(
+      playerId,
+      actionId,
+      action.config.maxCharges,
+    );
+
+    if (state.charges <= 0) return false;
+
+    state.charges -= 1;
+    CommanderActionCharges.UpdateUI(playerId);
+
+    return true;
+  }
+
+  public static ClearPlayer(playerId: number): void {
+    const prefix = `${playerId}_`;
+
+    for (const key of CommanderActionCharges.stateByKey.keys()) {
+      if (key.startsWith(prefix)) {
+        CommanderActionCharges.stateByKey.delete(key);
+      }
+    }
+
+    CommanderActionCharges.UnregisterUIUpdate(playerId);
+  }
+
+  private static GetOrCreateState(
+    playerId: number,
+    actionId: CommanderActionId,
+    maxCharges: number,
+  ): CommanderActionChargeState {
+    const key = CommanderActionCharges.GetKey(playerId, actionId);
+    let state = CommanderActionCharges.stateByKey.get(key);
+
+    if (state === undefined) {
+      state = {
+        charges: maxCharges,
+      };
+
+      CommanderActionCharges.stateByKey.set(key, state);
+    }
+
+    return state;
+  }
+
+  private static GetKey(playerId: number, actionId: CommanderActionId): string {
+    return `${playerId}_${actionId}`;
+  }
+
+  private static UpdateUI(playerId: number): void {
+    CommanderActionCharges.uiUpdateByPlayerId.get(playerId)?.();
+  }
+}
+
 export class CommanderTargeting {
   private static readonly targetStateByTeamId = new Map<
     number,
@@ -124,11 +289,14 @@ export class CommanderTargeting {
     CommanderActionContext
   >();
 
-  private static GetOrCreateTargetState(teamId: number): CommanderTargetState {
+  private static readonly pendingMenuOpenByPlayerId = new Set<number>();
+
+  public static GetOrCreateTargetState(teamId: number): CommanderTargetState {
     let state = CommanderTargeting.targetStateByTeamId.get(teamId);
 
     if (state === undefined) {
       state = {
+        status: CommanderTargetStatus.Initializing,
         targetPos: null,
         worldIconId: null,
       };
@@ -139,12 +307,72 @@ export class CommanderTargeting {
     return state;
   }
 
+  private static UpdateTargetUI(ctx: CommanderActionContext): void {
+    const ui = CommanderTargetUI.Get(ctx.commander);
+    if (ui === null) return;
+
+    const state = CommanderTargeting.GetOrCreateTargetState(ctx.teamId);
+    const targetPos = state.targetPos;
+
+    if (targetPos === null) {
+      ui.updateTarget(state.status);
+      return;
+    }
+
+    ui.updateTarget(
+      state.status,
+      Math.round(targetPos.x),
+      Math.round(targetPos.z),
+      Math.round(targetPos.y),
+    );
+  }
+
+  public static GetTargetStatus(
+    ctx: CommanderActionContext,
+  ): CommanderTargetStatus {
+    return CommanderTargeting.GetOrCreateTargetState(ctx.teamId).status;
+  }
+
+  public static SetTargetStatus(
+    state: CommanderTargetState,
+    ctx: CommanderActionContext,
+    status: CommanderTargetStatus,
+  ): void {
+    state.status = status;
+
+    const ps = Player.Get(ctx.commander);
+    if (ps === null) return;
+
+    if (status != CommanderTargetStatus.Ready) {
+      ps.SetCommanderMenuLocked(true);
+    } else {
+      ps.SetCommanderMenuLocked(false);
+    }
+
+    CommanderTargeting.UpdateTargetUI(ctx);
+  }
+
+  public static AcquireTargetForMenu(
+    ctx: CommanderActionContext,
+    fromPlayer?: boolean,
+  ): boolean {
+    const playerId = Player.GetId(ctx.commander);
+    if (playerId === null) return false;
+
+    const didStartTargeting = CommanderTargeting.AcquireTarget(ctx, fromPlayer);
+    if (!didStartTargeting) return false;
+
+    CommanderTargeting.pendingMenuOpenByPlayerId.add(playerId);
+
+    return true;
+  }
+
   public static AcquireTarget(
     ctx: CommanderActionContext,
     fromPlayer?: boolean,
-  ): void {
+  ): boolean {
     const playerId = Player.GetId(ctx.commander);
-    if (playerId === null) return;
+    if (playerId === null) return false;
 
     CommanderTargeting.ClearTarget(ctx);
 
@@ -158,7 +386,7 @@ export class CommanderTargeting {
         "Failed to acquire camera position",
         5,
       );
-      return;
+      return false;
     }
 
     let rayStart: V3;
@@ -168,23 +396,20 @@ export class CommanderTargeting {
       const playerSnapshot = PlayerStates.GetStateSnapshot(
         ctx.commander,
         {
-          EyePosition: PlayerStates.EyePosition,
-          FacingDirection: PlayerStates.FacingDirection,
+          eyePosition: true,
+          facingDirection: true,
         },
-        true,
+        {
+          requireDeployed: true,
+        },
       );
 
-      if (
-        !playerSnapshot ||
-        !playerSnapshot.V3EyePosition ||
-        !playerSnapshot.V3FacingDirection
-      ) {
-        Logger.NewError(
+      if (!playerSnapshot) {
+        Logger.NewEvent(
           "CommanderTargeting.AcquireTarget",
           "Failed to acquire player eye position or facing direction",
-          5,
         );
-        return;
+        return false;
       }
 
       rayStart = V3.Create(
@@ -209,11 +434,20 @@ export class CommanderTargeting {
 
     CommanderTargeting.pendingContextByPlayerId.set(playerId, ctx);
 
+    const state = CommanderTargeting.GetOrCreateTargetState(ctx.teamId);
+    CommanderTargeting.SetTargetStatus(
+      state,
+      ctx,
+      CommanderTargetStatus.Acquiring,
+    );
+
     mod.RayCast(
       ctx.commander,
       V3.ToVector(rayStart),
       V3.ToVector(groundRayEnd),
     );
+
+    return true;
   }
 
   public static GetTargetPosition(ctx: CommanderActionContext): V3 | null {
@@ -234,6 +468,7 @@ export class CommanderTargeting {
     }
 
     state.targetPos = null;
+    CommanderTargeting.SetTargetStatus(state, ctx, CommanderTargetStatus.Ready);
   }
 
   private static SetTargetPosition(
@@ -248,6 +483,11 @@ export class CommanderTargeting {
     }
 
     state.targetPos = targetPos;
+    CommanderTargeting.SetTargetStatus(
+      state,
+      ctx,
+      CommanderTargetStatus.Locked,
+    );
 
     state.worldIconId = WorldIcons.New(V3.ToVector(targetPos), {
       textVisible: true,
@@ -270,6 +510,12 @@ export class CommanderTargeting {
     CommanderTargeting.pendingContextByPlayerId.delete(playerId);
 
     CommanderTargeting.SetTargetPosition(ctx, Vector.ToV3(eventPoint));
+
+    if (!CommanderTargeting.pendingMenuOpenByPlayerId.has(playerId)) return;
+
+    CommanderTargeting.pendingMenuOpenByPlayerId.delete(playerId);
+
+    CommanderActionMenuUI.ShowOrCreate(eventPlayer);
   }
 
   public static OnRayCastMissed(eventPlayer: mod.Player): void {
@@ -280,13 +526,29 @@ export class CommanderTargeting {
     if (ctx === undefined) return;
 
     CommanderTargeting.pendingContextByPlayerId.delete(playerId);
+    CommanderTargeting.pendingMenuOpenByPlayerId.delete(playerId);
 
-    CommanderTargeting.ClearTarget(ctx);
+    SFX.SpawnAndPlay(
+      mod.RuntimeSpawn_Common.SFX_UI_Map_MapMovement_ZoomBlocked_OneShot2D,
+      Vector.Zero(),
+      {
+        receiverPlayer: ctx.commander,
+      },
+    );
+
+    const state = CommanderTargeting.GetOrCreateTargetState(ctx.teamId);
+    CommanderTargeting.SetTargetStatus(
+      state,
+      ctx,
+      CommanderTargetStatus.Failed,
+    );
 
     Logger.NewError(
       "CommanderTargeting.OnRayCastMissed",
       `Raycast missed for player ${playerId}`,
       5,
     );
+
+    void mod.Wait(2).then(() => CommanderTargeting.ClearTarget(ctx));
   }
 }
