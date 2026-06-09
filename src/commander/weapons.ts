@@ -21,7 +21,7 @@ export class MissileStrikeAction extends CommanderAction {
       kind: CommanderActionKind.Weapon,
       cooldownSeconds: 60,
       castTimeSeconds: 1,
-      maxCharges: 2,
+      maxCharges: 3,
     });
   }
 
@@ -120,8 +120,8 @@ export class MissileStrikeAction extends CommanderAction {
       ApplyExplosionDamageToEnemies({
         explosionPos: V3.ToVector(targetPos),
         radius: 20,
-        maxPlayerDamage: 150,
-        maxVehicleDamage: 500,
+        maxPlayerDamage: 120,
+        maxVehicleDamage: 400,
         attackerTeamId: ctx.teamId,
         damageGiver: ctx.commander,
       });
@@ -129,8 +129,8 @@ export class MissileStrikeAction extends CommanderAction {
       ApplyExplosionDamageToEnemies({
         explosionPos: V3.ToVector(targetPos),
         radius: 20,
-        maxPlayerDamage: 150,
-        maxVehicleDamage: 500,
+        maxPlayerDamage: 120,
+        maxVehicleDamage: 400,
         attackerTeamId: ctx.teamId,
       });
     }
@@ -260,7 +260,7 @@ function ApplyExplosionDamageToEnemyPlayers(
     if (!mod.IsPlayerValid(player)) continue;
 
     const playerTeamId = Teams.GetId(mod.GetTeam(player));
-    if (playerTeamId === options.attackerTeamId) continue;
+    //if (playerTeamId === options.attackerTeamId) continue; TODO: REVERT COMMENT
 
     const playerPos = mod.GetObjectPosition(player);
 
@@ -269,7 +269,7 @@ function ApplyExplosionDamageToEnemyPlayers(
     if (verticalDistance > 5) {
       Logger.NewEvent(
         ApplyExplosionDamageToEnemyPlayers.name,
-        `Skipping Player ${mod.GetObjId(player)} damage due to vertical distance of ${verticalDistance} (explosion Y: ${explosionPosY}, player Y: ${playerPosY})`,
+        `Skipping Player ${mod.GetObjId(player)} damage due to vertical distance of ${Math.round(verticalDistance)} (explosion Y: ${Math.round(explosionPosY)}, player Y: ${Math.round(playerPosY)})`,
       );
       continue; // No damage if the player below the explosion
     }
@@ -286,7 +286,7 @@ function ApplyExplosionDamageToEnemyPlayers(
 
     Logger.NewEvent(
       ApplyExplosionDamageToEnemyPlayers.name,
-      `Dealing ${damage} damage to Player ${mod.GetObjId(player)} (explosion Y: ${explosionPosY}, player Y: ${playerPosY})`,
+      `Dealing ${damage} damage to Player ${mod.GetObjId(player)} (explosion Y: ${Math.round(explosionPosY)}, player Y: ${Math.round(playerPosY)})`,
     );
 
     if (options.damageGiver) {
@@ -311,7 +311,7 @@ function ApplyExplosionDamageToEnemyVehicles(
     if (!mod.IsVehicleOccupied(vehicle)) continue;
 
     const vehicleTeamId = Teams.GetId(mod.GetVehicleTeam(vehicle));
-    if (vehicleTeamId === options.attackerTeamId) continue;
+    //if (vehicleTeamId === options.attackerTeamId) continue; TODO: REVERT COMMENT
 
     const vehiclePos = mod.GetVehicleState(
       vehicle,
@@ -324,7 +324,7 @@ function ApplyExplosionDamageToEnemyVehicles(
     if (verticalDistance > 8) {
       Logger.NewEvent(
         ApplyExplosionDamageToEnemyVehicles.name,
-        `Skipping Vehicle ${mod.GetObjId(vehicle)} damage due to vertical distance of ${verticalDistance} (explosion Y: ${explosionPosY}, vehicle Y: ${vehiclePosY})`,
+        `Skipping Vehicle ${mod.GetObjId(vehicle)} damage due to vertical distance of ${Math.round(verticalDistance)} (explosion Y: ${Math.round(explosionPosY)}, vehicle Y: ${Math.round(vehiclePosY)})`,
       );
       continue; // No damage if the vehicle below the explosion
     }
@@ -341,7 +341,7 @@ function ApplyExplosionDamageToEnemyVehicles(
 
     Logger.NewEvent(
       ApplyExplosionDamageToEnemyVehicles.name,
-      `Dealing ${damage} damage to Vehicle ${mod.GetObjId(vehicle)} (explosion Y: ${explosionPosY}, vehicle Y: ${vehiclePosY})`,
+      `Dealing ${damage} damage to Vehicle ${mod.GetObjId(vehicle)} (explosion Y: ${Math.round(explosionPosY)}, vehicle Y: ${Math.round(vehiclePosY)})`,
     );
     mod.DealDamage(vehicle, damage);
   }

@@ -2,6 +2,7 @@ import { PlayerStates } from "../player/player-helpers";
 import { Teams } from "../teams/teams";
 import { UITheme } from "../ui/ui-theme";
 import { WorldIcons } from "../ui/worldicons";
+import { Logger } from "../utils/debugger";
 import { V3, Vector } from "../utils/vector-math";
 import { VehicleManager } from "../vehicle/vehicle";
 import { VFX } from "../vfx/vfx-spawner";
@@ -58,6 +59,11 @@ export class SupplyDropAction extends CommanderAction {
       ForEachTeamPlayerInRadius(ctx.teamId, targetPos, radius, (player) => {
         mod.Resupply(player, mod.ResupplyTypes.AmmoCrate);
         mod.Heal(player, healPerTick, ctx.commander);
+
+        Logger.NewEvent(
+          "SupplyDropAction.Execute",
+          `Resupplied and healed Player ${mod.GetObjId(player)} for ${healPerTick} HP`,
+        );
       });
 
       await mod.Wait(1);

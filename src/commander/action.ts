@@ -424,8 +424,9 @@ export class CommanderTargeting {
         rayStart.z + playerSnapshot.V3FacingDirection.z * 500,
       );
 
-      console.log(
-        `Acquiring target from player. Eye position: ${playerSnapshot.V3EyePosition.x}, ${playerSnapshot.V3EyePosition.y}, ${playerSnapshot.V3EyePosition.z}. Facing direction: ${playerSnapshot.V3FacingDirection.x}, ${playerSnapshot.V3FacingDirection.y}, ${playerSnapshot.V3FacingDirection.z}. Ray start: ${rayStart.x}, ${rayStart.y}, ${rayStart.z}. Ground ray end: ${groundRayEnd.x}, ${groundRayEnd.y}, ${groundRayEnd.z}.`,
+      Logger.NewEvent(
+        "CommanderTargeting.AcquireTarget",
+        `Acquiring target from player. Eye position: ${Math.round(playerSnapshot.V3EyePosition.x)}, ${Math.round(playerSnapshot.V3EyePosition.y)}, ${Math.round(playerSnapshot.V3EyePosition.z)}. Facing direction: ${Math.round(playerSnapshot.V3FacingDirection.x)}, ${Math.round(playerSnapshot.V3FacingDirection.y)}, ${Math.round(playerSnapshot.V3FacingDirection.z)}. Ray start: ${Math.round(rayStart.x)}, ${Math.round(rayStart.y)}, ${Math.round(rayStart.z)}. Ground ray end: ${Math.round(groundRayEnd.x)}, ${Math.round(groundRayEnd.y)}, ${Math.round(groundRayEnd.z)}.`,
       );
     } else {
       rayStart = cameraPos;
@@ -543,12 +544,19 @@ export class CommanderTargeting {
       CommanderTargetStatus.Failed,
     );
 
-    Logger.NewError(
+    Logger.NewEvent(
       "CommanderTargeting.OnRayCastMissed",
       `Raycast missed for player ${playerId}`,
-      5,
     );
 
-    void mod.Wait(2).then(() => CommanderTargeting.ClearTarget(ctx));
+    void mod.Wait(2).then(() => {
+      if (
+        CommanderTargeting.GetTargetStatus(ctx) !== CommanderTargetStatus.Failed
+      ) {
+        return;
+      }
+
+      CommanderTargeting.ClearTarget(ctx);
+    });
   }
 }

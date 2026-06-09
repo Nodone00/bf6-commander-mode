@@ -5,7 +5,6 @@ import { CapturePoint } from "../capturepoint/capturepoint";
 import { CapturePointManager } from "../capturepoint/capturepoint-manager";
 import {
   CommanderTargetUI,
-  CommanderActionCooldownUI,
   CommanderActionMenuUI,
   CommanderInfoUI,
   CommanderViewUI,
@@ -14,9 +13,8 @@ import { Logger } from "../utils/debugger";
 import { PlayerStates } from "./player-helpers";
 import { CommanderManager } from "../commander/core";
 import { COMMANDER_SPAWN_MODE } from "../main";
-import { RadioManager } from "../sound/radio-manager";
-import { MusicManager } from "../sound/music-manager";
 import { CommanderCameraManager } from "../commander/cameras";
+import { CommanderTargeting } from "../commander/action";
 
 export interface PlayerCaptureState {
   isOnPoint: boolean;
@@ -27,6 +25,7 @@ interface CommanderPlayerState {
   isCommander: boolean;
   controlRoomPosition: V3 | null;
   commanderMenuLocked: boolean;
+  commanderMenuDisabled: boolean;
 }
 
 interface CommanderAmbientSFXState {
@@ -67,6 +66,7 @@ export class Player {
       isCommander: false,
       controlRoomPosition: null,
       commanderMenuLocked: false,
+      commanderMenuDisabled: false,
     };
   }
 
@@ -131,18 +131,21 @@ export class Player {
     TeamsManager.ClearCommanderPlayerId(playerId);
     CommanderActionMenuUI.DestroyByPlayerId(playerId);
     CommanderViewUI.DestroyByPlayerId(playerId);
-    CommanderActionCooldownUI.DestroyByPlayerId(playerId);
+    CommanderTargetUI.DestroyByPlayerId(playerId);
     CommanderInfoUI.UpdateForAllTeams();
 
     delete Player.registry[playerId];
   }
 
   // Death Handler
-
   public OnDeath(): void {
     this.ResetCaptureState();
     this.StopCapturingSFX();
     CapturePointManager.DestroyCaptureAreaFlagForPlayerId(this.playerId);
+
+    if (this.GetIsCommander()) {
+      this.SetIsCommander(false);
+    }
   }
 
   // Commander
@@ -153,7 +156,10 @@ export class Player {
     if (isCommander && playerIsAlreadyCommander) {
       PlayerStates.GivePortalGadget(this.playerObject);
       CommanderViewUI.ShowOrCreate(this.playerObject);
-      //CommanderActionCooldownUI.ShowOrCreate(this.playerObject);
+      if (this.commanderState) {
+        this.commanderState.commanderMenuDisabled = false;
+        this.commanderState.commanderMenuLocked = false;
+      }
       if (COMMANDER_SPAWN_MODE === "camera") {
         CommanderManager.Set(this.playerObject);
       }
@@ -177,39 +183,75 @@ export class Player {
       this.commanderState.isCommander = isCommander;
     }
 
+    const teamOnePid = TeamsManager.GetCommanderPlayerId(Teams.Team1Id);
+    const teamTwoPid = TeamsManager.GetCommanderPlayerId(Teams.Team2Id);
+
+    const teamIdToUpdate =
+      teamOnePid === this.playerId
+        ? Teams.Team1Id
+        : teamTwoPid === this.playerId
+          ? Teams.Team2Id
+          : null;
+
     TeamsManager.SetCommanderPlayerId(
-      mod.GetTeam(this.playerObject),
+      teamIdToUpdate ?? mod.GetTeam(this.playerObject),
       isCommander ? this.playerId : null,
     );
 
     if (isCommander) {
       PlayerStates.GivePortalGadget(this.playerObject);
       CommanderViewUI.ShowOrCreate(this.playerObject);
-      //CommanderActionCooldownUI.ShowOrCreate(this.playerObject);
       CommanderTargetUI.ShowOrCreate(this.playerObject);
       this.StartCommanderAmbiantSFX();
     } else {
       if (this.commanderState) {
         this.commanderState.controlRoomPosition = null;
+        this.commanderState.commanderMenuDisabled = true;
+        this.commanderState.commanderMenuLocked = false;
       }
+
+      const teamId = Teams.GetId(mod.GetTeam(this.playerObject));
+
+      CommanderTargeting.ClearTarget({
+        commander: this.playerObject,
+        teamId,
+      });
+
+      CommanderCameraManager.StopForPlayer(this.playerObject);
+      mod.EnableUIInputMode(false, this.playerObject);
+
       PlayerStates.RemovePortalGadget(this.playerObject);
+
       CommanderActionMenuUI.DestroyByPlayerId(this.playerId);
       CommanderViewUI.DestroyByPlayerId(this.playerId);
-      CommanderActionCooldownUI.DestroyByPlayerId(this.playerId);
       CommanderTargetUI.DestroyByPlayerId(this.playerId);
-      mod.UndeployPlayer(this.playerObject);
+
+      mod.EnableUIInputMode(false, this.playerObject);
       mod.SetCameraTypeForPlayer(this.playerObject, mod.Cameras.FirstPerson);
+
       this.StopCommanderAmbiantSFX();
     }
 
     CommanderInfoUI.UpdateForAllTeams();
 
-    if (COMMANDER_SPAWN_MODE === "camera") {
+    if (isCommander && COMMANDER_SPAWN_MODE === "camera") {
       CommanderManager.Set(this.playerObject);
     }
     return;
   }
 
+  // Disabled used to silently prevent opening
+  public SetCommanderMenuDisabled(disabled: boolean): void {
+    if (this.commanderState) {
+      this.commanderState.commanderMenuDisabled = disabled;
+    }
+  }
+
+  public GetIsCommanderMenuDisabled(): boolean {
+    return this.commanderState?.commanderMenuDisabled ?? false;
+  }
+
+  // Locked used to prevent opening with sound feedback
   public SetCommanderMenuLocked(locked: boolean): void {
     if (this.commanderState) {
       this.commanderState.commanderMenuLocked = locked;
@@ -238,6 +280,7 @@ export class Player {
     if (this.commanderState) {
       this.commanderState.isCommander = false;
       this.commanderState.controlRoomPosition = null;
+      this.commanderState.commanderMenuDisabled = true;
       this.commanderState.commanderMenuLocked = false;
     }
 
@@ -245,7 +288,7 @@ export class Player {
 
     CommanderActionMenuUI.DestroyByPlayerId(this.playerId);
     CommanderViewUI.DestroyByPlayerId(this.playerId);
-    CommanderActionCooldownUI.DestroyByPlayerId(this.playerId);
+    CommanderTargetUI.DestroyByPlayerId(this.playerId);
     CommanderInfoUI.UpdateForAllTeams();
   }
 
@@ -318,8 +361,7 @@ export class Player {
         Vector.Zero(),
         {
           isContinuous: true,
-          volume: 0.05,
-          attenuationRange: 100,
+          volume: 0.1,
           receiverPlayer: this.playerObject,
         },
       ),
@@ -560,20 +602,27 @@ export namespace PlayerInteractPointManager {
       Vector.Zero(),
     ) as mod.InteractPoint;
 
+    mod.EnableInteractPoint(interactPoint, true);
+
     interactPointsByPlayerId.set(playerId, interactPoint);
 
-    InteractPointDeleteLoop(playerId);
+    InteractPointDeleteLoop(playerId, mod.GetObjId(interactPoint));
 
     return interactPoint;
   }
 
   export async function InteractPointDeleteLoop(
     playerId: number,
+    interactPointId: number,
   ): Promise<void> {
-    const interactPoint = interactPointsByPlayerId.get(playerId);
-    if (!interactPoint) return;
+    await mod.Wait(20);
 
-    await mod.Wait(10);
+    const currentInteractPoint = interactPointsByPlayerId.get(playerId);
+    if (!currentInteractPoint) return;
+
+    if (mod.GetObjId(currentInteractPoint) !== interactPointId) {
+      return;
+    }
 
     ClearPlayerInteractPoint(playerId);
   }
@@ -595,6 +644,11 @@ export namespace PlayerInteractPointManager {
 
     const interactPoint = interactPointsByPlayerId.get(playerId);
     if (!interactPoint) return false;
+
+    Logger.NewEvent(
+      "PlayerInteractPointManager.IsPlayerInteractPointId",
+      `Checking if interact point ${interactPointId} belongs to player ${playerId}. Player's interact point: ${mod.GetObjId(interactPoint)}.`,
+    );
 
     return mod.GetObjId(interactPoint) === interactPointId;
   }

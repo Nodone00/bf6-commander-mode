@@ -4,6 +4,9 @@ import { PlayerStates } from "../player/player-helpers";
 import { Logger } from "../utils/debugger";
 import { Teams } from "../teams/teams";
 import { TEAM_HEADQUARTERS } from "../main";
+import { CommanderManager } from "./core";
+import { CommanderSFX, CommanderSFXManager } from "./sound";
+import { CommanderAction } from "./action";
 
 export class CommanderCameraManager {
   private static readonly rigs: CommanderCameraRig[] = [];
@@ -404,19 +407,85 @@ export class CommanderCameraSession {
 
       const startPos = playerStateSnapshot.V3Position;
 
-      const camStartPos = V3.Create(startPos.x, lockedHeight, startPos.z);
+      const camInitialStartPos = V3.Create(
+        startPos.x,
+        lockedHeight + 600,
+        startPos.z,
+      );
 
-      this.currentPosition = camStartPos;
+      this.currentPosition = camInitialStartPos;
       this.currentYaw = lockedYaw;
 
       CommanderCameraManager.SetCameraTransform(
         this.rig.cameraObject,
-        camStartPos,
+        camInitialStartPos,
         lockedPitch,
         lockedYaw,
       );
 
+      const camFinalStartPos = V3.Create(startPos.x, lockedHeight, startPos.z);
+
       await mod.Wait(0.1);
+
+      const initializeDurationSeconds = 10;
+      let initializeElapsedSeconds = 0;
+      let cameraInitialized = false;
+
+      CommanderSFXManager.PlayForPlayer(
+        this.player,
+        CommanderSFX.CommanderLoadIntoPosition,
+        0.7,
+      );
+
+      while (
+        !cameraInitialized &&
+        this.running &&
+        this.loopVersion === version
+      ) {
+        await mod.Wait(CommanderCameraSession.deltaTime);
+
+        initializeElapsedSeconds += CommanderCameraSession.deltaTime;
+
+        const progress = Num.Clamp(
+          initializeElapsedSeconds / initializeDurationSeconds,
+          0,
+          1,
+        );
+
+        const nextCamPos = V3.Create(
+          Num.Lerp(camInitialStartPos.x, camFinalStartPos.x, progress),
+          Num.Lerp(camInitialStartPos.y, camFinalStartPos.y, progress),
+          Num.Lerp(camInitialStartPos.z, camFinalStartPos.z, progress),
+        );
+
+        this.currentPosition = nextCamPos;
+        this.currentYaw = lockedYaw;
+
+        CommanderCameraManager.SetCameraTransform(
+          this.rig.cameraObject,
+          nextCamPos,
+          lockedPitch,
+          lockedYaw,
+        );
+
+        if (progress >= 1) {
+          cameraInitialized = true;
+        }
+      }
+
+      if (!mod.IsPlayerValid(this.player)) {
+        return;
+      }
+      CommanderManager.SetStatusForTeam(
+        this.player,
+        Teams.GetId(mod.GetTeam(this.player)),
+        CommanderManager.CommanderStatus.Online,
+      );
+
+      CommanderSFXManager.PlayForPlayer(
+        this.player,
+        CommanderSFX.CommanderInPosition,
+      );
 
       let smoothedForward = 0;
       let smoothedRight = 0;

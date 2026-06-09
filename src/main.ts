@@ -22,10 +22,11 @@ import { RegisterCommanderWeapons } from "./commander/weapons";
 import { RegisterCommanderSupplies } from "./commander/supplies";
 import { VehicleManager } from "./vehicle/vehicle";
 import { CommanderSFX, CommanderSFXManager } from "./commander/sound";
+import { InteractPointUI } from "./ui/ui-interact-point";
 
 Logger.SetDebugLevel(Logger.DebugLevel.Event);
 
-export const COMMANDER_SPAWN_MODE: "camera" | "ground" = "camera";
+export const COMMANDER_SPAWN_MODE: "camera" | "ground" = "ground";
 
 // HQ Configurations (position is set in Teams.Init())
 
@@ -75,7 +76,7 @@ const CAPTURE_POINTS: CapturePointRuntimeConfig[] = [
 // Gamemode Globals
 
 export const GAMEMODE_DEFAULTS = {
-  matchTimeLimitMinutes: 1,
+  matchTimeLimitMinutes: 20,
   startingTickets: 1500,
   scoreUpdateRateSeconds: 5,
   captureAreaProgressUpdateRateSeconds: 0.5,
@@ -231,62 +232,8 @@ export async function OnPlayerJoinGame(player: mod.Player): Promise<void> {
 
 export async function OnPlayerDeployed(player: mod.Player): Promise<void> {
   const ps = Player.GetOrCreate(player);
-
   if (ps && !PlayerStates.IsAIPlayer(player)) {
-    const playerTeamId = Teams.GetId(mod.GetTeam(player));
-    const pid = Player.GetId(player);
-
     PlayerInteractPointManager.SpawnPlayerInteractPoint(player);
-
-    if (!ps.GetIsCommander() && !TeamsManager.HasCommander(playerTeamId)) {
-      await mod.Wait(1);
-
-      ps.SetIsCommander(true);
-
-      const playerTeamId = Teams.GetId(mod.GetTeam(player));
-      if (playerTeamId == null) {
-        Logger.NewError(
-          "OnPlayerDeployed",
-          `Could not determine team for player ${ps.playerId} on deploy`,
-          4,
-        );
-        return;
-      }
-
-      const fixedCameraConfig =
-        TEAM_FIXED_CAMERAS[playerTeamId as keyof typeof TEAM_FIXED_CAMERAS];
-      if (!fixedCameraConfig) {
-        Logger.NewError(
-          "OnPlayerDeployed",
-          `No fixed camera configured for team id ${playerTeamId}`,
-          5,
-        );
-        return;
-      }
-
-      await mod.Wait(1);
-
-      if (COMMANDER_SPAWN_MODE === "camera") {
-        mod.SetCameraTypeForPlayer(
-          player,
-          mod.Cameras.Fixed,
-          fixedCameraConfig.godotObjId,
-        );
-        //mod.UndeployPlayer(player);
-      }
-
-      CommanderSFXManager.PlayForPlayer(
-        player,
-        CommanderSFX.CommanderLoadIntoPosition,
-      );
-      CommanderSFXManager.PlayForPlayer(
-        player,
-        CommanderSFX.CommanderInPosition,
-      );
-    } else if (ps.GetIsCommander()) {
-      await mod.Wait(0.5);
-      ps.SetIsCommander(true);
-    }
   }
 }
 
@@ -295,7 +242,7 @@ export function OnPlayerInteract(
   eventInteractPoint: mod.InteractPoint,
 ): void {
   const pid = Player.GetId(eventPlayer);
-  if (!pid) return;
+  if (pid === null) return;
 
   if (
     PlayerInteractPointManager.IsPlayerInteractPointId(
@@ -303,13 +250,8 @@ export function OnPlayerInteract(
       mod.GetObjId(eventInteractPoint),
     )
   ) {
-    const otherTeamId = Teams.GetOtherTeamId(
-      Teams.GetId(mod.GetTeam(eventPlayer)),
-    );
-    if (otherTeamId) {
-      mod.SetTeam(eventPlayer, mod.GetTeam(otherTeamId));
-      mod.UndeployPlayer(eventPlayer);
-    }
+    InteractPointUI.ShowOrCreate(eventPlayer);
+    PlayerInteractPointManager.ClearPlayerInteractPoint(pid);
   }
 }
 
@@ -317,10 +259,10 @@ export function OnPlayerEnterCapturePoint(
   eventPlayer: mod.Player,
   eventCapturePoint: mod.CapturePoint,
 ): void {
-  Logger.NewEvent(
+  /*Logger.NewEvent(
     OnPlayerEnterCapturePoint.name,
     `[CP Event Enter] player: ${mod.GetObjId(eventPlayer)}, point: ${mod.GetObjId(eventCapturePoint)}`,
-  );
+  );*/
 
   CapturePointManager.OnPlayerEnterCapturePoint(eventPlayer, eventCapturePoint);
 }
@@ -329,10 +271,10 @@ export function OnPlayerExitCapturePoint(
   eventPlayer: mod.Player,
   eventCapturePoint: mod.CapturePoint,
 ): void {
-  Logger.NewEvent(
+  /*Logger.NewEvent(
     OnPlayerExitCapturePoint.name,
     `[CP Event Exit] player: ${mod.GetObjId(eventPlayer)}, point: ${mod.GetObjId(eventCapturePoint)}`,
-  );
+  );*/
 
   CapturePointManager.OnPlayerExitCapturePoint(eventPlayer, eventCapturePoint);
 }
@@ -363,10 +305,6 @@ export function OnPlayerSwitchTeam(
   if (!ps) return;
 
   CapturePointManager.DestroyCaptureAreaFlagForPlayerId(ps.playerId);
-
-  if (ps.GetIsCommander()) {
-    ps.SetIsCommander(false);
-  }
 }
 
 export function OnPlayerDied(
@@ -399,6 +337,10 @@ export function OnPlayerUIButtonEvent(
 export function OnPortalGadgetFireStart(eventPlayer: mod.Player): void {
   const ps = Player.Get(eventPlayer);
   if (!ps || !ps.GetIsCommander()) return;
+
+  if (ps.GetIsCommanderMenuDisabled()) {
+    return;
+  }
 
   if (ps.GetIsCommanderMenuLocked()) {
     CommanderSFXManager.PlayForPlayer(eventPlayer, CommanderSFX.ActionBlocked);

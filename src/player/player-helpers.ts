@@ -85,8 +85,6 @@ export namespace PlayerStates {
     request: T,
     options: PlayerStateSnapshotOptions = {},
   ): RequestedSnapshot<T> | null {
-    if (!mod.IsPlayerValid(player)) return null;
-
     const playerId = Player.GetId(player);
     if (playerId === null) return null;
 
@@ -116,19 +114,17 @@ export namespace PlayerStates {
       }
     }
 
-    if (request.isDead === true) {
-      snapshot.isDead = mod.GetSoldierState(
-        player,
-        mod.SoldierStateBool.IsDead,
-      );
-    }
-
-    if (request.isManDown === true || needsDeployedCheck) {
+    if (
+      snapshot.isAlive &&
+      (request.isManDown === true || needsDeployedCheck)
+    ) {
       isManDown = mod.GetSoldierState(player, mod.SoldierStateBool.IsManDown);
 
       if (request.isManDown === true) {
         snapshot.isManDown = isManDown;
       }
+    } else if (request.isManDown === true || needsDeployedCheck) {
+      snapshot.isManDown = false;
     }
 
     if (needsDeployedCheck) {
@@ -141,6 +137,13 @@ export namespace PlayerStates {
       if (options.requireDeployed === true && !isDeployed) {
         return null;
       }
+    }
+
+    if (request.isDead === true) {
+      snapshot.isDead = mod.GetSoldierState(
+        player,
+        mod.SoldierStateBool.IsDead,
+      );
     }
 
     if (request.isInWater === true) {

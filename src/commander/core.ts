@@ -5,15 +5,70 @@ import { Player } from "../player/player";
 import { Logger } from "../utils/debugger";
 import { PlayerStates } from "../player/player-helpers";
 import { CommanderCameraManager } from "./cameras";
+import { CommanderTargetUI } from "../ui/ui-commander";
+import { CommanderTargeting, CommanderTargetStatus } from "./action";
 
 export namespace CommanderManager {
+  export enum CommanderStatus {
+    Initializing = "Initializing...",
+    Online = "Online",
+    Offline = "Offline",
+  }
+
+  const commanderStatusByTeamId = new Map<number, CommanderStatus>();
+
+  export function Init(): void {
+    commanderStatusByTeamId.clear();
+
+    commanderStatusByTeamId.set(Teams.Team1Id, CommanderStatus.Offline);
+
+    commanderStatusByTeamId.set(Teams.Team2Id, CommanderStatus.Offline);
+  }
+
+  export function GetStatusForTeam(teamId: number): CommanderStatus {
+    return commanderStatusByTeamId.get(teamId) ?? CommanderStatus.Offline;
+  }
+
+  export function SetStatusForTeam(
+    commanderPlayer: mod.Player,
+    teamId: number,
+    status: CommanderStatus,
+  ): void {
+    commanderStatusByTeamId.set(teamId, status);
+
+    const ps = Player.Get(commanderPlayer);
+    const ui = CommanderTargetUI.Get(commanderPlayer);
+
+    if (!ui || !ps) {
+      return;
+    }
+
+    const altitude = Math.round(Math.random() * 8000 + 41000); // between 41000 and 49000 feet, for fun
+    ui.updateCommanderStatus(status, altitude);
+    ps.SetCommanderMenuDisabled(status !== CommanderStatus.Online);
+
+    if (status === CommanderStatus.Online) {
+      const targetState = CommanderTargeting.GetOrCreateTargetState(teamId);
+      CommanderTargeting.SetTargetStatus(
+        targetState,
+        { commander: commanderPlayer, teamId },
+        CommanderTargetStatus.Ready,
+      );
+    }
+  }
+
   export async function Set(commanderPlayer: mod.Player): Promise<void> {
     const ps = Player.Get(commanderPlayer);
     if (ps === null) return;
 
-    const playerIsAlreadyCommander = ps.GetIsCommander();
-
     const playerTeamId = Teams.GetId(mod.GetTeam(commanderPlayer));
+
+    SetStatusForTeam(
+      commanderPlayer,
+      playerTeamId,
+      CommanderStatus.Initializing,
+    );
+
     const teamControlRoom =
       CommanderControlRoomsManager.GetControlRoomForTeamId(playerTeamId);
 

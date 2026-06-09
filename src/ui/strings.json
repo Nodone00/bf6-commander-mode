@@ -18,9 +18,9 @@
     },
     "commanderInfo": {
         "ownTeamCommanderName": "Your Commander: {}",
-        "ownTeamNoCommander": "No Commander",
+        "ownTeamNoCommander": "Your Commander Offline",
         "enemyTeamCommanderName": "Enemy Commander: {}",
-        "enemyTeamNoCommander": "No Commander"
+        "enemyTeamNoCommander": "Enemy Commander Offline"
     },
     "commanderMenu": {
         "artilleryHeavyStrike": "HEAVY ARTILLERY",
@@ -68,5 +68,11 @@
         "chargesReady": "{}/{} READY",
         "chargesEmpty": "-",
         "chargesLoading": "{}"
+    },
+    "interactPointMenu": {
+        "switchTeam": "SWITCH TEAM",
+        "enrollAsCommander": "ENROLL AS COMMANDER",
+        "cancel": "CANCEL",
+        "commanderAlreadyExists": "Your team already has a Commander."
     }
 }
