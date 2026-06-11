@@ -35,16 +35,25 @@ export class SupplyDropAction extends CommanderAction {
       Vector.Zero(),
     );
 
+    const durationSeconds = 30;
+    const radius = 5;
+    const healPerTick = 10;
+
     const ammoWorldIcon = WorldIcons.New(V3.ToVector(targetPos), {
       text: mod.Message(mod.stringkeys.commander.supplyCrateWorldIcon),
       textVisible: true,
+      icon: mod.WorldIconImages.Triangle,
+      iconVisible: true,
       teamReceiver: mod.GetTeam(ctx.teamId),
       color: UITheme.colors.BF.GREEN_BRIGHT,
     });
 
-    const durationSeconds = 30;
-    const radius = 5;
-    const healPerTick = 10;
+    WorldIcons.PulseColor(
+      ammoWorldIcon,
+      UITheme.colors.BF.GREEN_BRIGHT,
+      UITheme.colors.BLACK,
+      durationSeconds,
+    );
 
     VFX.Spawn(
       mod.RuntimeSpawn_Common.FX_Gadget_Trophy_Range_Indicator,
@@ -71,6 +80,104 @@ export class SupplyDropAction extends CommanderAction {
 
     mod.UnspawnObject(ammoCrate);
     WorldIcons.Delete(ammoWorldIcon);
+  }
+}
+
+export class UAVAction extends CommanderAction {
+  public constructor() {
+    super({
+      id: CommanderActionId.UAV,
+      name: "UAV",
+      kind: CommanderActionKind.Supply,
+      cooldownSeconds: 90,
+      castTimeSeconds: 1,
+      maxCharges: 1,
+    });
+  }
+
+  protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
+    const targetPos = ctx.targetPos;
+
+    const durationSeconds = 12;
+    const maxSpotDurationSeconds = 2;
+    const radius = 20;
+
+    const modelSpawnPos = V3.Create(targetPos.x, targetPos.y, targetPos.z);
+
+    VFX.Spawn(
+      mod.RuntimeSpawn_Common.FX_AmbWar_UAV_Circling,
+      V3.ToVector(modelSpawnPos),
+      true,
+      {
+        duration: durationSeconds,
+      },
+    );
+
+    const uavWorldIconFriendly = WorldIcons.New(V3.ToVector(modelSpawnPos), {
+      text: mod.Message(mod.stringkeys.commander.uavWorldIcon),
+      textVisible: true,
+      icon: mod.WorldIconImages.Triangle,
+      iconVisible: true,
+      teamReceiver: mod.GetTeam(ctx.teamId),
+      color: UITheme.colors.BF.BLUE_BRIGHT,
+    });
+
+    let uavWorldIconEnemy: string | null = null;
+    const otherTeamId = Teams.GetOtherTeamId(ctx.teamId);
+
+    if (otherTeamId !== null) {
+      uavWorldIconEnemy = WorldIcons.New(V3.ToVector(modelSpawnPos), {
+        text: mod.Message(mod.stringkeys.commander.uavWorldIcon),
+        textVisible: true,
+        icon: mod.WorldIconImages.Triangle,
+        iconVisible: true,
+        teamReceiver: mod.GetTeam(otherTeamId),
+        color: UITheme.colors.BF.RED_BRIGHT,
+      });
+    }
+
+    void WorldIcons.PulseColor(
+      uavWorldIconFriendly,
+      UITheme.colors.BF.BLUE_BRIGHT,
+      UITheme.colors.BLACK,
+      durationSeconds,
+    );
+
+    if (uavWorldIconEnemy) {
+      void WorldIcons.PulseColor(
+        uavWorldIconEnemy,
+        UITheme.colors.BF.RED_BRIGHT,
+        UITheme.colors.BLACK,
+        durationSeconds,
+      );
+    }
+
+    VFX.Spawn(
+      mod.RuntimeSpawn_Common.FX_Gadget_Trophy_Range_Indicator,
+      V3.ToVector(targetPos),
+      true,
+      {
+        duration: durationSeconds,
+      },
+    );
+
+    for (let i = 0; i < durationSeconds; i++) {
+      ForEachEnemyPlayerInRadius(ctx.teamId, targetPos, radius, (player) => {
+        mod.SpotTarget(
+          player,
+          ctx.commander,
+          Math.min(maxSpotDurationSeconds, durationSeconds - i),
+          mod.SpotStatus.SpotInBoth,
+        );
+      });
+
+      await mod.Wait(4);
+    }
+
+    WorldIcons.Delete(uavWorldIconFriendly);
+    if (uavWorldIconEnemy) {
+      WorldIcons.Delete(uavWorldIconEnemy);
+    }
   }
 }
 
@@ -340,6 +447,7 @@ export class VehicleDropAntiAirAction extends CommanderAction {
 
 export function RegisterCommanderSupplies(): void {
   CommanderActionRegistry.Register(new SupplyDropAction());
+  CommanderActionRegistry.Register(new UAVAction());
   CommanderActionRegistry.Register(new VehicleDropTankAction());
   CommanderActionRegistry.Register(new VehicleDropLightTransportAction());
   CommanderActionRegistry.Register(new VehicleDropHeavyTransportAction());
@@ -362,6 +470,44 @@ function ForEachTeamPlayerInRadius(
 
     if (!mod.IsPlayerValid(player)) continue;
     if (Teams.GetId(mod.GetTeam(player)) !== teamId) continue;
+
+    const playerSnapshot = PlayerStates.GetStateSnapshot(
+      player,
+      { isAlive: true, isManDown: true, position: true },
+      { requireDeployed: true },
+    );
+    if (!playerSnapshot) continue;
+
+    const isAlive = playerSnapshot.isAlive;
+    if (!isAlive) continue;
+
+    const isManDown = playerSnapshot.isManDown;
+    if (isManDown) continue;
+
+    const playerPos = playerSnapshot.V3Position;
+    if (!playerPos) continue;
+
+    if (DistanceSqXZ(center, playerPos) > radiusSq) continue;
+
+    callback(player);
+  }
+}
+
+function ForEachEnemyPlayerInRadius(
+  teamId: number,
+  center: V3,
+  radius: number,
+  callback: (player: mod.Player) => void,
+): void {
+  const players = mod.AllPlayers();
+  const count = mod.CountOf(players);
+  const radiusSq = radius * radius;
+
+  for (let i = 0; i < count; i++) {
+    const player = mod.ValueInArray(players, i) as mod.Player;
+
+    if (!mod.IsPlayerValid(player)) continue;
+    if (Teams.GetId(mod.GetTeam(player)) === teamId) continue;
 
     const playerSnapshot = PlayerStates.GetStateSnapshot(
       player,

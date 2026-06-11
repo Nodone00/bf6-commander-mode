@@ -1,6 +1,10 @@
 // src/ui/ui-interact-point.ts
 
-import { COMMANDER_SPAWN_MODE, TEAM_FIXED_CAMERAS } from "../main";
+import {
+  COMMANDER_SPAWN_MODE,
+  SetCommanderSpawnMode,
+  TEAM_FIXED_CAMERAS,
+} from "../main";
 import { Player } from "../player/player";
 import { Teams, TeamsManager } from "../teams/teams";
 import { Logger } from "../utils/debugger";
@@ -62,6 +66,8 @@ export class InteractPointUI {
           const ps = Player.Get(player);
           if (!ps) return;
 
+          SetCommanderSpawnMode("camera"); // TODO: Remove
+
           const teamId = Teams.GetId(mod.GetTeam(player));
 
           InteractPointUI.Hide(player);
@@ -89,13 +95,50 @@ export class InteractPointUI {
             return;
           }
 
-          if (COMMANDER_SPAWN_MODE === "camera") {
-            mod.SetCameraTypeForPlayer(
+          mod.SetCameraTypeForPlayer(
+            player,
+            mod.Cameras.Fixed,
+            fixedCameraConfig.godotObjId,
+          );
+          //mod.UndeployPlayer(player);
+        },
+      },
+      {
+        id: "enroll_commander_ground",
+        label: mod.Message(
+          mod.stringkeys.interactPointMenu.enrollAsCommanderGround,
+        ),
+        onClick: async (player: mod.Player): Promise<void> => {
+          const ps = Player.Get(player);
+          if (!ps) return;
+
+          SetCommanderSpawnMode("ground"); // TODO: Remove
+
+          const teamId = Teams.GetId(mod.GetTeam(player));
+
+          InteractPointUI.Hide(player);
+
+          if (TeamsManager.HasCommander(teamId)) {
+            mod.DisplayHighlightedWorldLogMessage(
+              mod.Message(
+                mod.stringkeys.interactPointMenu.commanderAlreadyExists,
+              ),
               player,
-              mod.Cameras.Fixed,
-              fixedCameraConfig.godotObjId,
             );
-            //mod.UndeployPlayer(player);
+            return;
+          }
+
+          ps.SetIsCommander(true);
+
+          const fixedCameraConfig =
+            TEAM_FIXED_CAMERAS[teamId as keyof typeof TEAM_FIXED_CAMERAS];
+          if (!fixedCameraConfig) {
+            Logger.NewError(
+              "InteractPointUI",
+              `No fixed camera configured for team id ${teamId}`,
+              5,
+            );
+            return;
           }
         },
       },

@@ -122,10 +122,13 @@ export class ScoreManager {
       ScoreManager.startingTickets,
     );
 
-    Logger.NewEvent(
-      "ScoreManager.Update",
-      `Score updated: Team ${Teams.Team1Id} : ${team1Tickets} (-${team1TicketsToSubstract}) / Team ${Teams.Team2Id} : ${team2Tickets} (-${team2TicketsToSubstract})`,
-    );
+    // Log only if at least one of the teams lost 100 or more tickets since the last update, or if any team reached 0 tickets
+    if (team1Tickets % 100 === 0 || team2Tickets % 100 === 0) {
+      Logger.NewEvent(
+        "ScoreManager.Update",
+        `Score update: Team ${Teams.Team1Id} : ${team1Tickets} (-${team1TicketsToSubstract}) / Team ${Teams.Team2Id} : ${team2Tickets} (-${team2TicketsToSubstract})`,
+      );
+    }
 
     if (team1Tickets <= 0) {
       ScoreManager.OnZeroTicketsReached(Teams.Team1Id);

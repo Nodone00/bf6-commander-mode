@@ -200,4 +200,58 @@ export class WorldIcons {
     mod.EnableWorldIconText(icon, state.textVisible);
     mod.EnableWorldIconImage(icon, state.iconVisible);
   }
+
+  public static async PulseColor(
+    worldIconId: string,
+    colorA: mod.Vector,
+    colorB: mod.Vector,
+    totalDurationSeconds: number,
+  ): Promise<void> {
+    const updateRateSeconds = 0.25;
+    const cycleDurationSeconds = 3;
+
+    let elapsedSeconds = 0;
+
+    while (
+      elapsedSeconds < totalDurationSeconds &&
+      WorldIcons.Exists(worldIconId)
+    ) {
+      const cycleElapsed = elapsedSeconds % cycleDurationSeconds;
+      const halfCycle = cycleDurationSeconds / 2;
+
+      const progress =
+        cycleElapsed < halfCycle
+          ? cycleElapsed / halfCycle
+          : 1 - (cycleElapsed - halfCycle) / halfCycle;
+
+      WorldIcons.SetColor(
+        worldIconId,
+        WorldIcons.LerpColor(colorA, colorB, progress),
+      );
+
+      await mod.Wait(updateRateSeconds);
+      elapsedSeconds += updateRateSeconds;
+    }
+
+    if (WorldIcons.Exists(worldIconId)) {
+      WorldIcons.SetColor(worldIconId, colorA);
+    }
+  }
+
+  private static LerpColor(
+    from: mod.Vector,
+    to: mod.Vector,
+    t: number,
+  ): mod.Vector {
+    const clampedT = Math.max(0, Math.min(1, t));
+
+    return mod.CreateVector(
+      mod.XComponentOf(from) +
+        (mod.XComponentOf(to) - mod.XComponentOf(from)) * clampedT,
+      mod.YComponentOf(from) +
+        (mod.YComponentOf(to) - mod.YComponentOf(from)) * clampedT,
+      mod.ZComponentOf(from) +
+        (mod.ZComponentOf(to) - mod.ZComponentOf(from)) * clampedT,
+    );
+  }
 }

@@ -14,6 +14,8 @@ import {
 import { CooldownTimer } from "../timer/cooldown-timer";
 import { CommanderSFX, CommanderSFXManager } from "../commander/sound";
 import { CommanderManager } from "../commander/core";
+import { CameraZoomLevel } from "../commander/cameras";
+import { COMMANDER_SPAWN_MODE } from "../main";
 
 export class CommanderInfoUI {
   private static readonly COLORS = UITheme.colors;
@@ -79,7 +81,7 @@ export class CommanderInfoUI {
         textSize: CommanderInfoUI.layout.labelFontSize,
         textColor: CommanderInfoUI.COLORS.BF.BLUE_BRIGHT,
         textAlpha: CommanderInfoUI.ALPHA.full,
-        textAnchor: mod.UIAnchor.Center,
+        textAnchor: mod.UIAnchor.BottomCenter,
         visible: true,
         depth: mod.UIDepth.AboveGameUI,
       },
@@ -274,6 +276,11 @@ export class CommanderActionMenuUI {
         actionId: CommanderActionId.SmokeBarrage,
       },
       {
+        id: "uav",
+        label: mod.Message(mod.stringkeys.commanderMenu.supportUAV),
+        actionId: CommanderActionId.UAV,
+      },
+      {
         id: "supply_drop",
         label: mod.Message(mod.stringkeys.commanderMenu.supportSupply),
         actionId: CommanderActionId.SupplyDrop,
@@ -373,7 +380,7 @@ export class CommanderActionMenuUI {
         height: CommanderActionMenuUI.layout.menuHeight,
         anchor: mod.UIAnchor.Center,
 
-        visible: true,
+        visible: false,
         depth: mod.UIDepth.AboveGameUI,
 
         bgFill: mod.UIBgFill.Blur,
@@ -411,6 +418,8 @@ export class CommanderActionMenuUI {
       CommanderActionMenuUI.instanceByPlayerId[playerId] = this;
       Player.GetOrCreate(receiver);
     }
+
+    this.root.show();
   }
 
   public static ShowOrCreate(
@@ -864,7 +873,7 @@ export class CommanderViewUI {
     };
 
     const gradientSurface = {
-      width: 2200, // 3600
+      width: 2100, // 3600
       height: 1080, // 1600
     };
 
@@ -1140,6 +1149,12 @@ type CommanderTargetActionSource = {
   maxCharges: number;
 };
 
+type ElevationLadderPosition = {
+  zoomedOut: number;
+  zoomedIn: number;
+  standard: number;
+};
+
 export class CommanderTargetUI {
   private static readonly COLORS = UITheme.colors;
 
@@ -1193,12 +1208,21 @@ export class CommanderTargetUI {
     ladderTickLarge: 50,
     ladderTickSmall: 25,
     ladderWidth: 110,
+    elevationPointDefaultX: -6,
   };
 
   public readonly root: UI.Container;
 
   private readonly receiver: mod.Player;
   private readonly playerId: number;
+
+  private readonly reticleRoot: UI.Container;
+
+  private readonly actionRowsRoot: UI.Container;
+
+  private readonly elevationRoot: UI.Container;
+  private readonly elevationPoint: UI.Text;
+  private readonly elevationYPositions: ElevationLadderPosition;
 
   private readonly rightStatusTextRoot: UI.Container;
   private readonly statusText: UI.Text;
@@ -1251,7 +1275,7 @@ export class CommanderTargetUI {
       receiver,
     );
 
-    this.createReticle();
+    this.reticleRoot = this.createReticle();
     this.createCornerBrackets();
 
     const statusUIElements = this.createRightStatusText();
@@ -1265,8 +1289,12 @@ export class CommanderTargetUI {
     this.targetGridText = statusUIElements.targetGridText;
     this.targetElevationText = statusUIElements.targetElevationText;
 
-    this.createActionRows();
-    this.createElevationLadder();
+    this.actionRowsRoot = this.createActionRows();
+
+    const elevationLadder = this.createElevationLadder();
+    this.elevationRoot = elevationLadder.root;
+    this.elevationPoint = elevationLadder.point;
+    this.elevationYPositions = elevationLadder.yPositions;
 
     CommanderTargetUI.instanceByPlayerId[this.playerId] = this;
     Player.GetOrCreate(receiver);
@@ -1277,6 +1305,8 @@ export class CommanderTargetUI {
 
     this.updateActions();
     this.startUpdateLoop();
+
+    this.setUIZoomMode(CameraZoomLevel.None);
   }
 
   public static ShowOrCreate(receiver: mod.Player): CommanderTargetUI | null {
@@ -1309,6 +1339,24 @@ export class CommanderTargetUI {
 
   public static Hide(receiver: mod.Player): void {
     CommanderTargetUI.Get(receiver)?.hide();
+  }
+
+  public static ShowActionRows(receiver: mod.Player): void {
+    CommanderTargetUI.Get(receiver)?.showActionRows();
+  }
+
+  public static HideActionRows(receiver: mod.Player): void {
+    CommanderTargetUI.Get(receiver)?.hideActionRows();
+  }
+
+  public static SetUIZoomMode(
+    receiver: mod.Player,
+    zoomLevel: CameraZoomLevel,
+  ): void {
+    const ui = CommanderTargetUI.Get(receiver);
+    if (!ui) return;
+
+    ui.setUIZoomMode(zoomLevel);
   }
 
   public static Destroy(receiver: mod.Player): void {
@@ -1369,6 +1417,7 @@ export class CommanderTargetUI {
       height: textHeight,
       anchor: mod.UIAnchor.TopLeft,
       message: mod.Message(mod.stringkeys.commanderView.status_initializing),
+      textColor: CommanderTargetUI.COLORS.BF.YELLOW_BRIGHT,
       textSize: UITheme.fontSize.smallest,
       textAnchor: mod.UIAnchor.CenterLeft,
       textAlpha: this.layout.textAlpha,
@@ -1480,13 +1529,25 @@ export class CommanderTargetUI {
     };
   }
 
-  private createReticle(): void {
+  private createReticle(): UI.Container {
     const lineLength = this.layout.crossLineLength;
     const horizontalLength = this.layout.horizontalLineLength;
     const gap = this.layout.centerGap;
     const center = this.layout.centerBoxSize;
 
+    const reticleRoot = new UI.Container({
+      parent: this.root,
+      x: 0,
+      y: 0,
+      width: this.layout.rootSize,
+      height: this.layout.rootSize,
+      anchor: mod.UIAnchor.Center,
+      bgFill: mod.UIBgFill.None,
+      visible: false,
+    });
+
     this.createBox({
+      root: reticleRoot,
       x: 0,
       y: 0,
       width: center,
@@ -1497,6 +1558,7 @@ export class CommanderTargetUI {
     });
 
     this.createLine({
+      root: reticleRoot,
       x: 0,
       y: -(gap + lineLength / 2),
       width: this.layout.lineThickness,
@@ -1506,6 +1568,7 @@ export class CommanderTargetUI {
     });
 
     this.createLine({
+      root: reticleRoot,
       x: 0,
       y: gap + lineLength / 2,
       width: this.layout.lineThickness,
@@ -1515,6 +1578,7 @@ export class CommanderTargetUI {
     });
 
     this.createLine({
+      root: reticleRoot,
       x: -(gap + horizontalLength / 2),
       y: 0,
       width: horizontalLength,
@@ -1524,6 +1588,7 @@ export class CommanderTargetUI {
     });
 
     this.createLine({
+      root: reticleRoot,
       x: gap + horizontalLength / 2,
       y: 0,
       width: horizontalLength,
@@ -1533,6 +1598,7 @@ export class CommanderTargetUI {
     });
 
     this.createLine({
+      root: reticleRoot,
       x: -73,
       y: 0,
       width: this.layout.innerLineLength,
@@ -1542,6 +1608,7 @@ export class CommanderTargetUI {
     });
 
     this.createLine({
+      root: reticleRoot,
       x: 73,
       y: 0,
       width: this.layout.innerLineLength,
@@ -1549,6 +1616,8 @@ export class CommanderTargetUI {
       anchor: mod.UIAnchor.Center,
       alpha: this.layout.lineColorAlpha,
     });
+
+    return reticleRoot;
   }
 
   private createCornerBrackets(): void {
@@ -1636,7 +1705,7 @@ export class CommanderTargetUI {
     return sources;
   }
 
-  private createActionRows(): void {
+  private createActionRows(): UI.Container {
     const actions = CommanderTargetUI.GetActionSources();
 
     const actionRowsRootHeight =
@@ -1653,7 +1722,7 @@ export class CommanderTargetUI {
         anchor: mod.UIAnchor.Center,
         bgFill: mod.UIBgFill.None,
         bgAlpha: 0,
-        visible: true,
+        visible: false,
         depth: mod.UIDepth.AboveGameUI,
       },
       this.receiver,
@@ -1730,9 +1799,15 @@ export class CommanderTargetUI {
         statusText,
       });
     }
+
+    return actionRowsRoot;
   }
 
-  private createElevationLadder(): void {
+  private createElevationLadder(): {
+    root: UI.Container;
+    point: UI.Text;
+    yPositions: ElevationLadderPosition;
+  } {
     const width = this.layout.ladderWidth;
     const height = this.layout.ladderHeight;
     const tickLarge = this.layout.ladderTickLarge;
@@ -1748,7 +1823,7 @@ export class CommanderTargetUI {
         anchor: mod.UIAnchor.Center,
         bgFill: mod.UIBgFill.None,
         bgAlpha: 0,
-        visible: true,
+        visible: false,
         depth: mod.UIDepth.AboveGameUI,
       },
       this.receiver,
@@ -1814,16 +1889,21 @@ export class CommanderTargetUI {
       alpha: this.layout.lineColorAlpha,
     });
 
-    this.createBox({
-      root: elevationRoot,
-      x: -7,
-      y: height / 2 - 7,
-      width: 14,
-      height: 14,
-      anchor: mod.UIAnchor.TopLeft,
-      bgFill: mod.UIBgFill.Solid,
-      bgAlpha: 0.75,
-    });
+    const elevationPoint = new UI.Text(
+      {
+        parent: elevationRoot,
+        x: this.layout.elevationPointDefaultX,
+        y: height / 2 - 7,
+        width: 14,
+        height: 12,
+        message: mod.Message(mod.stringkeys.commanderElevation.point),
+        textSize: 16,
+        textColor: CommanderTargetUI.COLORS.WHITE,
+        anchor: mod.UIAnchor.TopLeft,
+        bgFill: mod.UIBgFill.None,
+      },
+      this.receiver,
+    );
 
     this.createText({
       root: elevationRoot,
@@ -1832,7 +1912,7 @@ export class CommanderTargetUI {
       width: 50,
       height: 20,
       anchor: mod.UIAnchor.TopLeft,
-      message: mod.Message(mod.stringkeys.commanderView.fourtyfive),
+      message: mod.Message(mod.stringkeys.commanderView.plus),
       textSize: 16,
       textAnchor: mod.UIAnchor.CenterLeft,
       textAlpha: this.layout.textAlpha,
@@ -1858,11 +1938,25 @@ export class CommanderTargetUI {
       width: 50,
       height: 20,
       anchor: mod.UIAnchor.TopLeft,
-      message: mod.Message(mod.stringkeys.commanderView.minusfourtyfive),
+      message: mod.Message(mod.stringkeys.commanderView.minus),
       textSize: 16,
       textAnchor: mod.UIAnchor.CenterLeft,
       textAlpha: this.layout.textAlpha,
     });
+
+    const elevationPointMiddleY = height / 2 - 6;
+    const elevationPointTopY = -6;
+    const elevationPointBottomY = height - 7;
+
+    return {
+      root: elevationRoot,
+      point: elevationPoint,
+      yPositions: {
+        zoomedOut: elevationPointBottomY,
+        standard: elevationPointMiddleY,
+        zoomedIn: elevationPointTopY,
+      },
+    };
   }
 
   private createLine(params: {
@@ -1933,10 +2027,12 @@ export class CommanderTargetUI {
     anchor: mod.UIAnchor;
     message: mod.Message;
     textSize: number;
+    textColor?: mod.Vector;
     textAnchor: mod.UIAnchor;
     textAlpha: number;
   }): UI.Text {
     const parent = params.root ?? this.root;
+    const textColor = params.textColor ?? CommanderTargetUI.COLORS.WHITE;
 
     return new UI.Text(
       {
@@ -1949,7 +2045,7 @@ export class CommanderTargetUI {
         bgFill: mod.UIBgFill.None,
         message: params.message,
         textSize: params.textSize,
-        textColor: CommanderTargetUI.COLORS.WHITE,
+        textColor: textColor,
         textAlpha: params.textAlpha,
         textAnchor: params.textAnchor,
         visible: true,
@@ -2009,7 +2105,7 @@ export class CommanderTargetUI {
         targetStatusMessage = mod.Message(
           mod.stringkeys.commanderView.target_status_initializing,
         );
-        targetStatusColor = CommanderTargetUI.COLORS.BF.GREY_MID_LIGHT;
+        targetStatusColor = CommanderTargetUI.COLORS.BF.YELLOW_BRIGHT;
         break;
       case CommanderTargetStatus.Ready:
         targetStatusMessage = mod.Message(
@@ -2138,6 +2234,86 @@ export class CommanderTargetUI {
   public hide(): void {
     this.visibleValue = false;
     this.root.hide();
+  }
+
+  public hideActionRows(): void {
+    this.actionRowsRoot.hide();
+  }
+
+  public showActionRows(): void {
+    this.actionRowsRoot.show();
+  }
+
+  public hideReticle(): void {
+    this.reticleRoot.hide();
+  }
+
+  public showReticle(): void {
+    this.reticleRoot.show();
+  }
+
+  public showElevationLadder(): void {
+    this.elevationRoot.show();
+  }
+
+  public hideElevationLadder(): void {
+    this.elevationRoot.hide();
+  }
+
+  public setUIZoomMode(zoomLevel: CameraZoomLevel): void {
+    const ps = Player.Get(this.receiver);
+    if (ps == null) return;
+
+    switch (zoomLevel) {
+      case CameraZoomLevel.None:
+        ps.SetCommanderMenuDisabled(COMMANDER_SPAWN_MODE !== "ground");
+        this.hide();
+        break;
+      case CameraZoomLevel.Initializing:
+        ps.SetCommanderMenuDisabled(true);
+        this.elevationPoint.setPosition({
+          x: this.layout.elevationPointDefaultX,
+          y: this.elevationYPositions.standard,
+        });
+        this.hideActionRows();
+        this.hideReticle();
+        this.showElevationLadder();
+        this.show();
+        break;
+      case CameraZoomLevel.Close:
+        ps.SetCommanderMenuDisabled(true);
+        this.elevationPoint.setPosition({
+          x: this.layout.elevationPointDefaultX,
+          y: this.elevationYPositions.zoomedIn,
+        });
+        this.hideActionRows();
+        this.hideReticle();
+        this.showElevationLadder();
+        this.show();
+        break;
+      case CameraZoomLevel.Normal:
+        ps.SetCommanderMenuDisabled(false);
+        this.elevationPoint.setPosition({
+          x: this.layout.elevationPointDefaultX,
+          y: this.elevationYPositions.standard,
+        });
+        this.showActionRows();
+        this.showReticle();
+        this.showElevationLadder();
+        this.show();
+        break;
+      case CameraZoomLevel.Far:
+        ps.SetCommanderMenuDisabled(false);
+        this.elevationPoint.setPosition({
+          x: this.layout.elevationPointDefaultX,
+          y: this.elevationYPositions.zoomedOut,
+        });
+        this.showActionRows();
+        this.showReticle();
+        this.showElevationLadder();
+        this.show();
+        break;
+    }
   }
 
   public destroy(): void {

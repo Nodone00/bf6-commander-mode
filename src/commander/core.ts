@@ -121,11 +121,11 @@ export namespace CommanderManager {
       true,
     );
 
-    mod.EnableInputRestriction(
+    /*mod.EnableInputRestriction(
       commanderPlayer,
       mod.RestrictedInputs.Zoom,
       true,
-    );
+    );*/
 
     mod.EnableInputRestriction(
       commanderPlayer,

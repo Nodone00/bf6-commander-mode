@@ -42,9 +42,9 @@
         "cooldownCharges": "{}/{}"
     },
     "commanderView": {
-        "fourtyfive": "+45",
-        "minusfourtyfive": "-45",
-        "zero": "0",
+        "plus": "x1.67",
+        "minus": "x0.40",
+        "zero": "x1.00",
         "status_initializing": "STATUS: INITIALIZING...",
         "status_online": "STATUS: ONLINE",
         "status_offline": "STATUS: OFFLINE",
@@ -60,8 +60,8 @@
         "target_status_acquiring": "ACQUIRING...",
         "target_grid_XZ": "GRID: {} {}",
         "target_grid_none": "GRID: -- --",
-        "target_elevation_Y": "ELV: {} FT",
-        "target_elevation_none": "ELV: -- FT"
+        "target_elevation_Y": "DIST: {} FT",
+        "target_elevation_none": "DIST: -- FT"
     },
     "commanderActions": {
         "chargesReadyLoading": "{}/{} READY ({})",
@@ -72,7 +72,11 @@
     "interactPointMenu": {
         "switchTeam": "SWITCH TEAM",
         "enrollAsCommander": "ENROLL AS COMMANDER",
+        "enrollAsCommanderGround": "ENROLL AS COMMANDER (GROUND)",
         "cancel": "CANCEL",
         "commanderAlreadyExists": "Your team already has a Commander."
+    },
+    "commanderElevation": {
+        "point": "\u25cf"
     }
 }

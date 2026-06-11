@@ -3,10 +3,10 @@ import { Player } from "../player/player";
 import { PlayerStates } from "../player/player-helpers";
 import { Logger } from "../utils/debugger";
 import { Teams } from "../teams/teams";
-import { TEAM_HEADQUARTERS } from "../main";
+import { TEAM_FIXED_CAMERAS, TEAM_HEADQUARTERS } from "../main";
 import { CommanderManager } from "./core";
 import { CommanderSFX, CommanderSFXManager } from "./sound";
-import { CommanderAction } from "./action";
+import { CommanderActionMenuUI, CommanderTargetUI } from "../ui/ui-commander";
 
 export class CommanderCameraManager {
   private static readonly rigs: CommanderCameraRig[] = [];
@@ -40,7 +40,8 @@ export class CommanderCameraManager {
       return;
     }
 
-    const rig = CommanderCameraManager.GetAvailableRig();
+    const teamId = Teams.GetId(mod.GetTeam(player));
+    const rig = CommanderCameraManager.GetRigForTeam(teamId);
     if (rig === null) return;
 
     const session = new CommanderCameraSession(player, rig, () => {
@@ -76,12 +77,25 @@ export class CommanderCameraManager {
     }
   }
 
-  private static GetAvailableRig(): CommanderCameraRig | null {
+  private static GetRigForTeam(teamId: number): CommanderCameraRig | null {
+    const fixedCameraConfig =
+      TEAM_FIXED_CAMERAS[teamId as keyof typeof TEAM_FIXED_CAMERAS];
+
+    if (!fixedCameraConfig) {
+      return null;
+    }
+
     for (const rig of CommanderCameraManager.rigs) {
-      if (!rig.IsInUse()) {
-        rig.Acquire();
-        return rig;
+      if (rig.id !== fixedCameraConfig.godotObjId) {
+        continue;
       }
+
+      if (rig.IsInUse()) {
+        return null;
+      }
+
+      rig.Acquire();
+      return rig;
     }
 
     return null;
@@ -160,15 +174,49 @@ export class CommanderCameraRig {
   }
 }
 
+export enum CameraZoomLevel {
+  None,
+  Initializing,
+  Close,
+  Normal,
+  Far,
+}
+
 export class CommanderCameraSession {
   private running = false;
   private loopVersion = 0;
 
   private static deltaTime = 0.0333; // 30 Hz
-  private static baseSpeed = 30;
+  private baseSpeed = 30;
 
   private currentPosition: V3 = V3.Zero();
   private currentYaw = 0;
+
+  private static readonly zoomHeightsByLevel: Record<CameraZoomLevel, number> =
+    {
+      [CameraZoomLevel.None]: 200,
+      [CameraZoomLevel.Initializing]: 200,
+      [CameraZoomLevel.Close]: 120,
+      [CameraZoomLevel.Normal]: 200,
+      [CameraZoomLevel.Far]: 500,
+    };
+
+  private static readonly zoomSpeedsByLevel: Record<CameraZoomLevel, number> = {
+    [CameraZoomLevel.None]: 30,
+    [CameraZoomLevel.Initializing]: 30,
+    [CameraZoomLevel.Close]: 20,
+    [CameraZoomLevel.Normal]: 30,
+    [CameraZoomLevel.Far]: 80,
+  };
+
+  private static readonly zoomTransitionDurationSeconds = 0.75;
+
+  private zoomStartHeight = 0;
+  private zoomTargetHeight = 0;
+  private zoomElapsedSeconds = 0;
+  private zoomTransitionActive = false;
+
+  private zoomLevel: CameraZoomLevel = CameraZoomLevel.Initializing;
 
   public constructor(
     private readonly player: mod.Player,
@@ -189,6 +237,36 @@ export class CommanderCameraSession {
     const version = this.loopVersion;
 
     await this.RunLoop_FixedDown(version);
+  }
+
+  public GetZoomLevel(): CameraZoomLevel {
+    return this.zoomLevel;
+  }
+
+  public SetZoomLevel(zoomLevel: CameraZoomLevel): void {
+    if (this.zoomLevel === zoomLevel) return;
+
+    const ps = Player.Get(this.player);
+    if (!ps) return;
+
+    this.zoomLevel = zoomLevel;
+    this.zoomTransitionActive = true;
+    this.zoomElapsedSeconds = 0;
+    this.zoomStartHeight = this.currentPosition.y;
+
+    this.baseSpeed = CommanderCameraSession.zoomSpeedsByLevel[zoomLevel];
+
+    CommanderTargetUI.Get(this.player)?.setUIZoomMode(zoomLevel);
+  }
+
+  private GetTargetHeight(baseY: number): number {
+    return baseY + CommanderCameraSession.zoomHeightsByLevel[this.zoomLevel];
+  }
+
+  private static EaseZoom(t: number): number {
+    const clamped = Num.Clamp(t, 0, 1);
+
+    return clamped * clamped * (3 - 2 * clamped);
   }
 
   public Stop(): void {
@@ -383,9 +461,16 @@ export class CommanderCameraSession {
   private async RunLoop_FixedDown(version: number): Promise<void> {
     try {
       const baseY = TEAM_HEADQUARTERS[Teams.Team1Id].position.y;
-      const lockedHeight = baseY + 200; // 150
       const lockedPitch = Num.DegToRad(90);
       const lockedYaw = 0;
+
+      const startHeightOffset = 800;
+
+      let currentHeight = this.GetTargetHeight(baseY);
+      this.zoomTargetHeight = currentHeight;
+      this.zoomStartHeight = currentHeight;
+      this.zoomElapsedSeconds = 0;
+      this.zoomTransitionActive = false;
 
       const playerStateSnapshot = PlayerStates.GetStateSnapshot(
         this.player,
@@ -409,7 +494,7 @@ export class CommanderCameraSession {
 
       const camInitialStartPos = V3.Create(
         startPos.x,
-        lockedHeight + 600,
+        currentHeight + startHeightOffset,
         startPos.z,
       );
 
@@ -423,7 +508,7 @@ export class CommanderCameraSession {
         lockedYaw,
       );
 
-      const camFinalStartPos = V3.Create(startPos.x, lockedHeight, startPos.z);
+      const camFinalStartPos = V3.Create(startPos.x, currentHeight, startPos.z);
 
       await mod.Wait(0.1);
 
@@ -435,6 +520,10 @@ export class CommanderCameraSession {
         this.player,
         CommanderSFX.CommanderLoadIntoPosition,
         0.7,
+      );
+
+      CommanderTargetUI.Get(this.player)?.setUIZoomMode(
+        CameraZoomLevel.Initializing,
       );
 
       while (
@@ -452,10 +541,12 @@ export class CommanderCameraSession {
           1,
         );
 
+        const easedProgress = CommanderCameraSession.EaseZoom(progress);
+
         const nextCamPos = V3.Create(
-          Num.Lerp(camInitialStartPos.x, camFinalStartPos.x, progress),
-          Num.Lerp(camInitialStartPos.y, camFinalStartPos.y, progress),
-          Num.Lerp(camInitialStartPos.z, camFinalStartPos.z, progress),
+          Num.Lerp(camInitialStartPos.x, camFinalStartPos.x, easedProgress),
+          Num.Lerp(camInitialStartPos.y, camFinalStartPos.y, easedProgress),
+          Num.Lerp(camInitialStartPos.z, camFinalStartPos.z, easedProgress),
         );
 
         this.currentPosition = nextCamPos;
@@ -476,11 +567,14 @@ export class CommanderCameraSession {
       if (!mod.IsPlayerValid(this.player)) {
         return;
       }
+
       CommanderManager.SetStatusForTeam(
         this.player,
         Teams.GetId(mod.GetTeam(this.player)),
         CommanderManager.CommanderStatus.Online,
       );
+
+      CommanderTargetUI.Get(this.player)?.setUIZoomMode(CameraZoomLevel.Normal);
 
       CommanderSFXManager.PlayForPlayer(
         this.player,
@@ -504,9 +598,8 @@ export class CommanderCameraSession {
         const snapshot = PlayerStates.GetStateSnapshot(
           this.player,
           {
-            //FacingDirection: PlayerStates.FacingDirection,
             linearVelocity: true,
-            isSprinting: true,
+            //isSprinting: true,
           },
           {
             requireDeployed: true,
@@ -521,12 +614,44 @@ export class CommanderCameraSession {
         if (iterationsUntilTeleport <= 0) {
           iterationsUntilTeleport = teleportIntervalIterations;
 
-          const ps = Player.Get(this.player); // IsPlayerValid check is integrated in Get method
-          const commanderRoomPos = ps?.GetCommanderControlRoomPosition();
+          const commanderRoomPos = ps.GetCommanderControlRoomPosition();
 
           if (commanderRoomPos) {
             mod.Teleport(this.player, V3.ToVector(commanderRoomPos), lockedYaw);
           }
+        }
+
+        const targetHeight = this.GetTargetHeight(baseY);
+
+        if (targetHeight !== this.zoomTargetHeight) {
+          this.zoomTargetHeight = targetHeight;
+          this.zoomStartHeight = currentHeight;
+          this.zoomElapsedSeconds = 0;
+          this.zoomTransitionActive = true;
+        }
+
+        if (this.zoomTransitionActive) {
+          this.zoomElapsedSeconds += CommanderCameraSession.deltaTime;
+
+          const zoomProgress =
+            this.zoomElapsedSeconds /
+            CommanderCameraSession.zoomTransitionDurationSeconds;
+
+          const easedZoomProgress =
+            CommanderCameraSession.EaseZoom(zoomProgress);
+
+          currentHeight = Num.Lerp(
+            this.zoomStartHeight,
+            this.zoomTargetHeight,
+            easedZoomProgress,
+          );
+
+          if (zoomProgress >= 1) {
+            currentHeight = this.zoomTargetHeight;
+            this.zoomTransitionActive = false;
+          }
+        } else {
+          currentHeight = this.zoomTargetHeight;
         }
 
         const linearVelocity = snapshot.V3LinearVelocity ?? V3.Zero();
@@ -564,10 +689,12 @@ export class CommanderCameraSession {
           smoothedRight = Num.Lerp(smoothedRight, 0, 0.12);
         }
 
-        const speed =
+        const speed = this.baseSpeed;
+
+        /*const speed =
           snapshot.isSprinting === true
-            ? CommanderCameraSession.baseSpeed * 1 // TODO: Probably remove sprinting speed boost for fixed down camera?
-            : CommanderCameraSession.baseSpeed;
+            ? this.baseSpeed * 1
+            : this.baseSpeed;*/
 
         const movedCamPos = V3.Add(
           camPos,
@@ -576,7 +703,7 @@ export class CommanderCameraSession {
 
         const nextCamPos = V3.Create(
           movedCamPos.x,
-          lockedHeight,
+          currentHeight,
           movedCamPos.z,
         );
 
@@ -593,6 +720,7 @@ export class CommanderCameraSession {
     } finally {
       this.running = false;
 
+      CommanderTargetUI.Get(this.player)?.setUIZoomMode(this.zoomLevel);
       this.onStopped();
     }
   }

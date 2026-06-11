@@ -1,5 +1,7 @@
 import { V3, Vector } from "../utils/vector-math";
 import { Player } from "../player/player";
+import { VFX } from "../vfx/vfx-spawner";
+import { COMMANDER_SPAWN_MODE } from "../main";
 
 export namespace PlayerStates {
   export type PlayerStateSnapshotRequest = {
@@ -395,7 +397,9 @@ export namespace PlayerStates {
   export async function GivePortalGadget(player: mod.Player): Promise<void> {
     if (!PlayerStates.IsDeployed(player)) return;
 
-    PlayerStates.RemoveAllEquipment(player);
+    if (COMMANDER_SPAWN_MODE === "camera") {
+      PlayerStates.RemoveAllEquipment(player);
+    }
 
     mod.AddEquipment(
       player,
@@ -403,19 +407,23 @@ export namespace PlayerStates {
       mod.InventorySlots.GadgetOne,
     );
 
-    mod.AddEquipment(
+    /*mod.AddEquipment(
       player,
-      mod.Weapons.Sidearm_ES_57,
-      mod.InventorySlots.SecondaryWeapon,
-    );
+      mod.Gadgets.Mask_NVG,
+      mod.InventorySlots.ClassGadget,
+    );*/
 
     await mod.Wait(0.1);
 
+    // mod.EnableScreenEffect(player, mod.ScreenEffects.Night, true);
     mod.ForceSwitchInventory(player, mod.InventorySlots.GadgetOne);
   }
 
   export function RemovePortalGadget(player: mod.Player): void {
     if (!PlayerStates.IsDeployed(player)) return;
     mod.RemoveEquipment(player, mod.Gadgets.Misc_PortalGadget);
+    mod.RemoveEquipment(player, mod.Gadgets.Mask_NVG);
+    mod.EnableScreenEffect(player, mod.ScreenEffects.Night, false);
+    mod.EnableScreenEffect(player, mod.ScreenEffects.Stealth, false);
   }
 }

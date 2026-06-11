@@ -111,13 +111,14 @@ export class MissileStrikeAction extends CommanderAction {
         .SFX_Destruction_Buildings_SolarArray_Large_Distant_OneShot3D,
       V3.ToVector(targetPos),
       {
-        volume: 1,
-        attenuationRange: 2000,
+        volume: 1.4,
+        attenuationRange: 3000,
       },
     );
 
     if (mod.IsPlayerValid(ctx.commander)) {
       ApplyExplosionDamageToEnemies({
+        source: "Missile Strike",
         explosionPos: V3.ToVector(targetPos),
         radius: 20,
         maxPlayerDamage: 120,
@@ -127,6 +128,7 @@ export class MissileStrikeAction extends CommanderAction {
       });
     } else {
       ApplyExplosionDamageToEnemies({
+        source: "Missile Strike",
         explosionPos: V3.ToVector(targetPos),
         radius: 20,
         maxPlayerDamage: 120,
@@ -168,34 +170,80 @@ export class ArtilleryStrikeAction extends CommanderAction {
     const targetPos = ctx.targetPos;
     if (targetPos === null) return;
 
-    const flybyVolume = Math.random() * 0.5 + 0.8;
+    const artilleryStrikeNumbers = 12;
+    const artillerySpreadRadius = 18;
 
-    SFX.SpawnAndPlay(
-      mod.RuntimeSpawn_Common
-        .SFX_Projectiles_FlyBys_Shells_Artillery_Incoming_OneShot3D,
-      V3.ToVector(targetPos),
-      {
-        volume: flybyVolume,
-        attenuationRange: 1000,
-      },
-    );
+    const minDelaySeconds = 1;
+    const maxDelaySeconds = 2;
 
-    await mod.Wait(1.5);
+    const strikePositions: V3[] = [];
 
-    VFX.Spawn(
-      mod.RuntimeSpawn_Common.FX_ArtilleryStrike_Explosion_GS,
-      V3.ToVector(targetPos),
-      true,
-    );
+    for (let i = 0; i < artilleryStrikeNumbers; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const distance = Math.sqrt(Math.random()) * artillerySpreadRadius;
 
-    ApplyExplosionDamageToEnemies({
-      explosionPos: V3.ToVector(targetPos),
-      radius: 10,
-      maxPlayerDamage: 40,
-      maxVehicleDamage: 20,
-      attackerTeamId: ctx.teamId,
-      damageGiver: ctx.commander,
-    });
+      const x = targetPos.x + Math.cos(angle) * distance;
+      const z = targetPos.z + Math.sin(angle) * distance;
+
+      const groundPos = await ArtilleryGroundRaycast.GetGroundPosition(
+        ctx.commander,
+        x,
+        z,
+        targetPos.y,
+      );
+
+      strikePositions.push(groundPos);
+
+      await mod.Wait(0.1);
+    }
+
+    for (const strikePos of strikePositions) {
+      const flybyVolume = Math.random() * 0.4 + 0.8; // Random between 0.8 and 1.2
+
+      SFX.SpawnAndPlay(
+        mod.RuntimeSpawn_Common
+          .SFX_Projectiles_FlyBys_Shells_Artillery_Incoming_OneShot3D,
+        V3.ToVector(strikePos),
+        {
+          volume: flybyVolume,
+          attenuationRange: 700,
+        },
+      );
+
+      await mod.Wait(1.5);
+
+      VFX.Spawn(
+        mod.RuntimeSpawn_Common.FX_ArtilleryStrike_Explosion_GS,
+        V3.ToVector(strikePos),
+        true,
+      );
+
+      if (mod.IsPlayerValid(ctx.commander)) {
+        ApplyExplosionDamageToEnemies({
+          source: "Artillery Strike",
+          explosionPos: V3.ToVector(strikePos),
+          radius: 15,
+          maxPlayerDamage: 50,
+          maxVehicleDamage: 20,
+          attackerTeamId: ctx.teamId,
+          damageGiver: ctx.commander,
+        });
+      } else {
+        ApplyExplosionDamageToEnemies({
+          source: "Artillery Strike",
+          explosionPos: V3.ToVector(strikePos),
+          radius: 10,
+          maxPlayerDamage: 50,
+          maxVehicleDamage: 20,
+          attackerTeamId: ctx.teamId,
+        });
+      }
+
+      const delaySeconds =
+        Math.random() * (maxDelaySeconds - minDelaySeconds) + minDelaySeconds;
+
+      await mod.Wait(delaySeconds);
+    }
   }
 }
 
@@ -232,7 +280,88 @@ export function RegisterCommanderWeapons(): void {
   CommanderActionRegistry.Register(new SmokeBarrageAction());
 }
 
+type ArtilleryGroundRaycastPending = {
+  resolve: (value: V3 | null) => void;
+};
+
+export class ArtilleryGroundRaycast {
+  private static readonly pendingByPlayerId = new Map<
+    number,
+    ArtilleryGroundRaycastPending
+  >();
+
+  public static async GetGroundPosition(
+    player: mod.Player,
+    x: number,
+    z: number,
+    fallbackY: number,
+  ): Promise<V3> {
+    const playerId = mod.GetObjId(player);
+
+    if (ArtilleryGroundRaycast.pendingByPlayerId.has(playerId)) {
+      return V3.Create(x, fallbackY, z);
+    }
+
+    const rayStart = V3.Create(x, fallbackY + 500, z);
+    const rayEnd = V3.Create(x, fallbackY - 500, z);
+
+    const result = await new Promise<V3 | null>((resolve) => {
+      let resolved = false;
+
+      ArtilleryGroundRaycast.pendingByPlayerId.set(playerId, {
+        resolve: (value: V3 | null): void => {
+          if (resolved) return;
+
+          resolved = true;
+          ArtilleryGroundRaycast.pendingByPlayerId.delete(playerId);
+          resolve(value);
+        },
+      });
+
+      mod.RayCast(player, V3.ToVector(rayStart), V3.ToVector(rayEnd));
+
+      void mod.Wait(0.25).then(() => {
+        if (resolved) return;
+
+        resolved = true;
+        ArtilleryGroundRaycast.pendingByPlayerId.delete(playerId);
+        resolve(null);
+      });
+    });
+
+    return result ?? V3.Create(x, fallbackY, z);
+  }
+
+  public static OnRayCastHit(
+    eventPlayer: mod.Player,
+    eventPoint: mod.Vector,
+  ): boolean {
+    const playerId = mod.GetObjId(eventPlayer);
+    const pending = ArtilleryGroundRaycast.pendingByPlayerId.get(playerId);
+
+    if (pending === undefined) return false;
+
+    pending.resolve(Vector.ToV3(eventPoint));
+    return true;
+  }
+
+  public static OnRayCastMissed(eventPlayer: mod.Player): boolean {
+    const playerId = mod.GetObjId(eventPlayer);
+    const pending = ArtilleryGroundRaycast.pendingByPlayerId.get(playerId);
+
+    if (pending === undefined) return false;
+
+    pending.resolve(null);
+    return true;
+  }
+
+  public static HasPending(player: mod.Player): boolean {
+    return ArtilleryGroundRaycast.pendingByPlayerId.has(mod.GetObjId(player));
+  }
+}
+
 type ExplosionDamageOptions = {
+  source: string;
   explosionPos: mod.Vector;
   radius: number;
   maxPlayerDamage: number;
@@ -267,10 +396,6 @@ function ApplyExplosionDamageToEnemyPlayers(
     const playerPosY = mod.YComponentOf(playerPos);
     const verticalDistance = explosionPosY - playerPosY;
     if (verticalDistance > 5) {
-      Logger.NewEvent(
-        ApplyExplosionDamageToEnemyPlayers.name,
-        `Skipping Player ${mod.GetObjId(player)} damage due to vertical distance of ${Math.round(verticalDistance)} (explosion Y: ${Math.round(explosionPosY)}, player Y: ${Math.round(playerPosY)})`,
-      );
       continue; // No damage if the player below the explosion
     }
 
@@ -286,7 +411,7 @@ function ApplyExplosionDamageToEnemyPlayers(
 
     Logger.NewEvent(
       ApplyExplosionDamageToEnemyPlayers.name,
-      `Dealing ${damage} damage to Player ${mod.GetObjId(player)} (explosion Y: ${Math.round(explosionPosY)}, player Y: ${Math.round(playerPosY)})`,
+      `Dealing ${damage} damage to Player ${mod.GetObjId(player)} from ${options.source} (explosion Y: ${Math.round(explosionPosY)}, player Y: ${Math.round(playerPosY)})`,
     );
 
     if (options.damageGiver) {
@@ -322,10 +447,6 @@ function ApplyExplosionDamageToEnemyVehicles(
     const verticalDistance = explosionPosY - vehiclePosY;
 
     if (verticalDistance > 8) {
-      Logger.NewEvent(
-        ApplyExplosionDamageToEnemyVehicles.name,
-        `Skipping Vehicle ${mod.GetObjId(vehicle)} damage due to vertical distance of ${Math.round(verticalDistance)} (explosion Y: ${Math.round(explosionPosY)}, vehicle Y: ${Math.round(vehiclePosY)})`,
-      );
       continue; // No damage if the vehicle below the explosion
     }
 
@@ -341,7 +462,7 @@ function ApplyExplosionDamageToEnemyVehicles(
 
     Logger.NewEvent(
       ApplyExplosionDamageToEnemyVehicles.name,
-      `Dealing ${damage} damage to Vehicle ${mod.GetObjId(vehicle)} (explosion Y: ${Math.round(explosionPosY)}, vehicle Y: ${Math.round(vehiclePosY)})`,
+      `Dealing ${damage} damage to Vehicle ${mod.GetObjId(vehicle)} from ${options.source} (explosion Y: ${Math.round(explosionPosY)}, vehicle Y: ${Math.round(vehiclePosY)})`,
     );
     mod.DealDamage(vehicle, damage);
   }

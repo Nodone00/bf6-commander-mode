@@ -22,6 +22,7 @@ export enum CommanderActionId {
   VehicleDropHeavyTransport = "vehicle_drop_heavy_transport",
   VehicleDropAntiAir = "vehicle_drop_anti_air",
   //VehicleDropSupportHelicopter = "vehicle_drop_support_helicopter",
+  UAV = "uav",
 }
 
 export enum CommanderTargetStatus {

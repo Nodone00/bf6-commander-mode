@@ -15,18 +15,23 @@ import { CommanderInfoUI } from "./ui/ui-commander";
 import { UI } from "./ui/ui";
 import { V3, Vector } from "./utils/vector-math";
 import { CommanderControlRoomsManager } from "./commander/core";
-import { CommanderCameraManager } from "./commander/cameras";
+import { CameraZoomLevel, CommanderCameraManager } from "./commander/cameras";
 import { CommanderTargeting } from "./commander/action";
 import { CommanderActionRegistry } from "./commander/action";
-import { RegisterCommanderWeapons } from "./commander/weapons";
+import {
+  ArtilleryGroundRaycast,
+  RegisterCommanderWeapons,
+} from "./commander/weapons";
 import { RegisterCommanderSupplies } from "./commander/supplies";
 import { VehicleManager } from "./vehicle/vehicle";
 import { CommanderSFX, CommanderSFXManager } from "./commander/sound";
 import { InteractPointUI } from "./ui/ui-interact-point";
+import { VFX } from "./vfx/vfx-spawner";
+import { WorldIcons } from "./ui/worldicons";
 
 Logger.SetDebugLevel(Logger.DebugLevel.Event);
 
-export const COMMANDER_SPAWN_MODE: "camera" | "ground" = "ground";
+export let COMMANDER_SPAWN_MODE: "camera" | "ground" = "ground";
 
 // HQ Configurations (position is set in Teams.Init())
 
@@ -94,11 +99,17 @@ export const GAMEMODE_TEAM_UI = {
 
 // Gamemode
 
+export function SetCommanderSpawnMode(mode: "camera" | "ground"): void {
+  COMMANDER_SPAWN_MODE = mode;
+}
+
 export async function OnGameModeStarted(): Promise<void> {
   await mod.Wait(1);
 
   UITheme.Init();
   TeamsManager.Init();
+
+  SetCommanderSpawnMode("camera"); // TODO: Remove
 
   mod.SetGameModeTimeLimit(GAMEMODE_DEFAULTS.matchTimeLimitMinutes * 60);
   GameTimerManager.Init();
@@ -347,6 +358,11 @@ export function OnPortalGadgetFireStart(eventPlayer: mod.Player): void {
     return;
   }
 
+  if (ArtilleryGroundRaycast.HasPending(eventPlayer)) {
+    CommanderSFXManager.PlayForPlayer(eventPlayer, CommanderSFX.ActionBlocked);
+    return;
+  }
+
   const teamId = Teams.GetId(mod.GetTeam(eventPlayer));
   if (teamId === null) return;
 
@@ -370,11 +386,32 @@ export function OnPortalGadgetLaserToggle(
   const ps = Player.Get(eventPlayer);
   if (!ps || !ps.GetIsCommander()) return;
 
-  if (!eventBoolean) {
-    mod.EnableScreenEffect(eventPlayer, mod.ScreenEffects.Stealth, true);
-  } else {
-    mod.EnableScreenEffect(eventPlayer, mod.ScreenEffects.Stealth, false);
-  }
+  const cameraSession = CommanderCameraManager.GetSessionForPlayer(eventPlayer);
+  if (!cameraSession) return;
+
+  const cameraZoomLevel = cameraSession.GetZoomLevel();
+
+  cameraSession.SetZoomLevel(
+    cameraZoomLevel != CameraZoomLevel.Far
+      ? CameraZoomLevel.Far
+      : CameraZoomLevel.Normal,
+  );
+}
+
+export function OnPortalGadgetAimStart(eventPlayer: mod.Player): void {
+  const ps = Player.Get(eventPlayer);
+  if (!ps || !ps.GetIsCommander()) return;
+
+  const cameraSession = CommanderCameraManager.GetSessionForPlayer(eventPlayer);
+  if (!cameraSession) return;
+
+  const cameraZoomLevel = cameraSession.GetZoomLevel();
+
+  cameraSession.SetZoomLevel(
+    cameraZoomLevel === CameraZoomLevel.Close
+      ? CameraZoomLevel.Normal
+      : CameraZoomLevel.Close,
+  );
 }
 
 // Raycast
@@ -384,10 +421,23 @@ export function OnRayCastHit(
   eventPoint: mod.Vector,
   eventNormal: mod.Vector,
 ): void {
+  Logger.NewEvent(
+    "OnRayCastHit",
+    `Raycast hit by player ${mod.GetObjId(eventPlayer)}`,
+  );
+
+  if (ArtilleryGroundRaycast.OnRayCastHit(eventPlayer, eventPoint)) return;
+
   CommanderTargeting.OnRayCastHit(eventPlayer, eventPoint, eventNormal);
 }
 
 export function OnRayCastMissed(eventPlayer: mod.Player): void {
+  Logger.NewEvent(
+    "OnRayCastMissed",
+    `Raycast missed by player ${mod.GetObjId(eventPlayer)}`,
+  );
+  if (ArtilleryGroundRaycast.OnRayCastMissed(eventPlayer)) return;
+
   CommanderTargeting.OnRayCastMissed(eventPlayer);
 }
 
