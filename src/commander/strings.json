@@ -1,8 +1,9 @@
 {
-    "commander" : {
-        "target": "X",
+    "commanderActions" : {
         "supplyCrateWorldIcon": "Supply Crate",
         "vehicleWorldIcon": "Vehicle Drop",
-        "uavWorldIcon": "UAV"
+        "uavWorldIcon": "UAV",
+        "attackOrder": "Attack Order",
+        "defendOrder": "Defend Order"
     }
 }

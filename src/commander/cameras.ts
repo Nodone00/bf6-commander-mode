@@ -5,7 +5,7 @@ import { Logger } from "../utils/debugger";
 import { Teams } from "../teams/teams";
 import { TEAM_FIXED_CAMERAS, TEAM_HEADQUARTERS } from "../main";
 import { CommanderManager } from "./core";
-import { CommanderSFX, CommanderSFXManager } from "./sound";
+import { CommanderPlayerSFX, CommanderSFX, CommanderSFXManager } from "./sound";
 import { CommanderActionMenuUI, CommanderTargetUI } from "../ui/ui-commander";
 
 export class CommanderCameraManager {
@@ -518,7 +518,7 @@ export class CommanderCameraSession {
 
       CommanderSFXManager.PlayForPlayer(
         this.player,
-        CommanderSFX.CommanderLoadIntoPosition,
+        CommanderPlayerSFX.CommanderLoadIntoPosition,
         0.7,
       );
 
@@ -578,7 +578,7 @@ export class CommanderCameraSession {
 
       CommanderSFXManager.PlayForPlayer(
         this.player,
-        CommanderSFX.CommanderInPosition,
+        CommanderPlayerSFX.CommanderInPosition,
       );
 
       let smoothedForward = 0;

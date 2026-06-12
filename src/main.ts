@@ -24,10 +24,15 @@ import {
 } from "./commander/weapons";
 import { RegisterCommanderSupplies } from "./commander/supplies";
 import { VehicleManager } from "./vehicle/vehicle";
-import { CommanderSFX, CommanderSFXManager } from "./commander/sound";
+import {
+  CommanderPlayerSFX,
+  CommanderSFX,
+  CommanderSFXManager,
+} from "./commander/sound";
 import { InteractPointUI } from "./ui/ui-interact-point";
 import { VFX } from "./vfx/vfx-spawner";
 import { WorldIcons } from "./ui/worldicons";
+import { PCT } from "./utils/pct";
 
 Logger.SetDebugLevel(Logger.DebugLevel.Event);
 
@@ -81,8 +86,8 @@ const CAPTURE_POINTS: CapturePointRuntimeConfig[] = [
 // Gamemode Globals
 
 export const GAMEMODE_DEFAULTS = {
-  matchTimeLimitMinutes: 20,
-  startingTickets: 1500,
+  matchTimeLimitMinutes: 45,
+  startingTickets: 4000,
   scoreUpdateRateSeconds: 5,
   captureAreaProgressUpdateRateSeconds: 0.5,
   initialActiveCapturePoints: ["A", "B"],
@@ -105,6 +110,8 @@ export function SetCommanderSpawnMode(mode: "camera" | "ground"): void {
 
 export async function OnGameModeStarted(): Promise<void> {
   await mod.Wait(1);
+
+  PCT.Initialize(303, "1234");
 
   UITheme.Init();
   TeamsManager.Init();
@@ -242,16 +249,30 @@ export async function OnPlayerJoinGame(player: mod.Player): Promise<void> {
 }
 
 export async function OnPlayerDeployed(player: mod.Player): Promise<void> {
+  PCT.PCTOnPlayerDeployed(player).catch((error: unknown) => {
+    void error;
+  });
+
   const ps = Player.GetOrCreate(player);
   if (ps && !PlayerStates.IsAIPlayer(player)) {
     PlayerInteractPointManager.SpawnPlayerInteractPoint(player);
   }
 }
 
+export function OnPlayerUndeploy(eventPlayer: mod.Player): void {
+  PCT.OnPlayerUndeploy(eventPlayer);
+}
+
 export function OnPlayerInteract(
   eventPlayer: mod.Player,
   eventInteractPoint: mod.InteractPoint,
 ): void {
+  PCT.PCTOnPlayerInteract(eventPlayer, eventInteractPoint).catch(
+    (error: unknown) => {
+      void error;
+    },
+  );
+
   const pid = Player.GetId(eventPlayer);
   if (pid === null) return;
 
@@ -340,12 +361,22 @@ export function OnPlayerUIButtonEvent(
   widget: mod.UIWidget,
   event: mod.UIButtonEvent,
 ): void {
+  PCT.PCTOnPlayerUIButtonEvent(player, widget, event).catch(
+    (error: unknown) => {
+      void error;
+    },
+  );
+
   UI.OnButtonClick(player, widget, event);
 }
 
 // Portal Gadget
 
 export function OnPortalGadgetFireStart(eventPlayer: mod.Player): void {
+  if (PCT.IsPlayerDirector(eventPlayer)) {
+    PCT.PCTOnPortalGadgetFireStart(eventPlayer);
+  }
+
   const ps = Player.Get(eventPlayer);
   if (!ps || !ps.GetIsCommander()) return;
 
@@ -354,12 +385,18 @@ export function OnPortalGadgetFireStart(eventPlayer: mod.Player): void {
   }
 
   if (ps.GetIsCommanderMenuLocked()) {
-    CommanderSFXManager.PlayForPlayer(eventPlayer, CommanderSFX.ActionBlocked);
+    CommanderSFXManager.PlayForPlayer(
+      eventPlayer,
+      CommanderPlayerSFX.ActionBlocked,
+    );
     return;
   }
 
   if (ArtilleryGroundRaycast.HasPending(eventPlayer)) {
-    CommanderSFXManager.PlayForPlayer(eventPlayer, CommanderSFX.ActionBlocked);
+    CommanderSFXManager.PlayForPlayer(
+      eventPlayer,
+      CommanderPlayerSFX.ActionBlocked,
+    );
     return;
   }
 
@@ -379,10 +416,20 @@ export function OnPortalGadgetFireStart(eventPlayer: mod.Player): void {
   }
 }
 
+export function OnPortalGadgetFireStop(eventPlayer: mod.Player): void {
+  if (PCT.IsPlayerDirector(eventPlayer)) {
+    PCT.PCTOnPortalGadgetFireStop(eventPlayer);
+  }
+}
+
 export function OnPortalGadgetLaserToggle(
   eventPlayer: mod.Player,
   eventBoolean: boolean,
 ): void {
+  if (PCT.IsPlayerDirector(eventPlayer)) {
+    PCT.PCTOnPortalGadgetLaserToggle(eventPlayer, eventBoolean);
+  }
+
   const ps = Player.Get(eventPlayer);
   if (!ps || !ps.GetIsCommander()) return;
 

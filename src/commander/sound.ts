@@ -43,10 +43,12 @@ export const CommanderSFX = {
 
   EidosEnable: mod.RuntimeSpawn_Common.SFX_Gadgets_EIDOS_Enable_OneShot3D,
 
+  //set
   CommanderLoadIntoPosition:
     mod.RuntimeSpawn_Common
       .SFX_GameModes_BR_MidroundRespawn_RespawnTower_Capture_OneShot2D,
 
+  //set
   CommanderInPosition:
     mod.RuntimeSpawn_Common.SFX_Soldier_Revive_Epipen_Prepare_OneShot3D,
 
@@ -78,8 +80,10 @@ export const CommanderSFX = {
   RocketStart:
     mod.RuntimeSpawn_Common.SFX_Projectiles_Flybys_Shared_RocketStart_OneShot3D,
 
+  //set
   OpenCommanderMenu: mod.RuntimeSpawn_Common.SFX_UI_Submenu_Open_2D,
 
+  //set
   CloseCommanderMenu: mod.RuntimeSpawn_Common.SFX_UI_Submenu_Close_2D,
 
   VehicleAvailable:
@@ -94,9 +98,11 @@ export const CommanderSFX = {
     mod.RuntimeSpawn_Common
       .SFX_UI_Gauntlet_Beacons_CalibrationComplete_OneShot2D,
 
+  //set
   WeaponReady:
     mod.RuntimeSpawn_Common.SFX_UI_Gauntlet_Beacons_CalibrationTick_OneShot2D,
 
+  //set
   ActionBlocked:
     mod.RuntimeSpawn_Common.SFX_UI_Map_MapMovement_ZoomBlocked_OneShot2D,
 
@@ -104,7 +110,8 @@ export const CommanderSFX = {
     mod.RuntimeSpawn_Common
       .SFX_UI_MenuNavigation_Default_PrimaryActivation_OneShot2D,
 
-  ToasterPopUp:
+  //set
+  OrderGiven:
     mod.RuntimeSpawn_Common
       .SFX_UI_MenuNavigation_Notification_ToasterPopUp_OneShot2D,
 
@@ -128,6 +135,27 @@ export const CommanderSFX = {
     mod.RuntimeSpawn_Common.SFX_UI_SP_ObjectiveReceived_In_OneShot2D,
 } as const;
 
+export const CommanderTeamSFX = {
+  WeaponReady: CommanderSFX.WeaponReady,
+  OrderGiven: CommanderSFX.OrderGiven,
+  ObjectiveReceived: CommanderSFX.ObjectiveReceived,
+} as const;
+
+export const CommanderPlayerSFX = {
+  OpenCommanderMenu: CommanderSFX.OpenCommanderMenu,
+  CloseCommanderMenu: CommanderSFX.CloseCommanderMenu,
+  ActionBlocked: CommanderSFX.ActionBlocked,
+  CommanderLoadIntoPosition: CommanderSFX.CommanderLoadIntoPosition,
+  CommanderInPosition: CommanderSFX.CommanderInPosition,
+  WeaponReady: CommanderSFX.WeaponReady,
+} as const;
+
+export const CommanderWorldSFX = {
+  ArtilleryShellFlyby: CommanderSFX.ArtilleryShellFlyby,
+  RocketStart: CommanderSFX.RocketStart,
+  BeaconBeeping: CommanderSFX.BeaconBeeping,
+} as const;
+
 export type CommanderSFX = (typeof CommanderSFX)[keyof typeof CommanderSFX];
 
 export class CommanderSFXManager {
@@ -141,60 +169,65 @@ export class CommanderSFXManager {
     Map<CommanderSFX, mod.SFX>
   >();
 
+  private static readonly worldSfxByKey = new Map<CommanderSFX, mod.SFX>();
+
   public static Init(): void {
-    CommanderSFXManager.SpawnForAll();
+    // No preload. SFX are spawned lazily on first use.
   }
 
-  private static GetAllRuntimeSpawns(): CommanderSFX[] {
-    const runtimeSpawns: CommanderSFX[] = [];
+  private static GetOrSpawnForTeam(
+    teamId: number,
+    sfxId: CommanderSFX,
+  ): mod.SFX | null {
+    if (!Teams.IsPlayableTeamId(teamId)) return null;
 
-    for (const key of Object.keys(CommanderSFX)) {
-      runtimeSpawns.push(CommanderSFX[key as keyof typeof CommanderSFX]);
+    let teamSfx = CommanderSFXManager.sfxByTeamId.get(teamId);
+
+    if (teamSfx === undefined) {
+      teamSfx = new Map<CommanderSFX, mod.SFX>();
+      CommanderSFXManager.sfxByTeamId.set(teamId, teamSfx);
     }
 
-    return runtimeSpawns;
-  }
+    let sfx = teamSfx.get(sfxId);
 
-  public static SpawnForAll(): void {
-    CommanderSFXManager.UnspawnAll();
-
-    CommanderSFXManager.SpawnForTeam(Teams.Team1Id);
-    CommanderSFXManager.SpawnForTeam(Teams.Team2Id);
-  }
-
-  public static SpawnForTeam(teamId: number): void {
-    if (!Teams.IsPlayableTeamId(teamId)) return;
-
-    CommanderSFXManager.UnspawnForTeam(teamId);
-
-    const teamSFX = new Map<CommanderSFX, mod.SFX>();
-    const runtimeSpawns = CommanderSFXManager.GetAllRuntimeSpawns();
-
-    for (let i = 0; i < runtimeSpawns.length; i++) {
-      const runtimeSpawn = runtimeSpawns[i];
-
-      teamSFX.set(runtimeSpawn, SFX.Spawn(runtimeSpawn, Vector.Zero()));
+    if (sfx === undefined) {
+      sfx = SFX.Spawn(sfxId, Vector.Zero());
+      teamSfx.set(sfxId, sfx);
     }
 
-    CommanderSFXManager.sfxByTeamId.set(teamId, teamSFX);
+    return sfx;
   }
 
-  public static SpawnForPlayer(player: mod.Player): void {
-    const playerId = Player.GetId(player);
-    if (playerId === null) return;
+  private static GetOrSpawnForPlayer(
+    playerId: number,
+    sfxId: CommanderSFX,
+  ): mod.SFX {
+    let playerSfx = CommanderSFXManager.sfxByPlayerId.get(playerId);
 
-    CommanderSFXManager.UnspawnForPlayer(playerId);
-
-    const playerSFX = new Map<CommanderSFX, mod.SFX>();
-    const runtimeSpawns = CommanderSFXManager.GetAllRuntimeSpawns();
-
-    for (let i = 0; i < runtimeSpawns.length; i++) {
-      const runtimeSpawn = runtimeSpawns[i];
-
-      playerSFX.set(runtimeSpawn, SFX.Spawn(runtimeSpawn, Vector.Zero()));
+    if (playerSfx === undefined) {
+      playerSfx = new Map<CommanderSFX, mod.SFX>();
+      CommanderSFXManager.sfxByPlayerId.set(playerId, playerSfx);
     }
 
-    CommanderSFXManager.sfxByPlayerId.set(playerId, playerSFX);
+    let sfx = playerSfx.get(sfxId);
+
+    if (sfx === undefined) {
+      sfx = SFX.Spawn(sfxId, Vector.Zero());
+      playerSfx.set(sfxId, sfx);
+    }
+
+    return sfx;
+  }
+
+  private static GetOrSpawnForWorld(sfxId: CommanderSFX): mod.SFX {
+    let sfx = CommanderSFXManager.worldSfxByKey.get(sfxId);
+
+    if (sfx === undefined) {
+      sfx = SFX.Spawn(sfxId, Vector.Zero());
+      CommanderSFXManager.worldSfxByKey.set(sfxId, sfx);
+    }
+
+    return sfx;
   }
 
   public static PlayForAll(
@@ -203,21 +236,9 @@ export class CommanderSFXManager {
     position: mod.Vector = Vector.Zero(),
     attenuationRange: number = 100,
   ): void {
-    CommanderSFXManager.PlayForTeam(
-      Teams.Team1Id,
-      sfxId,
-      volume,
-      position,
-      attenuationRange,
-    );
+    const sfx = CommanderSFXManager.GetOrSpawnForWorld(sfxId);
 
-    CommanderSFXManager.PlayForTeam(
-      Teams.Team2Id,
-      sfxId,
-      volume,
-      position,
-      attenuationRange,
-    );
+    mod.PlaySound(sfx, volume, position, attenuationRange);
   }
 
   public static PlayForTeam(
@@ -230,10 +251,9 @@ export class CommanderSFXManager {
     const team = Teams.Get(teamId);
     if (team === null) return;
 
-    const sfx = CommanderSFXManager.GetForTeam(teamId, sfxId);
+    const sfx = CommanderSFXManager.GetOrSpawnForTeam(teamId, sfxId);
     if (sfx === null) return;
 
-    mod.SetSoundAmplitude(sfx, volume, team);
     mod.PlaySound(sfx, volume, position, attenuationRange, team);
   }
 
@@ -247,38 +267,43 @@ export class CommanderSFXManager {
     const playerId = Player.GetId(player);
     if (playerId === null) return;
 
-    let sfx = CommanderSFXManager.GetForPlayer(playerId, sfxId);
+    const sfx = CommanderSFXManager.GetOrSpawnForPlayer(playerId, sfxId);
 
-    if (sfx === null) {
-      CommanderSFXManager.SpawnForPlayer(player);
-      sfx = CommanderSFXManager.GetForPlayer(playerId, sfxId);
-    }
-
-    if (sfx === null) return;
-
-    mod.SetSoundAmplitude(sfx, volume, player);
     mod.PlaySound(sfx, volume, position, attenuationRange, player);
   }
 
-  public static GetForTeam(
-    teamId: number,
-    sfxId: CommanderSFX,
-  ): mod.SFX | null {
-    return CommanderSFXManager.sfxByTeamId.get(teamId)?.get(sfxId) ?? null;
+  public static StopForTeam(teamId: number, sfxId: CommanderSFX): void {
+    const team = Teams.Get(teamId);
+    if (team === null) return;
+
+    const sfx = CommanderSFXManager.sfxByTeamId.get(teamId)?.get(sfxId);
+    if (sfx === undefined) return;
+
+    mod.StopSound(sfx, team);
   }
 
-  public static GetForPlayer(
-    playerId: number,
-    sfxId: CommanderSFX,
-  ): mod.SFX | null {
-    return CommanderSFXManager.sfxByPlayerId.get(playerId)?.get(sfxId) ?? null;
+  public static StopForPlayer(player: mod.Player, sfxId: CommanderSFX): void {
+    const playerId = Player.GetId(player);
+    if (playerId === null) return;
+
+    const sfx = CommanderSFXManager.sfxByPlayerId.get(playerId)?.get(sfxId);
+    if (sfx === undefined) return;
+
+    mod.StopSound(sfx, player);
+  }
+
+  public static StopForAll(sfxId: CommanderSFX): void {
+    const sfx = CommanderSFXManager.worldSfxByKey.get(sfxId);
+    if (sfx === undefined) return;
+
+    mod.StopSound(sfx);
   }
 
   public static UnspawnForTeam(teamId: number): void {
-    const teamSFX = CommanderSFXManager.sfxByTeamId.get(teamId);
-    if (teamSFX === undefined) return;
+    const teamSfx = CommanderSFXManager.sfxByTeamId.get(teamId);
+    if (teamSfx === undefined) return;
 
-    for (const sfx of teamSFX.values()) {
+    for (const sfx of teamSfx.values()) {
       SFX.Unspawn(sfx);
     }
 
@@ -286,10 +311,10 @@ export class CommanderSFXManager {
   }
 
   public static UnspawnForPlayer(playerId: number): void {
-    const playerSFX = CommanderSFXManager.sfxByPlayerId.get(playerId);
-    if (playerSFX === undefined) return;
+    const playerSfx = CommanderSFXManager.sfxByPlayerId.get(playerId);
+    if (playerSfx === undefined) return;
 
-    for (const sfx of playerSFX.values()) {
+    for (const sfx of playerSfx.values()) {
       SFX.Unspawn(sfx);
     }
 
@@ -297,15 +322,24 @@ export class CommanderSFXManager {
   }
 
   public static UnspawnAll(): void {
-    const teamIds = Array.from(CommanderSFXManager.sfxByTeamId.keys());
-    const playerIds = Array.from(CommanderSFXManager.sfxByPlayerId.keys());
-
-    for (let i = 0; i < teamIds.length; i++) {
-      CommanderSFXManager.UnspawnForTeam(teamIds[i]);
+    for (const teamSfx of CommanderSFXManager.sfxByTeamId.values()) {
+      for (const sfx of teamSfx.values()) {
+        SFX.Unspawn(sfx);
+      }
     }
 
-    for (let i = 0; i < playerIds.length; i++) {
-      CommanderSFXManager.UnspawnForPlayer(playerIds[i]);
+    for (const playerSfx of CommanderSFXManager.sfxByPlayerId.values()) {
+      for (const sfx of playerSfx.values()) {
+        SFX.Unspawn(sfx);
+      }
     }
+
+    for (const sfx of CommanderSFXManager.worldSfxByKey.values()) {
+      SFX.Unspawn(sfx);
+    }
+
+    CommanderSFXManager.sfxByTeamId.clear();
+    CommanderSFXManager.sfxByPlayerId.clear();
+    CommanderSFXManager.worldSfxByKey.clear();
   }
 }

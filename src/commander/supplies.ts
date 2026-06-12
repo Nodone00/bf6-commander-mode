@@ -40,7 +40,7 @@ export class SupplyDropAction extends CommanderAction {
     const healPerTick = 10;
 
     const ammoWorldIcon = WorldIcons.New(V3.ToVector(targetPos), {
-      text: mod.Message(mod.stringkeys.commander.supplyCrateWorldIcon),
+      text: mod.Message(mod.stringkeys.commanderActions.supplyCrateWorldIcon),
       textVisible: true,
       icon: mod.WorldIconImages.Triangle,
       iconVisible: true,
@@ -89,7 +89,7 @@ export class UAVAction extends CommanderAction {
       id: CommanderActionId.UAV,
       name: "UAV",
       kind: CommanderActionKind.Supply,
-      cooldownSeconds: 90,
+      cooldownSeconds: 1, // 90
       castTimeSeconds: 1,
       maxCharges: 1,
     });
@@ -98,23 +98,24 @@ export class UAVAction extends CommanderAction {
   protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
     const targetPos = ctx.targetPos;
 
-    const durationSeconds = 12;
+    const durationSeconds = 15;
     const maxSpotDurationSeconds = 2;
+    const spotUpdateRateSeconds = 4;
     const radius = 20;
 
-    const modelSpawnPos = V3.Create(targetPos.x, targetPos.y, targetPos.z);
+    const iconSpawnPos = V3.Create(targetPos.x, targetPos.y + 25, targetPos.z);
 
     VFX.Spawn(
       mod.RuntimeSpawn_Common.FX_AmbWar_UAV_Circling,
-      V3.ToVector(modelSpawnPos),
+      V3.ToVector(V3.Add(iconSpawnPos, V3.Create(0, 500, 0))),
       true,
       {
         duration: durationSeconds,
       },
     );
 
-    const uavWorldIconFriendly = WorldIcons.New(V3.ToVector(modelSpawnPos), {
-      text: mod.Message(mod.stringkeys.commander.uavWorldIcon),
+    const uavWorldIconFriendly = WorldIcons.New(V3.ToVector(iconSpawnPos), {
+      text: mod.Message(mod.stringkeys.commanderActions.uavWorldIcon),
       textVisible: true,
       icon: mod.WorldIconImages.Triangle,
       iconVisible: true,
@@ -126,8 +127,8 @@ export class UAVAction extends CommanderAction {
     const otherTeamId = Teams.GetOtherTeamId(ctx.teamId);
 
     if (otherTeamId !== null) {
-      uavWorldIconEnemy = WorldIcons.New(V3.ToVector(modelSpawnPos), {
-        text: mod.Message(mod.stringkeys.commander.uavWorldIcon),
+      uavWorldIconEnemy = WorldIcons.New(V3.ToVector(iconSpawnPos), {
+        text: mod.Message(mod.stringkeys.commanderActions.uavWorldIcon),
         textVisible: true,
         icon: mod.WorldIconImages.Triangle,
         iconVisible: true,
@@ -161,17 +162,20 @@ export class UAVAction extends CommanderAction {
       },
     );
 
-    for (let i = 0; i < durationSeconds; i++) {
+    for (let i = 0; i < durationSeconds / spotUpdateRateSeconds; i++) {
       ForEachEnemyPlayerInRadius(ctx.teamId, targetPos, radius, (player) => {
         mod.SpotTarget(
           player,
           ctx.commander,
-          Math.min(maxSpotDurationSeconds, durationSeconds - i),
+          Math.min(
+            maxSpotDurationSeconds,
+            durationSeconds - i * spotUpdateRateSeconds,
+          ),
           mod.SpotStatus.SpotInBoth,
         );
       });
 
-      await mod.Wait(4);
+      await mod.Wait(spotUpdateRateSeconds);
     }
 
     WorldIcons.Delete(uavWorldIconFriendly);
@@ -217,7 +221,7 @@ export class VehicleDropTankAction extends CommanderAction {
     });
 
     const vehicleWorldIcon = WorldIcons.New(V3.ToVector(targetPos), {
-      text: mod.Message(mod.stringkeys.commander.vehicleWorldIcon),
+      text: mod.Message(mod.stringkeys.commanderActions.vehicleWorldIcon),
       textVisible: true,
       teamReceiver: mod.GetTeam(ctx.teamId),
       color: UITheme.colors.BF.BLUE_BRIGHT,
@@ -238,7 +242,7 @@ export class VehicleDropTankAction extends CommanderAction {
   }
 }
 
-export class VehicleDropLightTransportAction extends CommanderAction {
+/*export class VehicleDropLightTransportAction extends CommanderAction {
   public constructor() {
     super({
       id: CommanderActionId.VehicleDropLightTransport,
@@ -269,7 +273,7 @@ export class VehicleDropLightTransportAction extends CommanderAction {
     });
 
     const vehicleWorldIcon = WorldIcons.New(V3.ToVector(targetPos), {
-      text: mod.Message(mod.stringkeys.commander.vehicleWorldIcon),
+      text: mod.Message(mod.stringkeys.commanderActions.vehicleWorldIcon),
       textVisible: true,
       teamReceiver: mod.GetTeam(ctx.teamId),
       color: UITheme.colors.BF.BLUE_BRIGHT,
@@ -288,7 +292,7 @@ export class VehicleDropLightTransportAction extends CommanderAction {
 
     WorldIcons.Delete(vehicleWorldIcon);
   }
-}
+}*/
 
 export class VehicleDropHeavyTransportAction extends CommanderAction {
   public constructor() {
@@ -321,7 +325,7 @@ export class VehicleDropHeavyTransportAction extends CommanderAction {
     });
 
     const vehicleWorldIcon = WorldIcons.New(V3.ToVector(targetPos), {
-      text: mod.Message(mod.stringkeys.commander.vehicleWorldIcon),
+      text: mod.Message(mod.stringkeys.commanderActions.vehicleWorldIcon),
       textVisible: true,
       teamReceiver: mod.GetTeam(ctx.teamId),
       color: UITheme.colors.BF.BLUE_BRIGHT,
@@ -342,7 +346,7 @@ export class VehicleDropHeavyTransportAction extends CommanderAction {
   }
 }
 
-export class VehicleDropAntiAirAction extends CommanderAction {
+/*export class VehicleDropAntiAirAction extends CommanderAction {
   public constructor() {
     super({
       id: CommanderActionId.VehicleDropAntiAir,
@@ -373,7 +377,7 @@ export class VehicleDropAntiAirAction extends CommanderAction {
     });
 
     const vehicleWorldIcon = WorldIcons.New(V3.ToVector(targetPos), {
-      text: mod.Message(mod.stringkeys.commander.vehicleWorldIcon),
+      text: mod.Message(mod.stringkeys.commanderActions.vehicleWorldIcon),
       textVisible: true,
       teamReceiver: mod.GetTeam(ctx.teamId),
       color: UITheme.colors.BF.BLUE_BRIGHT,
@@ -392,7 +396,7 @@ export class VehicleDropAntiAirAction extends CommanderAction {
 
     WorldIcons.Delete(vehicleWorldIcon);
   }
-}
+}*/
 
 /*export class VehicleDropSupportHelicopterAction extends CommanderAction {
   public constructor() {
@@ -424,7 +428,7 @@ export class VehicleDropAntiAirAction extends CommanderAction {
     });
 
     const vehicleWorldIcon = WorldIcons.New(V3.ToVector(targetPos), {
-      text: mod.Message(mod.stringkeys.commander.vehicleWorldIcon),
+      text: mod.Message(mod.stringkeys.commanderActions.vehicleWorldIcon),
       textVisible: true,
       teamReceiver: mod.GetTeam(ctx.teamId),
       color: UITheme.colors.BF.BLUE_BRIGHT,
@@ -449,9 +453,9 @@ export function RegisterCommanderSupplies(): void {
   CommanderActionRegistry.Register(new SupplyDropAction());
   CommanderActionRegistry.Register(new UAVAction());
   CommanderActionRegistry.Register(new VehicleDropTankAction());
-  CommanderActionRegistry.Register(new VehicleDropLightTransportAction());
+  //CommanderActionRegistry.Register(new VehicleDropLightTransportAction());
   CommanderActionRegistry.Register(new VehicleDropHeavyTransportAction());
-  CommanderActionRegistry.Register(new VehicleDropAntiAirAction());
+  //CommanderActionRegistry.Register(new VehicleDropAntiAirAction());
   //CommanderActionRegistry.Register(new VehicleDropSupportHelicopterAction());
 }
 

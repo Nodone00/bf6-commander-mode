@@ -12,10 +12,15 @@ import {
   CommanderTargeting,
 } from "../commander/action";
 import { CooldownTimer } from "../timer/cooldown-timer";
-import { CommanderSFX, CommanderSFXManager } from "../commander/sound";
+import {
+  CommanderPlayerSFX,
+  CommanderSFX,
+  CommanderSFXManager,
+} from "../commander/sound";
 import { CommanderManager } from "../commander/core";
 import { CameraZoomLevel } from "../commander/cameras";
 import { COMMANDER_SPAWN_MODE } from "../main";
+import { CommanderOrders, CommanderOrderType } from "../commander/orders";
 
 export class CommanderInfoUI {
   private static readonly COLORS = UITheme.colors;
@@ -259,6 +264,34 @@ export class CommanderActionMenuUI {
   public static readonly defaultButtonDefinitions: CommanderMainButtonDefinition[] =
     [
       {
+        id: "team_order",
+        label: mod.Message(mod.stringkeys.commanderActionsUI.commanderOrder),
+        subButtons: [
+          {
+            id: "team_order_attack",
+            label: mod.Message(mod.stringkeys.commanderActionsUI.attackOrder),
+            disabledOnClick: true,
+            onClick: async (player: mod.Player): Promise<void> => {
+              await CommanderActionMenuUI.GiveTeamOrder(
+                player,
+                CommanderOrderType.Attack,
+              );
+            },
+          },
+          {
+            id: "team_order_defend",
+            label: mod.Message(mod.stringkeys.commanderActionsUI.defendOrder),
+            disabledOnClick: true,
+            onClick: async (player: mod.Player): Promise<void> => {
+              await CommanderActionMenuUI.GiveTeamOrder(
+                player,
+                CommanderOrderType.Defend,
+              );
+            },
+          },
+        ],
+      },
+      {
         id: "missile_strike",
         label: mod.Message(
           mod.stringkeys.commanderMenu.airstrikePrecisionStrike,
@@ -294,13 +327,13 @@ export class CommanderActionMenuUI {
             label: mod.Message(mod.stringkeys.commanderMenu.supportVehicleTank),
             actionId: CommanderActionId.VehicleDropTank,
           },
-          {
+          /*{
             id: "vehicle_light_transport",
             label: mod.Message(
               mod.stringkeys.commanderMenu.supportVehicleLightTransport,
             ),
             actionId: CommanderActionId.VehicleDropLightTransport,
-          },
+          },*/
           {
             id: "vehicle_heavy_transport",
             label: mod.Message(
@@ -308,13 +341,13 @@ export class CommanderActionMenuUI {
             ),
             actionId: CommanderActionId.VehicleDropHeavyTransport,
           },
-          {
+          /*{
             id: "vehicle_antiair",
             label: mod.Message(
               mod.stringkeys.commanderMenu.supportVehicleAntiAir,
             ),
             actionId: CommanderActionId.VehicleDropAntiAir,
-          },
+          },*/
           /*{
             id: "vehicle_support_helicopter",
             label: mod.Message(
@@ -333,7 +366,7 @@ export class CommanderActionMenuUI {
 
           CommanderSFXManager.PlayForPlayer(
             player,
-            CommanderSFX.CloseCommanderMenu,
+            CommanderPlayerSFX.CloseCommanderMenu,
           );
 
           CommanderActionMenuUI.Hide(player, true);
@@ -434,7 +467,7 @@ export class CommanderActionMenuUI {
       mod.EnableUIInputMode(true, receiver);
       CommanderSFXManager.PlayForPlayer(
         receiver,
-        CommanderSFX.OpenCommanderMenu,
+        CommanderPlayerSFX.OpenCommanderMenu,
       );
       existing.show();
       return existing;
@@ -458,7 +491,10 @@ export class CommanderActionMenuUI {
 
     if (!menu) return;
     mod.EnableUIInputMode(true, receiver);
-    CommanderSFXManager.PlayForPlayer(receiver, CommanderSFX.OpenCommanderMenu);
+    CommanderSFXManager.PlayForPlayer(
+      receiver,
+      CommanderPlayerSFX.OpenCommanderMenu,
+    );
     menu.show();
   }
 
@@ -525,7 +561,9 @@ export class CommanderActionMenuUI {
 
     void CommanderActionMenuUI.Hide(player);
 
-    CommanderTargetUI.ShowOrCreate(player);
+    if (COMMANDER_SPAWN_MODE === "camera") {
+      CommanderTargetUI.ShowOrCreate(player);
+    }
 
     void mod.Wait(0.1).then(() => ps.SetCommanderMenuDisabled(false));
 
@@ -533,6 +571,30 @@ export class CommanderActionMenuUI {
     if (!didUse) return;
 
     CommanderTargetUI.StartCooldown(player, actionId);
+  }
+
+  private static async GiveTeamOrder(
+    player: mod.Player,
+    orderType: CommanderOrderType,
+  ): Promise<void> {
+    const ps = Player.Get(player);
+    if (!ps) return;
+
+    ps.SetCommanderMenuDisabled(true);
+
+    const ctx: CommanderActionContext = {
+      commander: player,
+      teamId: Teams.GetId(mod.GetTeam(player)),
+    };
+
+    const didGiveOrder = CommanderOrders.Give(ctx, orderType);
+
+    if (didGiveOrder) {
+      await CommanderActionMenuUI.Hide(player, true);
+    }
+
+    await mod.Wait(0.1);
+    ps.SetCommanderMenuDisabled(false);
   }
 
   public static Destroy(receiver: mod.Player): void {
@@ -598,13 +660,19 @@ export class CommanderActionMenuUI {
         depth: mod.UIDepth.AboveGameUI,
 
         bgFill: mod.UIBgFill.Solid,
-        bgColor: CommanderActionMenuUI.COLORS.BF.GREY_MID,
+        bgColor:
+          definition.id === "cancel"
+            ? CommanderActionMenuUI.COLORS.BF.RED_DARK
+            : CommanderActionMenuUI.COLORS.BF.GREY_MID,
         bgAlpha: 0.98,
 
         buttonEnabled: definition.buttonEnabled ?? true,
         disabledOnClick: definition.disabledOnClick ?? false,
 
-        baseColor: CommanderActionMenuUI.COLORS.BF.GREY_MID,
+        baseColor:
+          definition.id === "cancel"
+            ? CommanderActionMenuUI.COLORS.BF.RED_DARK
+            : CommanderActionMenuUI.COLORS.BF.GREY_MID,
         baseAlpha: 0.85,
         hoverColor: CommanderActionMenuUI.COLORS.BF.BLUE_BRIGHT,
         hoverAlpha: 1,
@@ -2180,21 +2248,21 @@ export class CommanderTargetUI {
       const statusMessage =
         hasCharges && remaining > 0
           ? mod.Message(
-              mod.stringkeys.commanderActions.chargesReadyLoading,
+              mod.stringkeys.commanderActionsUI.chargesReadyLoading,
               charges,
               maxCharges,
               remaining,
             )
           : hasCharges
             ? mod.Message(
-                mod.stringkeys.commanderActions.chargesReady,
+                mod.stringkeys.commanderActionsUI.chargesReady,
                 charges,
                 maxCharges,
               )
             : remaining <= 0
-              ? mod.Message(mod.stringkeys.commanderActions.chargesEmpty)
+              ? mod.Message(mod.stringkeys.commanderActionsUI.chargesEmpty)
               : mod.Message(
-                  mod.stringkeys.commanderActions.chargesLoading,
+                  mod.stringkeys.commanderActionsUI.chargesLoading,
                   remaining,
                 );
 
@@ -2264,10 +2332,15 @@ export class CommanderTargetUI {
     const ps = Player.Get(this.receiver);
     if (ps == null) return;
 
+    if (COMMANDER_SPAWN_MODE === "ground") {
+      CommanderViewUI.Hide(ps.playerObject);
+    }
+
     switch (zoomLevel) {
       case CameraZoomLevel.None:
         ps.SetCommanderMenuDisabled(COMMANDER_SPAWN_MODE !== "ground");
         this.hide();
+        CommanderViewUI.Hide(ps.playerObject);
         break;
       case CameraZoomLevel.Initializing:
         ps.SetCommanderMenuDisabled(true);
@@ -2370,7 +2443,10 @@ export class CommanderTargetUI {
           const player = Player.Get(playerId)?.playerObject ?? null;
 
           if (player !== null) {
-            CommanderSFXManager.PlayForPlayer(player, CommanderSFX.WeaponReady);
+            CommanderSFXManager.PlayForPlayer(
+              player,
+              CommanderPlayerSFX.WeaponReady,
+            );
           }
         }
 

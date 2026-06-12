@@ -63,11 +63,14 @@
         "target_elevation_Y": "DIST: {} FT",
         "target_elevation_none": "DIST: -- FT"
     },
-    "commanderActions": {
+    "commanderActionsUI": {
         "chargesReadyLoading": "{}/{} READY ({})",
         "chargesReady": "{}/{} READY",
         "chargesEmpty": "-",
-        "chargesLoading": "{}"
+        "chargesLoading": "{}",
+        "commanderOrder": "COMMANDER ORDER  >",
+        "attackOrder": "ATTACK HERE",
+        "defendOrder": "DEFEND HERE"
     },
     "interactPointMenu": {
         "switchTeam": "SWITCH TEAM",

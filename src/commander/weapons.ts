@@ -160,9 +160,9 @@ export class ArtilleryStrikeAction extends CommanderAction {
       id: CommanderActionId.ArtilleryStrike,
       name: "Artillery Strike",
       kind: CommanderActionKind.Weapon,
-      cooldownSeconds: 20,
+      cooldownSeconds: 30,
       castTimeSeconds: 1,
-      maxCharges: 6,
+      maxCharges: 1,
     });
   }
 

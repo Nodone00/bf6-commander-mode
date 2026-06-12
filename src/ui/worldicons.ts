@@ -207,7 +207,7 @@ export class WorldIcons {
     colorB: mod.Vector,
     totalDurationSeconds: number,
   ): Promise<void> {
-    const updateRateSeconds = 0.25;
+    const updateRateSeconds = 0.1;
     const cycleDurationSeconds = 3;
 
     let elapsedSeconds = 0;

@@ -6,6 +6,8 @@ import { WorldIcons } from "../ui/worldicons";
 import { PlayerStates } from "../player/player-helpers";
 import { CommanderTargetUI, CommanderActionMenuUI } from "../ui/ui-commander";
 import { SFX } from "../sound/sfx-spawner";
+import { UITheme } from "../ui/ui-theme";
+import { CommanderPlayerSFX, CommanderSFXManager } from "./sound";
 
 export enum CommanderActionKind {
   Weapon = "weapon",
@@ -17,10 +19,11 @@ export enum CommanderActionId {
   ArtilleryStrike = "artillery_strike",
   SmokeBarrage = "smoke_barrage",
   SupplyDrop = "supply_drop",
+  SetOrder = "set_order",
   VehicleDropTank = "vehicle_drop_tank",
-  VehicleDropLightTransport = "vehicle_drop_light_transport",
+  //VehicleDropLightTransport = "vehicle_drop_light_transport",
   VehicleDropHeavyTransport = "vehicle_drop_heavy_transport",
-  VehicleDropAntiAir = "vehicle_drop_anti_air",
+  //VehicleDropAntiAir = "vehicle_drop_anti_air",
   //VehicleDropSupportHelicopter = "vehicle_drop_support_helicopter",
   UAV = "uav",
 }
@@ -42,6 +45,11 @@ export type CommanderActionExecutionContext = CommanderActionContext & {
   targetPos: V3;
 };
 
+export type Order = {
+  position: V3;
+  worldIconId: string | null;
+};
+
 export type CommanderActionConfig = {
   id: CommanderActionId;
   name: string;
@@ -49,6 +57,7 @@ export type CommanderActionConfig = {
   cooldownSeconds: number;
   castTimeSeconds: number;
   maxCharges: number;
+  previousOrder?: Order;
 };
 
 type CommanderTargetState = {
@@ -492,8 +501,8 @@ export class CommanderTargeting {
     );
 
     state.worldIconId = WorldIcons.New(V3.ToVector(targetPos), {
-      textVisible: true,
-      text: mod.Message(mod.stringkeys.commander.target),
+      icon: mod.WorldIconImages.Cross,
+      color: UITheme.colors.BF.RED_BRIGHT,
       playerReceiver: ctx.commander,
     });
   }
@@ -530,12 +539,9 @@ export class CommanderTargeting {
     CommanderTargeting.pendingContextByPlayerId.delete(playerId);
     CommanderTargeting.pendingMenuOpenByPlayerId.delete(playerId);
 
-    SFX.SpawnAndPlay(
-      mod.RuntimeSpawn_Common.SFX_UI_Map_MapMovement_ZoomBlocked_OneShot2D,
-      Vector.Zero(),
-      {
-        receiverPlayer: ctx.commander,
-      },
+    CommanderSFXManager.PlayForPlayer(
+      eventPlayer,
+      CommanderPlayerSFX.ActionBlocked,
     );
 
     const state = CommanderTargeting.GetOrCreateTargetState(ctx.teamId);
