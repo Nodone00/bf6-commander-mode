@@ -5,5 +5,10 @@
         "uavWorldIcon": "UAV",
         "attackOrder": "Attack Order",
         "defendOrder": "Defend Order"
+    },
+    "commanderOutpost": {
+        "worldIconNotSecured": "Commander Outpost Not Secured",
+        "worldIconDisrupted": "Commander Outpost Disrupted",
+        "worldIconSecured": "Commander Outpost Secured"
     }
 }

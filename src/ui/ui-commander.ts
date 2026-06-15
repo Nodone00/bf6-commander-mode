@@ -19,7 +19,7 @@ import {
 } from "../commander/sound";
 import { CommanderManager } from "../commander/core";
 import { CameraZoomLevel } from "../commander/cameras";
-import { COMMANDER_SPAWN_MODE } from "../main";
+import { DEBUG_CONFIG } from "../main";
 import { CommanderOrders, CommanderOrderType } from "../commander/orders";
 
 export class CommanderInfoUI {
@@ -44,7 +44,7 @@ export class CommanderInfoUI {
   private readonly ownTeamLabel: UI.Text;
   private readonly enemyTeamLabel: UI.Text;
 
-  public constructor(receiverId: number) {
+  public constructor(receiverId: number, enabled: boolean) {
     this.receiverTeam = Teams.Get(receiverId);
 
     if (!this.receiverTeam) {
@@ -118,6 +118,10 @@ export class CommanderInfoUI {
 
     CommanderInfoUI.instanceByTeamId[receiverId] = this;
     CommanderInfoUI.UpdateForTeam(this.receiverTeam);
+
+    if (!enabled) {
+      this.hide();
+    }
   }
 
   public static GetForTeamId(receiverId: number): CommanderInfoUI | null {
@@ -561,7 +565,7 @@ export class CommanderActionMenuUI {
 
     void CommanderActionMenuUI.Hide(player);
 
-    if (COMMANDER_SPAWN_MODE === "camera") {
+    if (DEBUG_CONFIG.commanderSpawnMode === "camera") {
       CommanderTargetUI.ShowOrCreate(player);
     }
 
@@ -2332,13 +2336,15 @@ export class CommanderTargetUI {
     const ps = Player.Get(this.receiver);
     if (ps == null) return;
 
-    if (COMMANDER_SPAWN_MODE === "ground") {
+    if (DEBUG_CONFIG.commanderSpawnMode === "ground") {
       CommanderViewUI.Hide(ps.playerObject);
     }
 
     switch (zoomLevel) {
       case CameraZoomLevel.None:
-        ps.SetCommanderMenuDisabled(COMMANDER_SPAWN_MODE !== "ground");
+        ps.SetCommanderMenuDisabled(
+          DEBUG_CONFIG.commanderSpawnMode !== "ground",
+        );
         this.hide();
         CommanderViewUI.Hide(ps.playerObject);
         break;

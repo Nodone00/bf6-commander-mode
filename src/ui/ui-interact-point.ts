@@ -1,7 +1,7 @@
 // src/ui/ui-interact-point.ts
 
 import {
-  COMMANDER_SPAWN_MODE,
+  DEBUG_CONFIG,
   SetCommanderSpawnMode,
   TEAM_FIXED_CAMERAS,
 } from "../main";

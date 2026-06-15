@@ -218,13 +218,15 @@ export const V3 = {
  * BF6 mod.Vector Helpers
  ************************/
 
+const ZERO_VEC = mod.CreateVector(0, 0, 0);
+
 export const Vector = {
   Create(x: number, y: number, z: number): mod.Vector {
     return mod.CreateVector(x, y, z);
   },
 
   Zero(): mod.Vector {
-    return mod.CreateVector(0, 0, 0);
+    return ZERO_VEC;
   },
 
   ToV3(v: mod.Vector): V3 {

@@ -12,7 +12,7 @@ import {
 import { Logger } from "../utils/debugger";
 import { PlayerStates } from "./player-helpers";
 import { CommanderManager } from "../commander/core";
-import { COMMANDER_SPAWN_MODE } from "../main";
+import { DEBUG_CONFIG } from "../main";
 import { CommanderCameraManager } from "../commander/cameras";
 import { CommanderTargeting } from "../commander/action";
 
@@ -160,7 +160,7 @@ export class Player {
         this.commanderState.commanderMenuDisabled = false;
         this.commanderState.commanderMenuLocked = false;
       }
-      if (COMMANDER_SPAWN_MODE === "camera") {
+      if (DEBUG_CONFIG.commanderSpawnMode === "camera") {
         CommanderManager.Set(this.playerObject);
       }
       return;
@@ -234,7 +234,7 @@ export class Player {
 
     CommanderInfoUI.UpdateForAllTeams();
 
-    if (isCommander && COMMANDER_SPAWN_MODE === "camera") {
+    if (isCommander && DEBUG_CONFIG.commanderSpawnMode === "camera") {
       CommanderManager.Set(this.playerObject);
     }
     return;

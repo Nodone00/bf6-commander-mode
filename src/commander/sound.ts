@@ -56,7 +56,8 @@ export const CommanderSFX = {
     mod.RuntimeSpawn_Common
       .SFX_GameModes_BR_MidroundRespawn_RespawnTower_Stow_OneShot2D,
 
-  CtfDownload:
+  //set
+  CommanderOutpostInteract:
     mod.RuntimeSpawn_Common.SFX_GameModes_BR_Mission_CTF_Download_OneShot3D,
 
   DemoCrewAlarmDistant:
@@ -151,9 +152,7 @@ export const CommanderPlayerSFX = {
 } as const;
 
 export const CommanderWorldSFX = {
-  ArtilleryShellFlyby: CommanderSFX.ArtilleryShellFlyby,
-  RocketStart: CommanderSFX.RocketStart,
-  BeaconBeeping: CommanderSFX.BeaconBeeping,
+  CommanderOutpostInteract: CommanderSFX.CommanderOutpostInteract,
 } as const;
 
 export type CommanderSFX = (typeof CommanderSFX)[keyof typeof CommanderSFX];
@@ -235,10 +234,18 @@ export class CommanderSFXManager {
     volume: number = 1,
     position: mod.Vector = Vector.Zero(),
     attenuationRange: number = 100,
+    duration: number = 0,
   ): void {
     const sfx = CommanderSFXManager.GetOrSpawnForWorld(sfxId);
 
     mod.PlaySound(sfx, volume, position, attenuationRange);
+
+    if (duration > 0) {
+      (async () => {
+        await mod.Wait(duration);
+        mod.StopSound(sfx);
+      })();
+    }
   }
 
   public static PlayForTeam(
@@ -247,6 +254,7 @@ export class CommanderSFXManager {
     volume: number = 1,
     position: mod.Vector = Vector.Zero(),
     attenuationRange: number = 100,
+    duration: number = 0,
   ): void {
     const team = Teams.Get(teamId);
     if (team === null) return;
@@ -255,6 +263,13 @@ export class CommanderSFXManager {
     if (sfx === null) return;
 
     mod.PlaySound(sfx, volume, position, attenuationRange, team);
+
+    if (duration > 0) {
+      (async () => {
+        await mod.Wait(duration);
+        mod.StopSound(sfx, team);
+      })();
+    }
   }
 
   public static PlayForPlayer(
@@ -263,6 +278,7 @@ export class CommanderSFXManager {
     volume: number = 1,
     position: mod.Vector = Vector.Zero(),
     attenuationRange: number = 100,
+    duration: number = 0,
   ): void {
     const playerId = Player.GetId(player);
     if (playerId === null) return;
@@ -270,6 +286,13 @@ export class CommanderSFXManager {
     const sfx = CommanderSFXManager.GetOrSpawnForPlayer(playerId, sfxId);
 
     mod.PlaySound(sfx, volume, position, attenuationRange, player);
+
+    if (duration > 0) {
+      (async () => {
+        await mod.Wait(duration);
+        mod.StopSound(sfx, player);
+      })();
+    }
   }
 
   public static StopForTeam(teamId: number, sfxId: CommanderSFX): void {

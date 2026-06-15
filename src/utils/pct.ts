@@ -2957,6 +2957,12 @@ export namespace PCT {
       );
     }
 
+    public static IsAimingPortalGadget(player: mod.Player): boolean {
+      const ps = Player.Get(player);
+      if (!ps || !ps.directorState) return false;
+      return ps.directorState.actionState.isAimingPortalGadget;
+    }
+
     public static IsCrouching(player: mod.Player): boolean {
       return (
         Player.IsDeployed(player) &&
@@ -4370,6 +4376,8 @@ export namespace PCT {
 
       await mod.Wait(SD);
 
+      Player.GivePortalGadget(dirPlayer);
+
       SpawnFreeCamInteractPoint();
 
       mod.EnableInputRestriction(dirPlayer, mod.RestrictedInputs.Prone, false);
@@ -4844,8 +4852,8 @@ export namespace PCT {
         );
       }
 
-      const freeCamSpeed = Player.IsSprinting(dirPlayer)
-        ? _cameraState.speed * 3
+      const freeCamSpeed = Player.IsAimingPortalGadget(dirPlayer) //Player.IsSprinting(dirPlayer)
+        ? _cameraState.speed * 5
         : _cameraState.speed;
 
       const nextCamPos = V3.Add(
@@ -6312,11 +6320,11 @@ export namespace PCT {
             root.hide();
             mod.EnableUIInputMode(false, buttonPlayer);
 
-            if (ps.ui.targetSelectionUI.root) {
+            /*if (ps.ui.targetSelectionUI.root) {
               ps.ui.targetSelectionUI.root.show();
             } else {
               TargetSelectionUI.Init(buttonPlayer);
-            }
+            }*/
 
             PathCameraSetupUI.Destroy(mod.GetObjId(buttonPlayer));
             PlayerPresetCameraUI.Destroy(mod.GetObjId(buttonPlayer));

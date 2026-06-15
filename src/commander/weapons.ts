@@ -173,8 +173,8 @@ export class ArtilleryStrikeAction extends CommanderAction {
     const artilleryStrikeNumbers = 12;
     const artillerySpreadRadius = 18;
 
-    const minDelaySeconds = 1;
-    const maxDelaySeconds = 2;
+    const minDelaySeconds = 0.5;
+    const maxDelaySeconds = 1.5;
 
     const strikePositions: V3[] = [];
 

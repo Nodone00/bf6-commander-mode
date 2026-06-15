@@ -39,12 +39,15 @@ export class ScoreUI {
 
   private root: UI.Container | null = null;
 
-  public constructor(perspectiveTeamId: number) {
+  public constructor(perspectiveTeamId: number, enabled: boolean) {
     this.perspectiveTeamId = perspectiveTeamId;
     this.receiver = mod.GetTeam(perspectiveTeamId);
 
     ScoreUI.instances.push(this);
     this.Init();
+    if (!enabled) {
+      this.root?.hide();
+    }
   }
 
   public GetRoot(): UI.Container | null {

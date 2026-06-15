@@ -44,11 +44,15 @@ export namespace Logger {
       );
       await mod.Wait(0.5);
     }
+
+    mod.SendPortalLogToAdmin();
   }
 
   export function NewEvent(caller: string, message: string): void {
     if (GetDebugLevel() < DebugLevel.Event) return;
 
     console.log(`[${caller}] ${message}`);
+
+    mod.SendPortalLogToAdmin();
   }
 }

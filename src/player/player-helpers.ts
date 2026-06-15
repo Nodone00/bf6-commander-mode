@@ -1,7 +1,7 @@
 import { V3, Vector } from "../utils/vector-math";
 import { Player } from "../player/player";
 import { VFX } from "../vfx/vfx-spawner";
-import { COMMANDER_SPAWN_MODE } from "../main";
+import { DEBUG_CONFIG } from "../main";
 
 export namespace PlayerStates {
   export type PlayerStateSnapshotRequest = {
@@ -397,7 +397,7 @@ export namespace PlayerStates {
   export async function GivePortalGadget(player: mod.Player): Promise<void> {
     if (!PlayerStates.IsDeployed(player)) return;
 
-    if (COMMANDER_SPAWN_MODE === "camera") {
+    if (DEBUG_CONFIG.commanderSpawnMode === "camera") {
       PlayerStates.RemoveAllEquipment(player);
     }
 

@@ -33,10 +33,14 @@ import { InteractPointUI } from "./ui/ui-interact-point";
 import { VFX } from "./vfx/vfx-spawner";
 import { WorldIcons } from "./ui/worldicons";
 import { PCT } from "./utils/pct";
+import { CommanderOutpost } from "./commander/outposts";
 
 Logger.SetDebugLevel(Logger.DebugLevel.Event);
 
-export let COMMANDER_SPAWN_MODE: "camera" | "ground" = "ground";
+export const DEBUG_CONFIG = {
+  commanderSpawnMode: "camera" as "camera" | "ground",
+  generalHudEnabled: false,
+};
 
 // HQ Configurations (position is set in Teams.Init())
 
@@ -48,6 +52,15 @@ export const TEAM_HEADQUARTERS = {
   [Teams.Team2Id]: {
     godotObjId: 202,
     position: V3.Create(0, 0, 0),
+  },
+};
+
+export const TEAM_COMMANDER_OUTPOSTS = {
+  [Teams.Team1Id]: {
+    godotInteractObjId: 151,
+  },
+  [Teams.Team2Id]: {
+    godotInteractObjId: 152,
   },
 };
 
@@ -105,7 +118,7 @@ export const GAMEMODE_TEAM_UI = {
 // Gamemode
 
 export function SetCommanderSpawnMode(mode: "camera" | "ground"): void {
-  COMMANDER_SPAWN_MODE = mode;
+  DEBUG_CONFIG.commanderSpawnMode = mode;
 }
 
 export async function OnGameModeStarted(): Promise<void> {
@@ -143,23 +156,31 @@ export async function OnGameModeStarted(): Promise<void> {
     },
   ]);
 
+  CommanderOutpost.Init(TEAM_COMMANDER_OUTPOSTS);
+
   CommanderCameraManager.Init([
     mod.GetFixedCamera(TEAM_FIXED_CAMERAS[Teams.Team1Id].godotObjId),
     mod.GetFixedCamera(TEAM_FIXED_CAMERAS[Teams.Team2Id].godotObjId),
   ]);
 
   UIComponents_Score.ObjectiveFlag.ResetRegistry();
-  GAMEMODE_TEAM_UI.ScoreTeam1 = new ScoreUI(Teams.Team1Id);
-  GAMEMODE_TEAM_UI.ScoreTeam2 = new ScoreUI(Teams.Team2Id);
+  GAMEMODE_TEAM_UI.ScoreTeam1 = new ScoreUI(
+    Teams.Team1Id,
+    DEBUG_CONFIG.generalHudEnabled,
+  );
+  GAMEMODE_TEAM_UI.ScoreTeam2 = new ScoreUI(
+    Teams.Team2Id,
+    DEBUG_CONFIG.generalHudEnabled,
+  );
   UIComponents_Score.ObjectiveFlag.UpdateLayout();
   CapturePointManager.UpdateAllObjectiveFlagStates();
+
+  new CommanderInfoUI(Teams.Team1Id, DEBUG_CONFIG.generalHudEnabled);
+  new CommanderInfoUI(Teams.Team2Id, DEBUG_CONFIG.generalHudEnabled);
 
   CommanderActionRegistry.Clear();
   RegisterCommanderWeapons();
   RegisterCommanderSupplies();
-
-  new CommanderInfoUI(Teams.Team1Id);
-  new CommanderInfoUI(Teams.Team2Id);
 
   VOManager.Init();
   RadioManager.LoadPackage();
@@ -275,6 +296,13 @@ export function OnPlayerInteract(
 
   const pid = Player.GetId(eventPlayer);
   if (pid === null) return;
+
+  if (
+    CommanderOutpost.IsOutpostInteractPoint(mod.GetObjId(eventInteractPoint))
+  ) {
+    CommanderOutpost.OnPlayerInteract(eventPlayer, eventInteractPoint);
+    return;
+  }
 
   if (
     PlayerInteractPointManager.IsPlayerInteractPointId(
@@ -408,7 +436,7 @@ export function OnPortalGadgetFireStart(eventPlayer: mod.Player): void {
       commander: eventPlayer,
       teamId,
     },
-    COMMANDER_SPAWN_MODE === "ground", // fromPlayer = true to start raycast from player position instead of camera / tied to Set in Player.SetIsCommander
+    DEBUG_CONFIG.commanderSpawnMode === "ground", // fromPlayer = true to start raycast from player position instead of camera / tied to Set in Player.SetIsCommander
   );
 
   if (!didStartTargeting) {
@@ -446,6 +474,10 @@ export function OnPortalGadgetLaserToggle(
 }
 
 export function OnPortalGadgetAimStart(eventPlayer: mod.Player): void {
+  if (PCT.IsPlayerDirector(eventPlayer)) {
+    PCT.PCTOnPortalGadgetAimStart(eventPlayer);
+  }
+
   const ps = Player.Get(eventPlayer);
   if (!ps || !ps.GetIsCommander()) return;
 
@@ -459,6 +491,12 @@ export function OnPortalGadgetAimStart(eventPlayer: mod.Player): void {
       ? CameraZoomLevel.Normal
       : CameraZoomLevel.Close,
   );
+}
+
+export function OnPortalGadgetAimStop(eventPlayer: mod.Player): void {
+  if (PCT.IsPlayerDirector(eventPlayer)) {
+    PCT.PCTOnPortalGadgetAimStop(eventPlayer);
+  }
 }
 
 // Raycast
