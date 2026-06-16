@@ -4492,6 +4492,8 @@ export namespace PCT {
     let cachedMaxPitch = maxPitch;
     let tickCounter = 0;
 
+    const consoleLogTicks = Math.round(3 / DT);
+
     const trackedState: FreeCamTrackedPlayerState = {
       previousTrackedPlayerPos: null,
       previousTrackedPlayerPosWasZero: null,
@@ -5301,6 +5303,12 @@ export namespace PCT {
       } else {
         smoothedCollisionCamPos = null;
         previousDesiredTrackedCamPos = null;
+      }
+
+      if (tickCounter % consoleLogTicks === 0) {
+        console.log(
+          `FREE CAMERA POSITION: ${finalCamPos.x.toFixed(4)}, ${finalCamPos.y.toFixed(4)}, ${finalCamPos.z.toFixed(4)}`,
+        );
       }
 
       SetCameraTransform(

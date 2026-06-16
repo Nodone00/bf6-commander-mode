@@ -57,10 +57,10 @@ export const TEAM_HEADQUARTERS = {
 
 export const TEAM_COMMANDER_OUTPOSTS = {
   [Teams.Team1Id]: {
-    godotInteractObjId: 151,
+    interactPointPosition: mod.CreateVector(201.7916, 710.776, 537.0762),
   },
   [Teams.Team2Id]: {
-    godotInteractObjId: 152,
+    interactPointPosition: mod.CreateVector(-446.6875, 706.2178, 483.6308),
   },
 };
 
@@ -275,7 +275,7 @@ export async function OnPlayerDeployed(player: mod.Player): Promise<void> {
   });
 
   const ps = Player.GetOrCreate(player);
-  if (ps && !PlayerStates.IsAIPlayer(player)) {
+  if (ps && !PlayerStates.IsPlayerAI(player)) {
     PlayerInteractPointManager.SpawnPlayerInteractPoint(player);
   }
 }

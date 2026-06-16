@@ -235,7 +235,7 @@ export class CommanderSFXManager {
     position: mod.Vector = Vector.Zero(),
     attenuationRange: number = 100,
     duration: number = 0,
-  ): void {
+  ): mod.SFX {
     const sfx = CommanderSFXManager.GetOrSpawnForWorld(sfxId);
 
     mod.PlaySound(sfx, volume, position, attenuationRange);
@@ -246,6 +246,7 @@ export class CommanderSFXManager {
         mod.StopSound(sfx);
       })();
     }
+    return sfx;
   }
 
   public static PlayForTeam(
@@ -255,12 +256,12 @@ export class CommanderSFXManager {
     position: mod.Vector = Vector.Zero(),
     attenuationRange: number = 100,
     duration: number = 0,
-  ): void {
+  ): mod.SFX | null {
     const team = Teams.Get(teamId);
-    if (team === null) return;
+    if (team === null) return null;
 
     const sfx = CommanderSFXManager.GetOrSpawnForTeam(teamId, sfxId);
-    if (sfx === null) return;
+    if (sfx === null) return null;
 
     mod.PlaySound(sfx, volume, position, attenuationRange, team);
 
@@ -270,6 +271,7 @@ export class CommanderSFXManager {
         mod.StopSound(sfx, team);
       })();
     }
+    return sfx;
   }
 
   public static PlayForPlayer(
@@ -279,9 +281,9 @@ export class CommanderSFXManager {
     position: mod.Vector = Vector.Zero(),
     attenuationRange: number = 100,
     duration: number = 0,
-  ): void {
+  ): mod.SFX | null {
     const playerId = Player.GetId(player);
-    if (playerId === null) return;
+    if (playerId === null) return null;
 
     const sfx = CommanderSFXManager.GetOrSpawnForPlayer(playerId, sfxId);
 
@@ -293,6 +295,7 @@ export class CommanderSFXManager {
         mod.StopSound(sfx, player);
       })();
     }
+    return sfx;
   }
 
   public static StopForTeam(teamId: number, sfxId: CommanderSFX): void {

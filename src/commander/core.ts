@@ -178,7 +178,7 @@ export namespace CommanderManager {
     ): Promise<void> {
       await mod.Wait(1);
 
-      if (PlayerStates.IsInWaterPlayer(commanderPlayer)) {
+      if (PlayerStates.IsPlayerInWater(commanderPlayer)) {
         teamControlRoom.Unspawn();
         const newControlRoom = new CommanderControlRoom({
           teamId: teamControlRoom.teamId,

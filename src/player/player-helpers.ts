@@ -273,30 +273,30 @@ export namespace PlayerStates {
     );
   }
 
-  export function IsAIPlayer(player: mod.Player): boolean {
+  export function IsPlayerAI(player: mod.Player): boolean {
     return GetStateBool(player, mod.SoldierStateBool.IsAISoldier);
   }
 
-  export function IsAlivePlayer(player: mod.Player): boolean {
+  export function IsPlayerAlive(player: mod.Player): boolean {
     return GetStateBool(player, mod.SoldierStateBool.IsAlive);
   }
 
-  export function IsDeadPlayer(player: mod.Player): boolean {
+  export function IsPlayerDead(player: mod.Player): boolean {
     return GetStateBool(player, mod.SoldierStateBool.IsDead);
   }
 
-  export function IsManDownPlayer(player: mod.Player): boolean {
+  export function IsPlayerManDown(player: mod.Player): boolean {
     return GetStateBool(player, mod.SoldierStateBool.IsManDown);
   }
 
-  export function IsInWaterPlayer(player: mod.Player): boolean {
+  export function IsPlayerInWater(player: mod.Player): boolean {
     return (
       IsDeployed(player) && GetStateBool(player, mod.SoldierStateBool.IsInWater)
     );
   }
 
-  export function IsInVehicle(player: mod.Player): boolean {
-    return IsDeployed(player) && mod.GetPlayerVehicleSeat(player) !== -1;
+  export function IsPlayerInVehicle(player: mod.Player): boolean {
+    return IsDeployed(player) && mod.GetVehicleFromPlayer(player) != null;
   }
 
   export function GetPosition(player: mod.Player): V3 {
@@ -323,45 +323,45 @@ export namespace PlayerStates {
       : V3.Zero();
   }
 
-  export function IsJumpingPlayer(player: mod.Player): boolean {
+  export function IsPlayerJumping(player: mod.Player): boolean {
     return (
       IsDeployed(player) && GetStateBool(player, mod.SoldierStateBool.IsJumping)
     );
   }
 
-  export function IsCrouchingPlayer(player: mod.Player): boolean {
+  export function IsPlayerCrouching(player: mod.Player): boolean {
     return (
       IsDeployed(player) &&
       GetStateBool(player, mod.SoldierStateBool.IsCrouching)
     );
   }
 
-  export function IsSprintingPlayer(player: mod.Player): boolean {
+  export function IsPlayerSprinting(player: mod.Player): boolean {
     return (
       IsDeployed(player) &&
       GetStateBool(player, mod.SoldierStateBool.IsSprinting)
     );
   }
 
-  export function IsPronePlayer(player: mod.Player): boolean {
+  export function IsPlayerProne(player: mod.Player): boolean {
     return (
       IsDeployed(player) && GetStateBool(player, mod.SoldierStateBool.IsProne)
     );
   }
 
-  export function IsFiringPlayer(player: mod.Player): boolean {
+  export function IsPlayerFiring(player: mod.Player): boolean {
     return (
       IsDeployed(player) && GetStateBool(player, mod.SoldierStateBool.IsFiring)
     );
   }
 
-  export function IsAimingPlayer(player: mod.Player): boolean {
+  export function IsPlayerAiming(player: mod.Player): boolean {
     return (
       IsDeployed(player) && GetStateBool(player, mod.SoldierStateBool.IsZooming)
     );
   }
 
-  export function IsInteractingPlayer(player: mod.Player): boolean {
+  export function IsPlayerInteracting(player: mod.Player): boolean {
     return (
       IsDeployed(player) &&
       GetStateBool(player, mod.SoldierStateBool.IsInteracting)

@@ -1,8 +1,8 @@
 Objective A: 101
 Objective B: 102
 
-MCOMTeam1: 151
-MCOMTeam2: 152
+CommanderOutPostInteractPointTeam1: 151
+CommanderOutPostInteractPointTeam2: 152
 
 HQTeam1: 201
 HQTeam2: 202

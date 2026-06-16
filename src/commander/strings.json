@@ -7,8 +7,8 @@
         "defendOrder": "Defend Order"
     },
     "commanderOutpost": {
-        "worldIconNotSecured": "Commander Outpost Not Secured",
+        "worldIconOffline": "Commander Outpost Offline",
         "worldIconDisrupted": "Commander Outpost Disrupted",
-        "worldIconSecured": "Commander Outpost Secured"
+        "worldIconOnline": "Commander Outpost Online"
     }
 }
