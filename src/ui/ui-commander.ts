@@ -17,7 +17,11 @@ import {
   CommanderSFX,
   CommanderSFXManager,
 } from "../commander/sound";
-import { CommanderManager } from "../commander/core";
+import {
+  CommanderManager,
+  CommanderSignalStatus,
+  CommanderStatus,
+} from "../commander/commander-manager";
 import { CameraZoomLevel } from "../commander/cameras";
 import { DEBUG_CONFIG } from "../main";
 import { CommanderOrders, CommanderOrderType } from "../commander/orders";
@@ -140,12 +144,12 @@ export class CommanderInfoUI {
     if (!instance) return;
 
     const ownCommanderId =
-      TeamsManager.Get(ownTeamId)?.commanderPlayerId ?? null;
+      CommanderManager.GetCommanderPlayerIdForTeamId(ownTeamId) ?? null;
 
     const enemyCommanderId =
       enemyTeamId === null
         ? null
-        : (TeamsManager.Get(enemyTeamId)?.commanderPlayerId ?? null);
+        : (CommanderManager.GetCommanderPlayerIdForTeamId(enemyTeamId) ?? null);
 
     const ownCommanderPlayer =
       ownCommanderId === null
@@ -924,6 +928,7 @@ export class CommanderViewUI {
     {};
 
   public readonly root: UI.Container;
+  public readonly signalLostContainer: UI.Container;
 
   private readonly receiver: mod.Player;
   private readonly playerId: number;
@@ -1115,6 +1120,59 @@ export class CommanderViewUI {
       receiver,
     );
 
+    this.signalLostContainer = new UI.Container(
+      {
+        parent: this.root,
+        x: 0,
+        y: 0,
+        width: fullScreenSurface.width,
+        height: fullScreenSurface.height,
+        anchor: mod.UIAnchor.Center,
+        bgFill: mod.UIBgFill.Blur,
+        bgAlpha: 1,
+        visible: false,
+        depth: mod.UIDepth.AboveGameUI,
+      },
+      receiver,
+    );
+
+    new UI.Text(
+      {
+        parent: this.signalLostContainer,
+        x: 0,
+        y: -25,
+        width: fullScreenSurface.width,
+        height: fullScreenSurface.height,
+        anchor: mod.UIAnchor.Center,
+        bgFill: mod.UIBgFill.Solid,
+        bgColor: CommanderViewUI.COLORS.BLACK,
+        bgAlpha: 0.75,
+        message: mod.Message(mod.stringkeys.commanderView.outpostSignalLost),
+        textColor: CommanderViewUI.COLORS.BF.GREY_LIGHT,
+        textSize: UITheme.fontSize.small,
+        textAnchor: mod.UIAnchor.Center,
+      },
+      receiver,
+    );
+
+    new UI.Text(
+      {
+        parent: this.signalLostContainer,
+        x: 0,
+        y: 0,
+        width: 400,
+        height: 25,
+        anchor: mod.UIAnchor.Center,
+        message: mod.Message(
+          mod.stringkeys.commanderView.reestablishingPartialSignal,
+        ),
+        textColor: CommanderViewUI.COLORS.BF.GREY_LIGHT,
+        textSize: UITheme.fontSize.smaller,
+        textAnchor: mod.UIAnchor.Center,
+      },
+      receiver,
+    );
+
     CommanderViewUI.instanceByPlayerId[this.playerId] = this;
     Player.GetOrCreate(receiver);
   }
@@ -1149,6 +1207,14 @@ export class CommanderViewUI {
 
   public static Hide(receiver: mod.Player): void {
     CommanderViewUI.Get(receiver)?.hide();
+  }
+
+  public static ShowSignalLost(receiver: mod.Player): void {
+    CommanderViewUI.Get(receiver)?.signalLostContainer.show();
+  }
+
+  public static HideSignalLost(receiver: mod.Player): void {
+    CommanderViewUI.Get(receiver)?.signalLostContainer.hide();
   }
 
   public static Toggle(receiver: mod.Player): void {
@@ -1237,6 +1303,8 @@ export class CommanderTargetUI {
 
   private static readonly cooldownTimerByKey = new Map<string, CooldownTimer>();
 
+  private currentStatus: CommanderStatus;
+
   private layout = {
     rootSize: 4000,
 
@@ -1316,6 +1384,8 @@ export class CommanderTargetUI {
     if (playerId === null) {
       throw new Error("CommanderTargetUI constructor received invalid player");
     }
+
+    this.currentStatus = CommanderStatus.Initializing;
 
     this.receiver = receiver;
     this.playerId = playerId;
@@ -2128,24 +2198,40 @@ export class CommanderTargetUI {
   }
 
   public updateCommanderStatus(
-    status: CommanderManager.CommanderStatus,
+    status?: CommanderStatus,
     altitudeFeet?: number,
   ): void {
+    const newStatus = status ?? this.currentStatus;
+    this.currentStatus = newStatus;
+
     let statusMessage: mod.Message;
     let statusColor: mod.Vector;
 
-    switch (status) {
-      case CommanderManager.CommanderStatus.Initializing:
+    const commangerSignalStatus = CommanderManager.GetSignalStatusForTeam(
+      Teams.GetId(mod.GetTeam(this.receiver)),
+    );
+
+    switch (newStatus) {
+      case CommanderStatus.Initializing:
         statusMessage = mod.Message(
           mod.stringkeys.commanderView.status_initializing,
         );
         statusColor = CommanderTargetUI.COLORS.WHITE;
         break;
-      case CommanderManager.CommanderStatus.Online:
-        statusMessage = mod.Message(mod.stringkeys.commanderView.status_online);
-        statusColor = CommanderTargetUI.COLORS.WHITE;
+      case CommanderStatus.Online:
+        if (commangerSignalStatus === CommanderSignalStatus.Normal) {
+          statusMessage = mod.Message(
+            mod.stringkeys.commanderView.status_online,
+          );
+          statusColor = CommanderTargetUI.COLORS.WHITE;
+        } else {
+          statusMessage = mod.Message(
+            mod.stringkeys.commanderView.status_online_disrupted,
+          );
+          statusColor = CommanderTargetUI.COLORS.BF.YELLOW_BRIGHT;
+        }
         break;
-      case CommanderManager.CommanderStatus.Offline:
+      case CommanderStatus.Offline:
         statusMessage = mod.Message(
           mod.stringkeys.commanderView.status_offline,
         );
@@ -2336,17 +2422,17 @@ export class CommanderTargetUI {
     const ps = Player.Get(this.receiver);
     if (ps == null) return;
 
-    if (DEBUG_CONFIG.commanderSpawnMode === "ground") {
-      CommanderViewUI.Hide(ps.playerObject);
-    }
-
     switch (zoomLevel) {
       case CameraZoomLevel.None:
-        ps.SetCommanderMenuDisabled(
-          DEBUG_CONFIG.commanderSpawnMode !== "ground",
-        );
-        this.hide();
-        CommanderViewUI.Hide(ps.playerObject);
+        if (DEBUG_CONFIG.commanderSpawnMode === "ground") {
+          ps.SetCommanderMenuDisabled(false);
+        } else {
+          ps.SetCommanderMenuDisabled(true);
+          this.hideActionRows();
+          this.hideReticle();
+          this.showElevationLadder();
+          this.show();
+        }
         break;
       case CameraZoomLevel.Initializing:
         ps.SetCommanderMenuDisabled(true);

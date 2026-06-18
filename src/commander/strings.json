@@ -8,7 +8,7 @@
     },
     "commanderOutpost": {
         "worldIconOffline": "Commander Outpost Offline",
-        "worldIconDisrupted": "Commander Outpost Disrupted",
+        "worldIconCompromised": "Commander Outpost Compromised",
         "worldIconOnline": "Commander Outpost Online"
     }
 }

@@ -4,7 +4,7 @@ import { PlayerStates } from "../player/player-helpers";
 import { Logger } from "../utils/debugger";
 import { Teams } from "../teams/teams";
 import { TEAM_FIXED_CAMERAS, TEAM_HEADQUARTERS } from "../main";
-import { CommanderManager } from "./core";
+import { CommanderManager, CommanderStatus } from "./commander-manager";
 import { CommanderPlayerSFX, CommanderSFX, CommanderSFXManager } from "./sound";
 import { CommanderActionMenuUI, CommanderTargetUI } from "../ui/ui-commander";
 
@@ -151,6 +151,22 @@ export class CommanderCameraManager {
       ),
     );
   }
+
+  public static GetCameraLookRayForPlayer(
+    player: mod.Player,
+    distance: number,
+  ): { start: V3; end: V3 } | null {
+    const session = CommanderCameraManager.GetSessionForPlayer(player);
+    if (session === null) return null;
+
+    const cameraPosition = session.GetCameraPosition();
+    const cameraForward = session.GetCameraForward();
+
+    return {
+      start: cameraPosition,
+      end: V3.Add(cameraPosition, V3.Scale(cameraForward, distance)),
+    };
+  }
 }
 
 export class CommanderCameraRig {
@@ -186,11 +202,26 @@ export class CommanderCameraSession {
   private running = false;
   private loopVersion = 0;
 
+  private cameraInitialized = false;
+
   private static deltaTime = 0.0333; // 30 Hz
   private baseSpeed = 30;
 
   private currentPosition: V3 = V3.Zero();
   private currentYaw = 0;
+  private currentPitch = 0;
+
+  private static readonly viewRotationEnabled = false;
+
+  private static readonly viewRotationDurationSeconds = 0.2;
+
+  private viewRotationActive = false;
+  private viewRotationElapsedSeconds = 0;
+
+  private viewRotationStartYaw = 0;
+  private viewRotationTargetYaw = 0;
+
+  public static readonly LockedPitch = Num.DegToRad(70);
 
   private static readonly zoomHeightsByLevel: Record<CameraZoomLevel, number> =
     {
@@ -216,6 +247,9 @@ export class CommanderCameraSession {
   private zoomElapsedSeconds = 0;
   private zoomTransitionActive = false;
 
+  private zoomLookTarget: V3 = V3.Zero();
+  private viewRotationLookTarget: V3 = V3.Zero();
+
   private zoomLevel: CameraZoomLevel = CameraZoomLevel.Initializing;
 
   public constructor(
@@ -228,10 +262,15 @@ export class CommanderCameraSession {
     return this.running;
   }
 
+  public IsInitialized(): boolean {
+    return this.cameraInitialized;
+  }
+
   public async Start(): Promise<void> {
     if (this.running) return;
 
     this.running = true;
+    this.cameraInitialized = false;
     this.loopVersion++;
 
     const version = this.loopVersion;
@@ -244,10 +283,13 @@ export class CommanderCameraSession {
   }
 
   public SetZoomLevel(zoomLevel: CameraZoomLevel): void {
+    if (this.cameraInitialized === false) return;
     if (this.zoomLevel === zoomLevel) return;
 
     const ps = Player.Get(this.player);
     if (!ps) return;
+
+    this.zoomLookTarget = this.GetLookTargetOnBasePlane();
 
     this.zoomLevel = zoomLevel;
     this.zoomTransitionActive = true;
@@ -271,6 +313,7 @@ export class CommanderCameraSession {
 
   public Stop(): void {
     this.running = false;
+    this.cameraInitialized = false;
     this.loopVersion++;
   }
 
@@ -282,191 +325,146 @@ export class CommanderCameraSession {
     return this.currentYaw;
   }
 
-  /*private async RunLoop(version: number): Promise<void> {
-    try {
-      const playerStateSnapshot = PlayerStates.GetStateSnapshot(
-        this.player,
-        {
-          Position: PlayerStates.Position,
-          FacingDirection: PlayerStates.FacingDirection,
-        },
-        true,
-      );
+  public GetCameraPitch(): number {
+    return this.currentPitch;
+  }
 
-      if (
-        !playerStateSnapshot ||
-        !playerStateSnapshot.V3Position ||
-        !playerStateSnapshot.V3FacingDirection
-      ) {
-        Logger.NewError(
-          "CommanderCameraSession.RunLoop",
-          `Failed to get initial player state snapshot for player ${Player.GetId(this.player)}`,
-          5,
-        );
-        return;
-      }
+  public GetCameraForward(): V3 {
+    const horizontalForward = V3.ForwardFromYaw(this.currentYaw);
 
-      const startPos = playerStateSnapshot.V3Position;
-      const facing = playerStateSnapshot.V3FacingDirection;
+    const horizontalScale = Math.cos(this.currentPitch);
+    const verticalScale = -Math.sin(this.currentPitch);
 
-      const camStartPos = V3.Add(startPos, V3.Scale(facing, -10));
-      camStartPos.y += 100;
+    return V3.Normalize(
+      V3.Create(
+        horizontalForward.x * horizontalScale,
+        verticalScale,
+        horizontalForward.z * horizontalScale,
+      ),
+    );
+  }
 
-      const camStartYaw = V3.YawTowards(camStartPos, startPos);
-      const camStartPitch = 0;
+  private static LerpV3(a: V3, b: V3, t: number): V3 {
+    return V3.Create(
+      Num.Lerp(a.x, b.x, t),
+      Num.Lerp(a.y, b.y, t),
+      Num.Lerp(a.z, b.z, t),
+    );
+  }
 
-      this.currentPosition = camStartPos;
-      this.currentYaw = camStartYaw;
+  private static RotateXZAround(point: V3, center: V3, angleRad: number): V3 {
+    const dx = point.x - center.x;
+    const dz = point.z - center.z;
 
-      CommanderCameraManager.SetCameraTransform(
-        this.rig.cameraObject,
-        camStartPos,
-        camStartPitch,
-        camStartYaw,
-      );
+    const cos = Math.cos(angleRad);
+    const sin = Math.sin(angleRad);
 
-      await mod.Wait(0.1);
+    return V3.Create(
+      center.x + dx * cos + dz * sin,
+      point.y,
+      center.z - dx * sin + dz * cos,
+    );
+  }
 
-      let yaw: number | null = null;
-      let pitch: number | null = null;
-      let smoothedForward = 0;
-      let smoothedRight = 0;
+  private GetBaseY(): number {
+    const teamId = Teams.GetId(mod.GetTeam(this.player));
 
-      while (this.running && this.loopVersion === version) {
-        await mod.Wait(CommanderCameraSession.deltaTime);
-
-        if (!mod.IsPlayerValid(this.player)) {
-          break;
-        }
-
-        const snapshot = PlayerStates.GetStateSnapshot(
-          this.player,
-          {
-            FacingDirection: PlayerStates.FacingDirection,
-            LinearVelocity: PlayerStates.LinearVelocity,
-            IsSprinting: PlayerStates.IsSprinting,
-          },
-          true,
-        );
-
-        if (snapshot === null || snapshot.isDeployed !== true) {
-          break;
-        }
-
-        const facingDirection = snapshot.V3FacingDirection ?? V3.Zero();
-        const linearVelocity = snapshot.V3LinearVelocity ?? V3.Zero();
-
-        const camPos = Vector.ToV3(
-          mod.GetObjectPosition(this.rig.cameraObject),
-        );
-
-        const horizontalVelocity = V3.Create(
-          linearVelocity.x,
-          0,
-          linearVelocity.z,
-        );
-
-        const horizontalSpeedSq =
-          horizontalVelocity.x * horizontalVelocity.x +
-          horizontalVelocity.z * horizontalVelocity.z;
-
-        const minMoveSpeed = 0.05;
-        const hasMoveInput = horizontalSpeedSq > minMoveSpeed * minMoveSpeed;
-
-        let inputDirection = V3.Zero();
-
-        if (hasMoveInput) {
-          const moveInput = V3.Normalize(horizontalVelocity);
-
-          const horizontalFacing = V3.Normalize(
-            V3.Create(facingDirection.x, 0, facingDirection.z),
-          );
-
-          const fullForward = V3.Normalize(facingDirection);
-
-          const rightFromFacing = V3.Normalize(
-            V3.Create(-horizontalFacing.z, 0, horizontalFacing.x),
-          );
-
-          const targetForward =
-            moveInput.x * horizontalFacing.x + moveInput.z * horizontalFacing.z;
-
-          const targetRight =
-            moveInput.x * -horizontalFacing.z +
-            moveInput.z * horizontalFacing.x;
-
-          smoothedForward = Num.Lerp(smoothedForward, targetForward, 0.12);
-          smoothedRight = Num.Lerp(smoothedRight, targetRight, 0.12);
-
-          inputDirection = V3.Normalize(
-            V3.Add(
-              V3.Scale(fullForward, smoothedForward),
-              V3.Scale(rightFromFacing, smoothedRight),
-            ),
-          );
-        } else {
-          smoothedForward = Num.Lerp(smoothedForward, 0, 0.12);
-          smoothedRight = Num.Lerp(smoothedRight, 0, 0.12);
-        }
-
-        const speed =
-          snapshot.isSprinting === true
-            ? CommanderCameraSession.baseSpeed * 3
-            : CommanderCameraSession.baseSpeed;
-
-        const nextCamPos = V3.Add(
-          camPos,
-          V3.Scale(inputDirection, speed * CommanderCameraSession.deltaTime),
-        );
-
-        const targetYaw = V3.YawTowards(
-          nextCamPos,
-          V3.Add(nextCamPos, facingDirection),
-        );
-
-        const targetPitch = Num.Clamp(
-          V3.PitchTowards(nextCamPos, V3.Add(nextCamPos, facingDirection)),
-          -Num.DegToRad(89),
-          Num.DegToRad(89),
-        );
-
-        yaw = yaw === null ? targetYaw : Num.LerpAngleRad(yaw, targetYaw, 0.18);
-
-        pitch =
-          pitch === null
-            ? targetPitch
-            : Num.LerpAngleRad(pitch, targetPitch, 0.18);
-
-        this.currentPosition = nextCamPos;
-        this.currentYaw = yaw;
-
-        CommanderCameraManager.SetCameraTransform(
-          this.rig.cameraObject,
-          nextCamPos,
-          pitch,
-          yaw,
-        );
-      }
-    } finally {
-      this.running = false;
-
-      if (mod.IsPlayerValid(this.player)) {
-        mod.SetCameraTypeForPlayer(this.player, mod.Cameras.FirstPerson);
-      }
-
-      this.onStopped();
+    if (teamId === Teams.Team2Id) {
+      return TEAM_HEADQUARTERS[Teams.Team2Id].position.y;
     }
-  }*/
+
+    return TEAM_HEADQUARTERS[Teams.Team1Id].position.y;
+  }
+
+  private GetLookTargetOnBasePlane(): V3 {
+    const baseY = this.GetBaseY();
+
+    const heightAboveBase = this.currentPosition.y - baseY;
+    const horizontalDistance =
+      heightAboveBase / Math.tan(CommanderCameraSession.LockedPitch);
+
+    const forward = V3.ForwardFromYaw(this.currentYaw);
+
+    return V3.Create(
+      this.currentPosition.x + forward.x * horizontalDistance,
+      baseY,
+      this.currentPosition.z + forward.z * horizontalDistance,
+    );
+  }
+
+  public static IsViewRotationEnabled(): boolean {
+    return CommanderCameraSession.viewRotationEnabled;
+  }
+
+  public RotateViewQuarterTurn(): void {
+    if (!CommanderCameraSession.viewRotationEnabled) return;
+    if (this.cameraInitialized === false) return;
+    if (this.zoomLevel === CameraZoomLevel.Initializing) return;
+
+    const lookTarget = this.GetLookTargetOnBasePlane();
+
+    this.viewRotationLookTarget = lookTarget;
+
+    const targetPos = CommanderCameraSession.RotateXZAround(
+      this.currentPosition,
+      lookTarget,
+      Num.DegToRad(90),
+    );
+
+    const targetYaw = V3.YawTowards(targetPos, lookTarget);
+
+    this.viewRotationActive = true;
+    this.viewRotationElapsedSeconds = 0;
+
+    this.viewRotationStartYaw = this.currentYaw;
+    this.viewRotationTargetYaw = targetYaw;
+  }
+
+  private static GetCameraPositionLookingAt(
+    lookTarget: V3,
+    cameraY: number,
+    yaw: number,
+    pitch: number,
+  ): V3 {
+    const forward = V3.ForwardFromYaw(yaw);
+
+    const heightAboveTarget = Math.max(cameraY - lookTarget.y, 0.001);
+    const horizontalDistance = heightAboveTarget / Math.tan(pitch);
+
+    return V3.Create(
+      lookTarget.x - forward.x * horizontalDistance,
+      cameraY,
+      lookTarget.z - forward.z * horizontalDistance,
+    );
+  }
+
+  private static EaseRotation(t: number): number {
+    const clamped = Num.Clamp(t, 0, 1);
+
+    return clamped * clamped * clamped * (clamped * (clamped * 6 - 15) + 10);
+  }
 
   private async RunLoop_FixedDown(version: number): Promise<void> {
     try {
-      const baseY = TEAM_HEADQUARTERS[Teams.Team1Id].position.y;
-      const lockedPitch = Num.DegToRad(90);
+      const teamId = Teams.GetId(mod.GetTeam(this.player));
+
+      const teamHQ =
+        teamId === Teams.Team2Id
+          ? TEAM_HEADQUARTERS[Teams.Team2Id]
+          : TEAM_HEADQUARTERS[Teams.Team1Id];
+
+      const hqLookTarget = teamHQ.position;
+      const baseY = hqLookTarget.y;
+
+      this.zoomLookTarget = hqLookTarget;
+
+      const lockedPitch = CommanderCameraSession.LockedPitch;
       const lockedYaw = 0;
 
       const startHeightOffset = 800;
 
       let currentHeight = this.GetTargetHeight(baseY);
+
       this.zoomTargetHeight = currentHeight;
       this.zoomStartHeight = currentHeight;
       this.zoomElapsedSeconds = 0;
@@ -490,16 +488,25 @@ export class CommanderCameraSession {
         return;
       }
 
-      const startPos = playerStateSnapshot.V3Position;
+      const camInitialStartPos =
+        CommanderCameraSession.GetCameraPositionLookingAt(
+          hqLookTarget,
+          currentHeight + startHeightOffset,
+          lockedYaw,
+          lockedPitch,
+        );
 
-      const camInitialStartPos = V3.Create(
-        startPos.x,
-        currentHeight + startHeightOffset,
-        startPos.z,
-      );
+      const camFinalStartPos =
+        CommanderCameraSession.GetCameraPositionLookingAt(
+          hqLookTarget,
+          currentHeight,
+          lockedYaw,
+          lockedPitch,
+        );
 
       this.currentPosition = camInitialStartPos;
       this.currentYaw = lockedYaw;
+      this.currentPitch = lockedPitch;
 
       CommanderCameraManager.SetCameraTransform(
         this.rig.cameraObject,
@@ -507,8 +514,6 @@ export class CommanderCameraSession {
         lockedPitch,
         lockedYaw,
       );
-
-      const camFinalStartPos = V3.Create(startPos.x, currentHeight, startPos.z);
 
       await mod.Wait(0.1);
 
@@ -551,6 +556,7 @@ export class CommanderCameraSession {
 
         this.currentPosition = nextCamPos;
         this.currentYaw = lockedYaw;
+        this.currentPitch = lockedPitch;
 
         CommanderCameraManager.SetCameraTransform(
           this.rig.cameraObject,
@@ -568,10 +574,21 @@ export class CommanderCameraSession {
         return;
       }
 
-      CommanderManager.SetStatusForTeam(
+      this.cameraInitialized = true;
+      this.zoomLevel = CameraZoomLevel.Normal;
+      this.baseSpeed =
+        CommanderCameraSession.zoomSpeedsByLevel[CameraZoomLevel.Normal];
+
+      currentHeight = this.GetTargetHeight(baseY);
+      this.zoomTargetHeight = currentHeight;
+      this.zoomStartHeight = currentHeight;
+      this.zoomElapsedSeconds = 0;
+      this.zoomTransitionActive = false;
+
+      CommanderManager.SetStatusForTeamId(
         this.player,
         Teams.GetId(mod.GetTeam(this.player)),
-        CommanderManager.CommanderStatus.Online,
+        CommanderStatus.Online,
       );
 
       CommanderTargetUI.Get(this.player)?.setUIZoomMode(CameraZoomLevel.Normal);
@@ -617,13 +634,16 @@ export class CommanderCameraSession {
           const commanderRoomPos = ps.GetCommanderControlRoomPosition();
 
           if (commanderRoomPos) {
-            mod.Teleport(this.player, V3.ToVector(commanderRoomPos), lockedYaw);
+            mod.Teleport(this.player, V3.ToVector(commanderRoomPos), 0);
           }
         }
 
         const targetHeight = this.GetTargetHeight(baseY);
+        let zoomedCameraPos: V3 | null = null;
 
         if (targetHeight !== this.zoomTargetHeight) {
+          this.zoomLookTarget = this.GetLookTargetOnBasePlane();
+
           this.zoomTargetHeight = targetHeight;
           this.zoomStartHeight = currentHeight;
           this.zoomElapsedSeconds = 0;
@@ -633,9 +653,12 @@ export class CommanderCameraSession {
         if (this.zoomTransitionActive) {
           this.zoomElapsedSeconds += CommanderCameraSession.deltaTime;
 
-          const zoomProgress =
+          const zoomProgress = Num.Clamp(
             this.zoomElapsedSeconds /
-            CommanderCameraSession.zoomTransitionDurationSeconds;
+              CommanderCameraSession.zoomTransitionDurationSeconds,
+            0,
+            1,
+          );
 
           const easedZoomProgress =
             CommanderCameraSession.EaseZoom(zoomProgress);
@@ -646,19 +669,97 @@ export class CommanderCameraSession {
             easedZoomProgress,
           );
 
+          zoomedCameraPos = CommanderCameraSession.GetCameraPositionLookingAt(
+            this.zoomLookTarget,
+            currentHeight,
+            this.currentYaw,
+            lockedPitch,
+          );
+
           if (zoomProgress >= 1) {
             currentHeight = this.zoomTargetHeight;
             this.zoomTransitionActive = false;
+
+            zoomedCameraPos = CommanderCameraSession.GetCameraPositionLookingAt(
+              this.zoomLookTarget,
+              currentHeight,
+              this.currentYaw,
+              lockedPitch,
+            );
           }
         } else {
           currentHeight = this.zoomTargetHeight;
         }
 
+        if (
+          CommanderCameraSession.viewRotationEnabled &&
+          this.viewRotationActive
+        ) {
+          this.viewRotationElapsedSeconds += CommanderCameraSession.deltaTime;
+
+          const rotationProgress = Num.Clamp(
+            this.viewRotationElapsedSeconds /
+              CommanderCameraSession.viewRotationDurationSeconds,
+            0,
+            1,
+          );
+
+          const easedRotationProgress =
+            CommanderCameraSession.EaseRotation(rotationProgress);
+
+          const nextYaw = Num.LerpAngleRad(
+            this.viewRotationStartYaw,
+            this.viewRotationTargetYaw,
+            easedRotationProgress,
+          );
+
+          const nextCamPos = CommanderCameraSession.GetCameraPositionLookingAt(
+            this.viewRotationLookTarget,
+            currentHeight,
+            nextYaw,
+            lockedPitch,
+          );
+
+          this.currentPosition = nextCamPos;
+          this.currentYaw = nextYaw;
+          this.currentPitch = lockedPitch;
+
+          CommanderCameraManager.SetCameraTransform(
+            this.rig.cameraObject,
+            nextCamPos,
+            lockedPitch,
+            nextYaw,
+          );
+
+          if (rotationProgress >= 1) {
+            this.viewRotationActive = false;
+
+            this.currentYaw = this.viewRotationTargetYaw;
+            this.currentPosition =
+              CommanderCameraSession.GetCameraPositionLookingAt(
+                this.viewRotationLookTarget,
+                currentHeight,
+                this.currentYaw,
+                lockedPitch,
+              );
+
+            CommanderCameraManager.SetCameraTransform(
+              this.rig.cameraObject,
+              this.currentPosition,
+              lockedPitch,
+              this.currentYaw,
+            );
+          }
+          smoothedForward = 0;
+          smoothedRight = 0;
+          continue;
+        }
+
         const linearVelocity = snapshot.V3LinearVelocity ?? V3.Zero();
 
-        const camPos = Vector.ToV3(
-          mod.GetObjectPosition(this.rig.cameraObject),
-        );
+        const camPos =
+          zoomedCameraPos ??
+          Vector.ToV3(mod.GetObjectPosition(this.rig.cameraObject));
 
         const horizontalVelocity = V3.Create(
           linearVelocity.x,
@@ -678,11 +779,24 @@ export class CommanderCameraSession {
         if (hasMoveInput) {
           const moveInput = V3.Normalize(horizontalVelocity);
 
+          // Raw control-room input:
+          // W/S = z
+          // A/D = x
           smoothedForward = Num.Lerp(smoothedForward, moveInput.z, 0.12);
           smoothedRight = Num.Lerp(smoothedRight, moveInput.x, 0.12);
 
+          // Camera-relative axes.
+          const cameraForward = V3.ForwardFromYaw(this.currentYaw);
+
+          const cameraRight = V3.Normalize(
+            V3.Create(cameraForward.z, 0, -cameraForward.x),
+          );
+
           inputDirection = V3.Normalize(
-            V3.Create(smoothedRight, 0, smoothedForward),
+            V3.Add(
+              V3.Scale(cameraForward, smoothedForward),
+              V3.Scale(cameraRight, smoothedRight),
+            ),
           );
         } else {
           smoothedForward = Num.Lerp(smoothedForward, 0, 0.12);
@@ -708,17 +822,18 @@ export class CommanderCameraSession {
         );
 
         this.currentPosition = nextCamPos;
-        this.currentYaw = lockedYaw;
+        this.currentPitch = lockedPitch;
 
         CommanderCameraManager.SetCameraTransform(
           this.rig.cameraObject,
           nextCamPos,
           lockedPitch,
-          lockedYaw,
+          this.currentYaw,
         );
       }
     } finally {
       this.running = false;
+      this.cameraInitialized = false;
 
       CommanderTargetUI.Get(this.player)?.setUIZoomMode(this.zoomLevel);
       this.onStopped();

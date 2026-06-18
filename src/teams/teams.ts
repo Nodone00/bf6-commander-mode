@@ -7,7 +7,6 @@ export interface TeamState {
   previousUpdatedTickets: number;
   tickets: number;
   capturePointsOwned: number;
-  commanderPlayerId: number | null;
 }
 
 export class Teams {
@@ -49,7 +48,6 @@ export class TeamsManager {
       previousUpdatedTickets: 0,
       tickets: 0,
       capturePointsOwned: 0,
-      commanderPlayerId: null,
     });
 
     TeamsManager.states.set(Teams.Team2Id, {
@@ -57,7 +55,6 @@ export class TeamsManager {
       previousUpdatedTickets: 0,
       tickets: 0,
       capturePointsOwned: 0,
-      commanderPlayerId: null,
     });
 
     TEAM_HEADQUARTERS[Teams.Team1Id].position = Vector.ToV3(
@@ -146,36 +143,5 @@ export class TeamsManager {
     if (state === null) return;
 
     state.capturePointsOwned += amount;
-  }
-
-  public static GetCommanderPlayerId(
-    teamOrId: mod.Team | number,
-  ): number | null {
-    const state = TeamsManager.Get(teamOrId);
-    if (state === null) return null;
-
-    return state.commanderPlayerId;
-  }
-
-  public static HasCommander(teamId: number): boolean {
-    return TeamsManager.GetCommanderPlayerId(teamId) !== null;
-  }
-
-  public static SetCommanderPlayerId(
-    teamOrId: mod.Team | number,
-    playerId: number | null,
-  ): void {
-    const state = TeamsManager.Get(teamOrId);
-    if (state === null) return;
-
-    state.commanderPlayerId = playerId;
-  }
-
-  public static ClearCommanderPlayerId(playerId: number): void {
-    for (const state of TeamsManager.states.values()) {
-      if (state.commanderPlayerId === playerId) {
-        state.commanderPlayerId = null;
-      }
-    }
   }
 }

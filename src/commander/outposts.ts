@@ -1,20 +1,31 @@
 import { Player } from "../player/player";
 import { PlayerStates } from "../player/player-helpers";
-import { Teams } from "../teams/teams";
+import { Teams, TeamsManager } from "../teams/teams";
 import { UITheme } from "../ui/ui-theme";
 import { WorldIcons } from "../ui/worldicons";
 import { Logger } from "../utils/debugger";
 import { V3, Vector } from "../utils/vector-math";
 import { CommanderSFX, CommanderSFXManager } from "./sound";
 import { OutpostInteractionProgressUI } from "../ui/ui-commander-outpost";
+import {
+  CommanderManager,
+  CommanderSignalStatus,
+  CommanderStatus,
+} from "./commander-manager";
+import { CommanderTargetUI, CommanderViewUI } from "../ui/ui-commander";
+import {
+  CameraZoomLevel,
+  CommanderCameraManager,
+  CommanderCameraSession,
+} from "./cameras";
 
 enum OutpostStates {
   Offline,
   Online,
-  Disrupted,
+  Compromised,
 }
 
-enum OutpostStateTransitions {
+export enum OutpostStateTransitions {
   None,
   DisruptingSignal,
   EstablishingSignal,
@@ -24,8 +35,10 @@ export class CommanderOutpost {
   private static instances: { [teamId: number]: CommanderOutpost } = {};
 
   private static readonly stateTransitionDefaultProgress = 0;
-  private static readonly stateTransitionEstablishingDuration = 10;
-  private static readonly stateTransitionDisruptingDuration = 15;
+  private static readonly stateTransitionEstablishingDuration = 16;
+  private static readonly stateTransitionDisruptingDuration = 16;
+
+  private static readonly signalLostDuration = 8;
 
   private state: OutpostStates = OutpostStates.Offline;
   private stateTransition: OutpostStateTransitions =
@@ -51,8 +64,6 @@ export class CommanderOutpost {
         3,
       );
     } else {
-      CommanderOutpost.instances[teamId] = this;
-
       this.interactPointObj = mod.SpawnObject(
         mod.RuntimeSpawn_Common.InteractPoint,
         interactPointPosition,
@@ -69,6 +80,7 @@ export class CommanderOutpost {
       }
 
       this.interactPointObjId = mod.GetObjId(this.interactPointObj);
+      CommanderOutpost.instances[teamId] = this;
 
       this.Setup();
     }
@@ -162,26 +174,39 @@ export class CommanderOutpost {
 
         WorldIcons.SetVisible(this.enemyWorldIconId, false, false);
         break;
-      case OutpostStates.Disrupted:
+      case OutpostStates.Compromised:
         WorldIcons.SetText(
           this.friendlyWorldIconId,
-          mod.Message(mod.stringkeys.commanderOutpost.worldIconDisrupted),
+          mod.Message(mod.stringkeys.commanderOutpost.worldIconCompromised),
         );
         WorldIcons.SetColor(
           this.friendlyWorldIconId,
           UITheme.colors.BF.RED_BRIGHT,
         );
         WorldIcons.SetIcon(this.friendlyWorldIconId, mod.WorldIconImages.Alert);
+        WorldIcons.PulseColor(
+          this.friendlyWorldIconId,
+          UITheme.colors.BF.RED_BRIGHT,
+          UITheme.colors.BLACK,
+          5,
+        );
+        WorldIcons.SetVisible(this.friendlyWorldIconId, true, true);
 
         WorldIcons.SetText(
           this.enemyWorldIconId,
-          mod.Message(mod.stringkeys.commanderOutpost.worldIconDisrupted),
+          mod.Message(mod.stringkeys.commanderOutpost.worldIconCompromised),
         );
         WorldIcons.SetColor(
           this.enemyWorldIconId,
           UITheme.colors.BF.RED_BRIGHT,
         );
         WorldIcons.SetIcon(this.enemyWorldIconId, mod.WorldIconImages.Alert);
+        WorldIcons.PulseColor(
+          this.enemyWorldIconId,
+          UITheme.colors.BF.RED_BRIGHT,
+          UITheme.colors.BLACK,
+          5,
+        );
         WorldIcons.SetVisible(this.enemyWorldIconId, true, true);
         break;
       case OutpostStates.Online:
@@ -194,6 +219,13 @@ export class CommanderOutpost {
           UITheme.colors.BF.GREEN_BRIGHT,
         );
         WorldIcons.SetIcon(this.friendlyWorldIconId, mod.WorldIconImages.EMP);
+        WorldIcons.PulseColor(
+          this.friendlyWorldIconId,
+          UITheme.colors.BF.GREEN_BRIGHT,
+          UITheme.colors.BLACK,
+          5,
+        );
+        WorldIcons.SetVisible(this.friendlyWorldIconId, true, true);
 
         WorldIcons.SetText(
           this.enemyWorldIconId,
@@ -204,6 +236,12 @@ export class CommanderOutpost {
           UITheme.colors.BF.RED_BRIGHT,
         );
         WorldIcons.SetIcon(this.enemyWorldIconId, mod.WorldIconImages.EMP);
+        WorldIcons.PulseColor(
+          this.enemyWorldIconId,
+          UITheme.colors.BF.RED_BRIGHT,
+          UITheme.colors.BLACK,
+          5,
+        );
         WorldIcons.SetVisible(this.enemyWorldIconId, true, true);
         break;
     }
@@ -215,23 +253,7 @@ export class CommanderOutpost {
 
   private SetState(state: OutpostStates) {
     this.state = state;
-
-    let newOwnerTeamId: number | null = null;
-
-    switch (state) {
-      case OutpostStates.Offline:
-        newOwnerTeamId = 0;
-        break;
-      case OutpostStates.Online:
-        newOwnerTeamId = this.teamId;
-        break;
-      case OutpostStates.Disrupted:
-        newOwnerTeamId = Teams.GetOtherTeamId(this.teamId);
-        break;
-    }
-
     this.SetStateTransition(OutpostStateTransitions.None);
-
     this.UpdateWorldIcon();
   }
 
@@ -292,12 +314,21 @@ export class CommanderOutpost {
     }
   }
 
-  private static async OnPlayerInteractWithFriendlyOutpost(
+  public static async OnPlayerInteractWithFriendlyOutpost(
     player: mod.Player,
     outpost: CommanderOutpost,
   ): Promise<void> {
     const state = outpost.GetCurrentState();
     const stateTransition = outpost.GetCurrentStateTransition();
+
+    if (!outpost.interactPointObj) {
+      Logger.NewError(
+        "CommanderOutpost",
+        `Interact point object is null for team ${outpost.teamId} when player ${mod.GetObjId(player)} interacted with friendly outpost`,
+        3,
+      );
+      return;
+    }
 
     if (state === OutpostStates.Online) {
       return;
@@ -307,63 +338,116 @@ export class CommanderOutpost {
       return;
     }
 
-    if (state === OutpostStates.Offline || state === OutpostStates.Disrupted) {
+    if (
+      state === OutpostStates.Offline ||
+      state === OutpostStates.Compromised
+    ) {
       outpost.SetStateTransition(OutpostStateTransitions.EstablishingSignal);
       outpost.stateTransitionProgress = this.stateTransitionDefaultProgress;
 
+      mod.EnableInteractPoint(outpost.interactPointObj, false);
       mod.EnableUIInputMode(true, player);
 
-      OutpostInteractionProgressUI.ShowOrCreate(player)?.update(
-        outpost.stateTransitionProgress,
-        CommanderOutpost.stateTransitionEstablishingDuration,
-      );
+      let loadingSFX: mod.SFX | null = null;
 
-      const alarmSFX = CommanderSFXManager.PlayForAll(
-        CommanderSFX.CommanderOutpostInteract,
-        1,
-        outpost.interactPointPosition,
-        1000,
-        CommanderOutpost.stateTransitionEstablishingDuration + 2,
-      );
-
-      while (
-        PlayerStates.IsPlayerAlive(player) &&
-        outpost.GetCurrentStateTransition() ===
-          OutpostStateTransitions.EstablishingSignal
-      ) {
-        await mod.Wait(1);
-        outpost.stateTransitionProgress += 1;
-
-        OutpostInteractionProgressUI.Get(player)?.update(
+      try {
+        OutpostInteractionProgressUI.ShowOrCreate(player)?.update(
           outpost.stateTransitionProgress,
           CommanderOutpost.stateTransitionEstablishingDuration,
+          OutpostStateTransitions.EstablishingSignal,
         );
 
-        if (
-          outpost.stateTransitionProgress >=
-          CommanderOutpost.stateTransitionEstablishingDuration
+        loadingSFX = CommanderSFXManager.PlayWorldForTeam(
+          outpost.teamId,
+          CommanderSFX.CommanderOutpostInteract,
+          1,
+          outpost.interactPointPosition,
+          100,
+          CommanderOutpost.stateTransitionEstablishingDuration + 2,
+        );
+
+        while (
+          outpost.GetCurrentStateTransition() ===
+          OutpostStateTransitions.EstablishingSignal
         ) {
-          outpost.SetState(OutpostStates.Online);
-          break;
+          await mod.Wait(1);
+
+          if (!PlayerStates.IsPlayerAlive(player)) {
+            break;
+          }
+
+          outpost.stateTransitionProgress += 1;
+
+          OutpostInteractionProgressUI.Get(player)?.update(
+            outpost.stateTransitionProgress,
+            CommanderOutpost.stateTransitionEstablishingDuration,
+            OutpostStateTransitions.EstablishingSignal,
+          );
+
+          if (
+            outpost.stateTransitionProgress >
+            CommanderOutpost.stateTransitionEstablishingDuration
+          ) {
+            CommanderOutpost.CompleteFriendlyRestore(player, outpost);
+            break;
+          }
         }
+      } finally {
+        outpost.SetStateTransition(OutpostStateTransitions.None);
+
+        if (loadingSFX) {
+          mod.StopSound(loadingSFX);
+        }
+        OutpostInteractionProgressUI.Destroy(player);
+        mod.EnableUIInputMode(false, player);
+        mod.EnableInteractPoint(outpost.interactPointObj, true);
       }
-
-      mod.StopSound(alarmSFX);
-      OutpostInteractionProgressUI.Destroy(player);
-      mod.EnableUIInputMode(false, player);
     }
-
-    outpost.UpdateWorldIcon();
   }
 
-  private static async OnPlayerInteractWithEnemyOutpost(
+  private static CompleteFriendlyRestore(
+    player: mod.Player,
+    outpost: CommanderOutpost,
+  ): void {
+    outpost.SetState(OutpostStates.Online);
+
+    CommanderManager.SetSignalStatusForTeam(
+      outpost.teamId,
+      CommanderSignalStatus.Normal,
+    );
+
+    CommanderSFXManager.PlayForTeam(
+      outpost.teamId,
+      CommanderSFX.CommanderOutpostOnline,
+      1,
+      outpost.interactPointPosition,
+      100,
+      2,
+    );
+  }
+
+  public static async OnPlayerInteractWithEnemyOutpost(
     player: mod.Player,
     outpost: CommanderOutpost,
   ): Promise<void> {
+    if (!outpost.interactPointObj) {
+      Logger.NewError(
+        "CommanderOutpost",
+        `Interact point object is null for team ${outpost.teamId} when player ${mod.GetObjId(player)} interacted with enemy outpost`,
+        3,
+      );
+      return;
+    }
+
+    const playerTeamId = Teams.GetId(mod.GetTeam(player));
+
     const state = outpost.GetCurrentState();
     const stateTransition = outpost.GetCurrentStateTransition();
 
-    if (state === OutpostStates.Offline || state === OutpostStates.Disrupted) {
+    if (
+      state === OutpostStates.Offline ||
+      state === OutpostStates.Compromised
+    ) {
       return;
     }
 
@@ -375,47 +459,100 @@ export class CommanderOutpost {
       outpost.SetStateTransition(OutpostStateTransitions.DisruptingSignal);
       outpost.stateTransitionProgress = this.stateTransitionDefaultProgress;
 
+      mod.EnableInteractPoint(outpost.interactPointObj, false);
       mod.EnableUIInputMode(true, player);
 
-      OutpostInteractionProgressUI.ShowOrCreate(player)?.update(
-        outpost.stateTransitionProgress,
-        CommanderOutpost.stateTransitionDisruptingDuration,
-      );
+      let loadingSFX: mod.SFX | null = null;
+      let alarmSFX: mod.SFX | null = null;
 
-      const alarmSFX = CommanderSFXManager.PlayForAll(
-        CommanderSFX.CommanderOutpostInteract,
-        1,
-        outpost.interactPointPosition,
-        1000,
-        CommanderOutpost.stateTransitionDisruptingDuration + 2,
-      );
-
-      while (
-        PlayerStates.IsPlayerAlive(player) &&
-        outpost.GetCurrentStateTransition() ===
-          OutpostStateTransitions.DisruptingSignal
-      ) {
-        await mod.Wait(1);
-        outpost.stateTransitionProgress += 1;
-
-        OutpostInteractionProgressUI.Get(player)?.update(
+      try {
+        OutpostInteractionProgressUI.ShowOrCreate(player)?.update(
           outpost.stateTransitionProgress,
           CommanderOutpost.stateTransitionDisruptingDuration,
+          OutpostStateTransitions.DisruptingSignal,
         );
 
-        if (
-          outpost.stateTransitionProgress >=
-          CommanderOutpost.stateTransitionDisruptingDuration
-        ) {
-          outpost.SetState(OutpostStates.Disrupted);
-          break;
-        }
-      }
-      mod.StopSound(alarmSFX);
-      OutpostInteractionProgressUI.Destroy(player);
-      mod.EnableUIInputMode(false, player);
-    }
+        loadingSFX = CommanderSFXManager.PlayWorldForTeam(
+          outpost.teamId,
+          CommanderSFX.CommanderOutpostInteract,
+          1,
+          outpost.interactPointPosition,
+          100,
+          CommanderOutpost.stateTransitionDisruptingDuration + 2,
+        );
 
-    outpost.UpdateWorldIcon();
+        alarmSFX = CommanderSFXManager.PlayWorldForTeam(
+          outpost.teamId,
+          CommanderSFX.CommanderOutpostAlarm,
+          1,
+          outpost.interactPointPosition,
+          2000,
+          CommanderOutpost.stateTransitionDisruptingDuration + 2,
+        );
+
+        while (
+          outpost.GetCurrentStateTransition() ===
+          OutpostStateTransitions.DisruptingSignal
+        ) {
+          await mod.Wait(1);
+
+          if (!PlayerStates.IsPlayerAlive(player)) {
+            break;
+          }
+
+          outpost.stateTransitionProgress += 1;
+
+          OutpostInteractionProgressUI.Get(player)?.update(
+            outpost.stateTransitionProgress,
+            CommanderOutpost.stateTransitionDisruptingDuration,
+            OutpostStateTransitions.DisruptingSignal,
+          );
+
+          if (
+            outpost.stateTransitionProgress >
+            CommanderOutpost.stateTransitionDisruptingDuration
+          ) {
+            CommanderOutpost.CompleteEnemyDisruption(player, outpost);
+            break;
+          }
+        }
+      } finally {
+        outpost.SetStateTransition(OutpostStateTransitions.None);
+
+        if (loadingSFX) {
+          mod.StopSound(loadingSFX);
+        }
+        if (alarmSFX) {
+          mod.StopSound(alarmSFX);
+        }
+
+        OutpostInteractionProgressUI.Destroy(player);
+        mod.EnableUIInputMode(false, player);
+        mod.EnableInteractPoint(outpost.interactPointObj, true);
+      }
+    }
+  }
+
+  private static CompleteEnemyDisruption(
+    player: mod.Player,
+    outpost: CommanderOutpost,
+  ): void {
+    const playerTeamId = Teams.GetId(mod.GetTeam(player));
+
+    outpost.SetState(OutpostStates.Compromised);
+
+    CommanderManager.BeginSignalDisruptionForTeam(
+      outpost.teamId,
+      CommanderOutpost.signalLostDuration,
+    );
+
+    CommanderSFXManager.PlayForTeam(
+      playerTeamId,
+      CommanderSFX.CommanderOutpostOnline,
+      1,
+      outpost.interactPointPosition,
+      100,
+      2,
+    );
   }
 }

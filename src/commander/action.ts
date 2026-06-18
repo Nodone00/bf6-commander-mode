@@ -294,9 +294,12 @@ export class CommanderTargeting {
     CommanderTargetState
   >();
 
-  private static readonly pendingContextByPlayerId = new Map<
+  private static readonly pendingRaycastByPlayerId = new Map<
     number,
-    CommanderActionContext
+    {
+      ctx: CommanderActionContext;
+      phase: "camera_look" | "vertical_ground";
+    }
   >();
 
   private static readonly pendingMenuOpenByPlayerId = new Set<number>();
@@ -439,11 +442,28 @@ export class CommanderTargeting {
         `Acquiring target from player. Eye position: ${Math.round(playerSnapshot.V3EyePosition.x)}, ${Math.round(playerSnapshot.V3EyePosition.y)}, ${Math.round(playerSnapshot.V3EyePosition.z)}. Facing direction: ${Math.round(playerSnapshot.V3FacingDirection.x)}, ${Math.round(playerSnapshot.V3FacingDirection.y)}, ${Math.round(playerSnapshot.V3FacingDirection.z)}. Ray start: ${Math.round(rayStart.x)}, ${Math.round(rayStart.y)}, ${Math.round(rayStart.z)}. Ground ray end: ${Math.round(groundRayEnd.x)}, ${Math.round(groundRayEnd.y)}, ${Math.round(groundRayEnd.z)}.`,
       );
     } else {
-      rayStart = cameraPos;
-      groundRayEnd = V3.Create(cameraPos.x, cameraPos.y - 1000, cameraPos.z);
+      const lookRay = CommanderCameraManager.GetCameraLookRayForPlayer(
+        ctx.commander,
+        1000,
+      );
+
+      if (lookRay === null) {
+        Logger.NewError(
+          "CommanderTargeting.AcquireTarget",
+          "Failed to acquire camera look ray",
+          5,
+        );
+        return false;
+      }
+
+      rayStart = lookRay.start;
+      groundRayEnd = lookRay.end;
     }
 
-    CommanderTargeting.pendingContextByPlayerId.set(playerId, ctx);
+    CommanderTargeting.pendingRaycastByPlayerId.set(playerId, {
+      ctx,
+      phase: fromPlayer ? "vertical_ground" : "camera_look",
+    });
 
     const state = CommanderTargeting.GetOrCreateTargetState(ctx.teamId);
     CommanderTargeting.SetTargetStatus(
@@ -515,12 +535,50 @@ export class CommanderTargeting {
     const playerId = Player.GetId(eventPlayer);
     if (playerId === null) return;
 
-    const ctx = CommanderTargeting.pendingContextByPlayerId.get(playerId);
-    if (ctx === undefined) return;
+    Logger.NewEvent(
+      "CommanderTargeting.OnRayCastHit",
+      `Handling raycast hit for player ${playerId}`,
+    );
 
-    CommanderTargeting.pendingContextByPlayerId.delete(playerId);
+    const pending = CommanderTargeting.pendingRaycastByPlayerId.get(playerId);
+    if (pending === undefined) return;
 
-    CommanderTargeting.SetTargetPosition(ctx, Vector.ToV3(eventPoint));
+    CommanderTargeting.pendingRaycastByPlayerId.delete(playerId);
+
+    const ctx = pending.ctx;
+    const hitPos = Vector.ToV3(eventPoint);
+
+    if (pending.phase === "camera_look") {
+      const verticalStart = V3.Create(hitPos.x, hitPos.y + 500, hitPos.z);
+      const verticalEnd = V3.Create(hitPos.x, hitPos.y - 500, hitPos.z);
+
+      CommanderTargeting.pendingRaycastByPlayerId.set(playerId, {
+        ctx,
+        phase: "vertical_ground",
+      });
+
+      void mod.Wait(0).then(() => {
+        const currentPending =
+          CommanderTargeting.pendingRaycastByPlayerId.get(playerId);
+
+        if (
+          currentPending === undefined ||
+          currentPending.phase !== "vertical_ground"
+        ) {
+          return;
+        }
+
+        mod.RayCast(
+          ctx.commander,
+          V3.ToVector(verticalStart),
+          V3.ToVector(verticalEnd),
+        );
+      });
+
+      return;
+    }
+
+    CommanderTargeting.SetTargetPosition(ctx, hitPos);
 
     if (!CommanderTargeting.pendingMenuOpenByPlayerId.has(playerId)) return;
 
@@ -533,11 +591,13 @@ export class CommanderTargeting {
     const playerId = Player.GetId(eventPlayer);
     if (playerId === null) return;
 
-    const ctx = CommanderTargeting.pendingContextByPlayerId.get(playerId);
-    if (ctx === undefined) return;
+    const pending = CommanderTargeting.pendingRaycastByPlayerId.get(playerId);
+    if (pending === undefined) return;
 
-    CommanderTargeting.pendingContextByPlayerId.delete(playerId);
+    CommanderTargeting.pendingRaycastByPlayerId.delete(playerId);
     CommanderTargeting.pendingMenuOpenByPlayerId.delete(playerId);
+
+    const ctx = pending.ctx;
 
     CommanderSFXManager.PlayForPlayer(
       eventPlayer,

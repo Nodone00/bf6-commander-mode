@@ -2,6 +2,10 @@ import { UI } from "./ui";
 import { UITheme } from "./ui-theme";
 import { Player } from "../player/player";
 import { Logger } from "../utils/debugger";
+import {
+  CommanderOutpost,
+  OutpostStateTransitions,
+} from "../commander/outposts";
 
 export class OutpostInteractionProgressUI {
   private static readonly COLORS = UITheme.colors;
@@ -18,7 +22,7 @@ export class OutpostInteractionProgressUI {
     rootY: 0,
 
     barWidth: 250,
-    barHeight: 32,
+    barHeight: 25,
 
     textSize: OutpostInteractionProgressUI.FONT_SIZE.smallest,
   };
@@ -29,6 +33,7 @@ export class OutpostInteractionProgressUI {
   private readonly playerId: number;
 
   private readonly fill: UI.Container;
+  private readonly keyText: UI.Text;
   private readonly timeText: UI.Text;
 
   private static readonly renderStepSeconds = 0.1;
@@ -37,6 +42,9 @@ export class OutpostInteractionProgressUI {
   private visibleValue = false;
   private smoothLoopVersion = 0;
   private smoothLoopRunning = false;
+
+  private activeTransitionState: OutpostStateTransitions =
+    OutpostStateTransitions.None;
 
   private durationSeconds = 0.001;
   private displayedProgressSeconds = 0;
@@ -66,13 +74,30 @@ export class OutpostInteractionProgressUI {
         height: OutpostInteractionProgressUI.layout.barHeight,
         anchor: mod.UIAnchor.Center,
         bgFill: mod.UIBgFill.Solid,
-        bgColor: OutpostInteractionProgressUI.COLORS.BF.GREY_MID_LIGHT,
+        bgColor: OutpostInteractionProgressUI.COLORS.BF.GREY_MID,
         bgAlpha: 0.4,
         visible: true,
         depth: mod.UIDepth.AboveGameUI,
         showOutline: true,
         outlineColor: OutpostInteractionProgressUI.COLORS.BF.GREY_LIGHT,
-        outlineAlpha: 0.8,
+        outlineAlpha: 0.9,
+      },
+      receiver,
+    );
+
+    this.keyText = new UI.Text(
+      {
+        parent: this.root,
+        x: 8,
+        y: -25,
+        width: OutpostInteractionProgressUI.layout.barWidth,
+        height: 25,
+        anchor: mod.UIAnchor.TopCenter,
+        bgFill: mod.UIBgFill.None,
+        message: mod.Message(""),
+        textColor: OutpostInteractionProgressUI.COLORS.BF.GREY_LIGHT,
+        textAlpha: 0.8,
+        textSize: OutpostInteractionProgressUI.layout.textSize,
       },
       receiver,
     );
@@ -86,8 +111,8 @@ export class OutpostInteractionProgressUI {
         height: OutpostInteractionProgressUI.layout.barHeight,
         anchor: mod.UIAnchor.TopLeft,
         bgFill: mod.UIBgFill.Solid,
-        bgColor: OutpostInteractionProgressUI.COLORS.BF.GREY_LIGHT,
-        bgAlpha: 0.6,
+        bgColor: OutpostInteractionProgressUI.COLORS.BF.GREY_MID_LIGHT,
+        bgAlpha: 0.4,
         visible: true,
         depth: mod.UIDepth.AboveGameUI,
       },
@@ -165,7 +190,35 @@ export class OutpostInteractionProgressUI {
     OutpostInteractionProgressUI.instanceByPlayerId[playerId] = null;
   }
 
-  public update(progressSeconds: number, durationSeconds: number): void {
+  public update(
+    progressSeconds: number,
+    durationSeconds: number,
+    transitionState: OutpostStateTransitions,
+  ): void {
+    this.activeTransitionState = transitionState;
+
+    let keyMessage: mod.Message | null = null;
+    let keyTextColor: mod.Vector | null = null;
+    let timerTextColor: mod.Vector | null = null;
+
+    if (transitionState === OutpostStateTransitions.EstablishingSignal) {
+      keyMessage = mod.Message(
+        mod.stringkeys.commanderOutpostProgressUI.establishingSignal,
+      );
+      keyTextColor = UITheme.colors.BF.GREEN_BRIGHT;
+      timerTextColor = UITheme.colors.BF.GREEN_BRIGHT;
+    } else if (transitionState === OutpostStateTransitions.DisruptingSignal) {
+      keyMessage = mod.Message(
+        mod.stringkeys.commanderOutpostProgressUI.disruptingSignal,
+      );
+      keyTextColor = UITheme.colors.BF.RED_BRIGHT;
+      timerTextColor = UITheme.colors.BF.RED_BRIGHT;
+    }
+
+    this.keyText.setMessage(keyMessage ?? mod.Message(""));
+    this.keyText.setTextColor(keyTextColor ?? UITheme.colors.BF.GREY_LIGHT);
+    this.timeText.setTextColor(timerTextColor ?? UITheme.colors.BF.GREY_DARK);
+
     const safeDuration = Math.max(0.001, durationSeconds);
     const clampedProgress = Math.max(
       0,
@@ -237,9 +290,13 @@ export class OutpostInteractionProgressUI {
       height: OutpostInteractionProgressUI.layout.barHeight,
     });
 
+    const remainingSeconds = this.durationSeconds - clampedProgress;
+
     const timeLeft = Math.max(
       0,
-      Math.ceil(this.durationSeconds - clampedProgress),
+      remainingSeconds <= OutpostInteractionProgressUI.renderStepSeconds
+        ? 0
+        : Math.ceil(remainingSeconds),
     );
 
     if (this.lastRenderedTimeLeft !== timeLeft) {

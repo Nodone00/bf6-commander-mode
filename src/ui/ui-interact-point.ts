@@ -1,5 +1,7 @@
 // src/ui/ui-interact-point.ts
 
+import { CommanderManager } from "../commander/commander-manager";
+import { CommanderOutpost } from "../commander/outposts";
 import {
   DEBUG_CONFIG,
   SetCommanderSpawnMode,
@@ -72,7 +74,7 @@ export class InteractPointUI {
 
           InteractPointUI.Hide(player);
 
-          if (TeamsManager.HasCommander(teamId)) {
+          if (CommanderManager.GetTeamIdHasCommander(teamId)) {
             mod.DisplayHighlightedWorldLogMessage(
               mod.Message(
                 mod.stringkeys.interactPointMenu.commanderAlreadyExists,
@@ -101,6 +103,23 @@ export class InteractPointUI {
             fixedCameraConfig.godotObjId,
           );
           //mod.UndeployPlayer(player);
+
+          // TODO: BELOW IS FOR DEBUG ONLY - REMOVE
+          await mod.Wait(20);
+          const outpost = CommanderOutpost.GetByTeamId(teamId);
+          if (outpost) {
+            CommanderOutpost.OnPlayerInteractWithFriendlyOutpost(
+              player,
+              outpost,
+            );
+            await mod.Wait(30);
+            CommanderOutpost.OnPlayerInteractWithEnemyOutpost(player, outpost);
+            await mod.Wait(30);
+            CommanderOutpost.OnPlayerInteractWithFriendlyOutpost(
+              player,
+              outpost,
+            );
+          }
         },
       },
       {
@@ -118,7 +137,7 @@ export class InteractPointUI {
 
           InteractPointUI.Hide(player);
 
-          if (TeamsManager.HasCommander(teamId)) {
+          if (CommanderManager.GetTeamIdHasCommander(teamId)) {
             mod.DisplayHighlightedWorldLogMessage(
               mod.Message(
                 mod.stringkeys.interactPointMenu.commanderAlreadyExists,

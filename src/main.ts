@@ -14,8 +14,12 @@ import { GameTimerManager } from "./timer/time-manager";
 import { CommanderInfoUI } from "./ui/ui-commander";
 import { UI } from "./ui/ui";
 import { V3, Vector } from "./utils/vector-math";
-import { CommanderControlRoomsManager } from "./commander/core";
-import { CameraZoomLevel, CommanderCameraManager } from "./commander/cameras";
+import { CommanderControlRoomsManager } from "./commander/commander-manager";
+import {
+  CameraZoomLevel,
+  CommanderCameraManager,
+  CommanderCameraSession,
+} from "./commander/cameras";
 import { CommanderTargeting } from "./commander/action";
 import { CommanderActionRegistry } from "./commander/action";
 import {
@@ -40,6 +44,14 @@ Logger.SetDebugLevel(Logger.DebugLevel.Event);
 export const DEBUG_CONFIG = {
   commanderSpawnMode: "camera" as "camera" | "ground",
   generalHudEnabled: false,
+  teleportConfig: {
+    enabled: true,
+    currentIndex: 0,
+    teleportCoords: [
+      mod.CreateVector(201.7916, 710.776, 537.0762),
+      mod.CreateVector(-446.6875, 706.2178, 483.6308),
+    ],
+  },
 };
 
 // HQ Configurations (position is set in Teams.Init())
@@ -200,73 +212,57 @@ export function OnGameModeEnding(): void {
 // Player
 
 export async function OnPlayerJoinGame(player: mod.Player): Promise<void> {
-  Logger.NewEvent(
-    "OnPlayerJoinGame",
-    `Player joined game, playerId: ${mod.GetObjId(player)}`,
-  );
+  const playerIsAI = PlayerStates.IsPlayerAI(player);
+
+  if (!playerIsAI) {
+    Logger.NewEvent(
+      "OnPlayerJoinGame",
+      `Player joined game, playerId: ${mod.GetObjId(player)}`,
+    );
+  }
 
   Player.GetOrCreate(player);
 
-  (async () => {
-    while (!GAMEMODE_STATES.initialized) {
-      await mod.Wait(1);
-    }
-
-    Logger.NewEvent(
-      "OnPlayerJoinGame",
-      `Playing radio station for player ${mod.GetObjId(player)} on join`,
-    );
-
-    const track = Math.random() < 0.5 ? 2 : 9;
-
-    RadioManager.PlayStationForPlayer({
-      channel: RadioChannel.BFThemes,
-      biome: RadioBiome.USEastCoast,
-      amplitude: 3,
-      tracks: [track],
-      player: player,
-    });
-
-    await mod.Wait(20);
-
-    const fadeDuration = 5;
-    const steps = 10;
-    const waitPerStep = fadeDuration / steps;
-    const startVolume = 3;
-
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const volume = startVolume * (1 - t);
-
-      mod.SetMusicParam(mod.MusicParams.Radio_Amplitude, volume, player);
-
-      await mod.Wait(waitPerStep);
-    }
-
-    mod.PlayMusic(mod.MusicEvents.Radio_Stop, player);
-  })();
-
-  /*let playingTrackIndex = 0;
-
-    while (true) {
-      await mod.Wait(120);
-
-      ++playingTrackIndex;
-
-      RadioManager.QueueValidatedTrack(
-        RadioChannel.BFThemes,
-        RadioBiome.USEastCoast,
-        playingTrackIndex,
-      );
-
-      RadioManager.NextQueuedTrackForTeam(Teams.Team1Id);
-      RadioManager.NextQueuedTrackForTeam(Teams.Team2Id);
+  if (!playerIsAI) {
+    (async () => {
+      while (!GAMEMODE_STATES.initialized) {
+        await mod.Wait(1);
+      }
 
       Logger.NewEvent(
-        "ScoreManager.OnScoreLimitReached",
-        `Queued next track for both teams: ${playingTrackIndex}`,
+        "OnPlayerJoinGame",
+        `Playing radio station for player ${mod.GetObjId(player)} on join`,
       );
-    }*/
+
+      const track = Math.random() < 0.5 ? 2 : 9;
+
+      RadioManager.PlayStationForPlayer({
+        channel: RadioChannel.BFThemes,
+        biome: RadioBiome.USEastCoast,
+        amplitude: 3,
+        tracks: [track],
+        player: player,
+      });
+
+      await mod.Wait(20);
+
+      const fadeDuration = 5;
+      const steps = 10;
+      const waitPerStep = fadeDuration / steps;
+      const startVolume = 3;
+
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const volume = startVolume * (1 - t);
+
+        mod.SetMusicParam(mod.MusicParams.Radio_Amplitude, volume, player);
+
+        await mod.Wait(waitPerStep);
+      }
+
+      mod.PlayMusic(mod.MusicEvents.Radio_Stop, player);
+    })();
+  }
 }
 
 export async function OnPlayerDeployed(player: mod.Player): Promise<void> {
@@ -462,15 +458,40 @@ export function OnPortalGadgetLaserToggle(
   if (!ps || !ps.GetIsCommander()) return;
 
   const cameraSession = CommanderCameraManager.GetSessionForPlayer(eventPlayer);
-  if (!cameraSession) return;
+  if (!cameraSession) {
+    if (DEBUG_CONFIG.teleportConfig.enabled) {
+      const teleportCoords =
+        DEBUG_CONFIG.teleportConfig.teleportCoords[
+          DEBUG_CONFIG.teleportConfig.currentIndex
+        ];
+      mod.Teleport(eventPlayer, teleportCoords, 0);
+      DEBUG_CONFIG.teleportConfig.currentIndex =
+        (DEBUG_CONFIG.teleportConfig.currentIndex + 1) %
+        DEBUG_CONFIG.teleportConfig.teleportCoords.length;
+    }
+    return;
+  }
 
-  const cameraZoomLevel = cameraSession.GetZoomLevel();
+  const currentZoomLevel = cameraSession.GetZoomLevel();
+  let nextZoomLevel: CameraZoomLevel;
 
-  cameraSession.SetZoomLevel(
-    cameraZoomLevel != CameraZoomLevel.Far
-      ? CameraZoomLevel.Far
-      : CameraZoomLevel.Normal,
-  );
+  if (CommanderCameraSession.IsViewRotationEnabled()) {
+    if (currentZoomLevel === CameraZoomLevel.Normal) {
+      nextZoomLevel = CameraZoomLevel.Far;
+    } else if (currentZoomLevel === CameraZoomLevel.Far) {
+      nextZoomLevel = CameraZoomLevel.Close;
+    } else {
+      nextZoomLevel = CameraZoomLevel.Normal;
+    }
+  } else {
+    if (currentZoomLevel === CameraZoomLevel.Normal) {
+      nextZoomLevel = CameraZoomLevel.Close;
+    } else {
+      nextZoomLevel = CameraZoomLevel.Normal;
+    }
+  }
+
+  cameraSession.SetZoomLevel(nextZoomLevel);
 }
 
 export function OnPortalGadgetAimStart(eventPlayer: mod.Player): void {
@@ -484,13 +505,17 @@ export function OnPortalGadgetAimStart(eventPlayer: mod.Player): void {
   const cameraSession = CommanderCameraManager.GetSessionForPlayer(eventPlayer);
   if (!cameraSession) return;
 
-  const cameraZoomLevel = cameraSession.GetZoomLevel();
+  if (CommanderCameraSession.IsViewRotationEnabled()) {
+    cameraSession.RotateViewQuarterTurn();
+  } else {
+    const cameraZoomLevel = cameraSession.GetZoomLevel();
 
-  cameraSession.SetZoomLevel(
-    cameraZoomLevel === CameraZoomLevel.Close
-      ? CameraZoomLevel.Normal
-      : CameraZoomLevel.Close,
-  );
+    cameraSession.SetZoomLevel(
+      cameraZoomLevel === CameraZoomLevel.Close
+        ? CameraZoomLevel.Normal
+        : CameraZoomLevel.Close,
+    );
+  }
 }
 
 export function OnPortalGadgetAimStop(eventPlayer: mod.Player): void {

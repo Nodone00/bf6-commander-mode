@@ -42,11 +42,14 @@
         "cooldownCharges": "{}/{}"
     },
     "commanderView": {
+        "outpostSignalLost": "COMMANDER OUTPOST SIGNAL LOST",
+        "reestablishingPartialSignal": "RE-ESTABLISHING PARTIAL SIGNAL...",
         "plus": "x1.67",
         "minus": "x0.40",
         "zero": "x1.00",
         "status_initializing": "STATUS: INITIALIZING...",
         "status_online": "STATUS: ONLINE",
+        "status_online_disrupted": "STATUS: ONLINE (DISRUPTED)",
         "status_offline": "STATUS: OFFLINE",
         "status_lowsignal": "STATUS: LOW SIGNAL",
         "altitude": "ALT: {} FT",
@@ -81,5 +84,10 @@
     },
     "commanderElevation": {
         "point": "\u25cf"
+    },
+    "commanderOutpostProgressUI": {
+        "establishingSignal": "ESTABLISHING SIGNAL",
+        "disruptingSignal": "DISRUPTING SIGNAL"
     }
+
 }

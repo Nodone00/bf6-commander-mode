@@ -11,7 +11,7 @@ import {
 } from "../ui/ui-commander";
 import { Logger } from "../utils/debugger";
 import { PlayerStates } from "./player-helpers";
-import { CommanderManager } from "../commander/core";
+import { CommanderManager } from "../commander/commander-manager";
 import { DEBUG_CONFIG } from "../main";
 import { CommanderCameraManager } from "../commander/cameras";
 import { CommanderTargeting } from "../commander/action";
@@ -128,7 +128,7 @@ export class Player {
       }
     }
 
-    TeamsManager.ClearCommanderPlayerId(playerId);
+    CommanderManager.ClearCommanderByPlayerId(playerId);
     CommanderActionMenuUI.DestroyByPlayerId(playerId);
     CommanderViewUI.DestroyByPlayerId(playerId);
     CommanderTargetUI.DestroyByPlayerId(playerId);
@@ -167,8 +167,9 @@ export class Player {
     }
 
     const playerTeam = mod.GetTeam(this.playerObject);
-    const teamHasCommander =
-      TeamsManager.Get(playerTeam)?.commanderPlayerId !== null;
+    const teamHasCommander = CommanderManager.GetTeamIdHasCommander(
+      Teams.GetId(playerTeam),
+    );
 
     if (teamHasCommander && isCommander) {
       Logger.NewError(
@@ -183,8 +184,12 @@ export class Player {
       this.commanderState.isCommander = isCommander;
     }
 
-    const teamOnePid = TeamsManager.GetCommanderPlayerId(Teams.Team1Id);
-    const teamTwoPid = TeamsManager.GetCommanderPlayerId(Teams.Team2Id);
+    const teamOnePid = CommanderManager.GetCommanderPlayerIdForTeamId(
+      Teams.Team1Id,
+    );
+    const teamTwoPid = CommanderManager.GetCommanderPlayerIdForTeamId(
+      Teams.Team2Id,
+    );
 
     const teamIdToUpdate =
       teamOnePid === this.playerId
@@ -193,17 +198,23 @@ export class Player {
           ? Teams.Team2Id
           : null;
 
-    TeamsManager.SetCommanderPlayerId(
-      teamIdToUpdate ?? mod.GetTeam(this.playerObject),
-      isCommander ? this.playerId : null,
-    );
-
     if (isCommander) {
+      CommanderManager.SetCommanderPlayerForTeamId(
+        teamIdToUpdate ?? mod.GetObjId(mod.GetTeam(this.playerObject)),
+        this.playerObject,
+      );
+
       PlayerStates.GivePortalGadget(this.playerObject);
-      CommanderViewUI.ShowOrCreate(this.playerObject);
+      if (DEBUG_CONFIG.commanderSpawnMode === "camera") {
+        CommanderViewUI.ShowOrCreate(this.playerObject);
+      }
       CommanderTargetUI.ShowOrCreate(this.playerObject);
       this.StartCommanderAmbiantSFX();
     } else {
+      CommanderManager.ClearCommanderForTeamId(
+        teamIdToUpdate ?? mod.GetObjId(mod.GetTeam(this.playerObject)),
+      );
+
       if (this.commanderState) {
         this.commanderState.controlRoomPosition = null;
         this.commanderState.commanderMenuDisabled = true;
@@ -284,7 +295,7 @@ export class Player {
       this.commanderState.commanderMenuLocked = false;
     }
 
-    TeamsManager.ClearCommanderPlayerId(this.playerId);
+    CommanderManager.ClearCommanderByPlayerId(this.playerId);
 
     CommanderActionMenuUI.DestroyByPlayerId(this.playerId);
     CommanderViewUI.DestroyByPlayerId(this.playerId);
@@ -334,7 +345,7 @@ export class Player {
 
   // Commander SFX
 
-  private async StartCommanderAmbiantSFX(): Promise<void> {
+  public async StartCommanderAmbiantSFX(): Promise<void> {
     if (this.commanderAmbiantSFX !== null) {
       return;
     }
@@ -408,6 +419,7 @@ export class Player {
       SFX.Play(loopedSFX.sfx, V3.ToVector(cameraPos), {
         isContinuous: true,
         volume: 0.5,
+        attenuationRange: 400,
         receiverPlayer: this.playerObject,
       });
     }
@@ -426,7 +438,7 @@ export class Player {
     }
   }
 
-  private StopCommanderAmbiantSFX(): void {
+  public StopCommanderAmbiantSFX(): void {
     if (this.commanderAmbiantSFX === null) {
       return;
     }
