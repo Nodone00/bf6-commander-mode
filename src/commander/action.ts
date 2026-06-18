@@ -1,11 +1,10 @@
 import { V3, Vector } from "../utils/vector-math";
-import { CommanderCameraManager } from "./cameras";
+import { CommanderCameraManager } from "./camera";
 import { Logger } from "../utils/debugger";
 import { Player } from "../player/player";
 import { WorldIcons } from "../ui/worldicons";
 import { PlayerStates } from "../player/player-helpers";
 import { CommanderTargetUI, CommanderActionMenuUI } from "../ui/ui-commander";
-import { SFX } from "../sound/sfx-spawner";
 import { UITheme } from "../ui/ui-theme";
 import { CommanderPlayerSFX, CommanderSFXManager } from "./sound";
 
@@ -16,7 +15,7 @@ export enum CommanderActionKind {
 
 export enum CommanderActionId {
   MissileStrike = "missile_strike",
-  ArtilleryStrike = "artillery_strike",
+  Artillery = "artillery",
   SmokeBarrage = "smoke_barrage",
   SupplyDrop = "supply_drop",
   SetOrder = "set_order",
@@ -27,6 +26,23 @@ export enum CommanderActionId {
   //VehicleDropSupportHelicopter = "vehicle_drop_support_helicopter",
   UAV = "uav",
 }
+
+export type CommanderActionEnabledSetting = readonly [
+  CommanderActionId,
+  boolean,
+];
+
+export const CommanderActionsEnabledWhenOnlineDisrupted: readonly CommanderActionEnabledSetting[] =
+  [
+    [CommanderActionId.MissileStrike, false],
+    [CommanderActionId.Artillery, true],
+    [CommanderActionId.SmokeBarrage, true],
+    [CommanderActionId.SupplyDrop, true],
+    [CommanderActionId.SetOrder, true],
+    [CommanderActionId.VehicleDropTank, false],
+    [CommanderActionId.VehicleDropHeavyTransport, false],
+    [CommanderActionId.UAV, true],
+  ];
 
 export enum CommanderTargetStatus {
   Initializing = "initializing",
@@ -82,6 +98,10 @@ export abstract class CommanderAction {
     if (playerId === null) return false;
 
     return (
+      CommanderActionRegistry.IsActionEnabledForTeam(
+        ctx.teamId,
+        this.config.id,
+      ) &&
       CommanderActionCharges.CanSpend(playerId, this.config.id) &&
       this.GetTargetPosition(ctx) !== null &&
       this.isValidTarget(ctx)
@@ -96,6 +116,10 @@ export abstract class CommanderAction {
     if (targetPos === null) return false;
 
     if (
+      !CommanderActionRegistry.IsActionEnabledForTeam(
+        ctx.teamId,
+        this.config.id,
+      ) ||
       !CommanderActionCharges.CanSpend(playerId, this.config.id) ||
       !this.isValidTarget(ctx)
     ) {
@@ -146,6 +170,11 @@ export class CommanderActionRegistry {
     CommanderAction
   >();
 
+  private static readonly actionEnabledByTeamId = new Map<
+    number,
+    Map<CommanderActionId, boolean>
+  >();
+
   public static Register(action: CommanderAction): void {
     CommanderActionRegistry.actionsById.set(action.config.id, action);
   }
@@ -164,8 +193,64 @@ export class CommanderActionRegistry {
     return actions;
   }
 
+  public static IsActionEnabledForTeam(
+    teamId: number,
+    actionId: CommanderActionId,
+  ): boolean {
+    return (
+      CommanderActionRegistry.actionEnabledByTeamId
+        .get(teamId)
+        ?.get(actionId) ?? true
+    );
+  }
+
+  public static SetActionEnabledForTeam(
+    teamId: number,
+    actionId: CommanderActionId,
+    enabled: boolean,
+  ): void {
+    let teamActionMap =
+      CommanderActionRegistry.actionEnabledByTeamId.get(teamId);
+
+    if (teamActionMap === undefined) {
+      teamActionMap = new Map<CommanderActionId, boolean>();
+      CommanderActionRegistry.actionEnabledByTeamId.set(teamId, teamActionMap);
+    }
+
+    teamActionMap.set(actionId, enabled);
+  }
+
+  public static SetActionEnabledSettingsForTeam(
+    teamId: number,
+    settings: readonly CommanderActionEnabledSetting[],
+  ): void {
+    for (let i = 0; i < settings.length; i++) {
+      CommanderActionRegistry.SetActionEnabledForTeam(
+        teamId,
+        settings[i][0],
+        settings[i][1],
+      );
+    }
+  }
+
+  public static SetAllActionsEnabledForTeam(
+    teamId: number,
+    enabled: boolean,
+  ): void {
+    const actions = CommanderActionRegistry.GetAll();
+
+    for (let i = 0; i < actions.length; i++) {
+      CommanderActionRegistry.SetActionEnabledForTeam(
+        teamId,
+        actions[i].config.id,
+        enabled,
+      );
+    }
+  }
+
   public static Clear(): void {
     CommanderActionRegistry.actionsById.clear();
+    CommanderActionRegistry.actionEnabledByTeamId.clear();
   }
 }
 
@@ -283,7 +368,7 @@ export class CommanderActionCharges {
     return `${playerId}_${actionId}`;
   }
 
-  private static UpdateUI(playerId: number): void {
+  public static UpdateUI(playerId: number): void {
     CommanderActionCharges.uiUpdateByPlayerId.get(playerId)?.();
   }
 }

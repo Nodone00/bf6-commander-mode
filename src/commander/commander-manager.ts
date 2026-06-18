@@ -3,24 +3,28 @@ import { Teams } from "../teams/teams";
 import { Player } from "../player/player";
 import { Logger } from "../utils/debugger";
 import { PlayerStates } from "../player/player-helpers";
-import { CameraZoomLevel, CommanderCameraManager } from "./cameras";
+import { CameraZoomLevel, CommanderCameraManager } from "./camera";
 import { CommanderTargetUI, CommanderViewUI } from "../ui/ui-commander";
-import { CommanderTargeting, CommanderTargetStatus } from "./action";
+import {
+  CommanderActionRegistry,
+  CommanderActionsEnabledWhenOnlineDisrupted,
+  CommanderActionCharges,
+  CommanderTargeting,
+  CommanderTargetStatus,
+} from "./action";
 import { CommanderSFXManager, CommanderSFX } from "./sound";
 import {
   CommanderControlRoom,
   CommanderControlRoomsManager,
 } from "./control-room";
+import { OutpostStates, CommanderOutpost } from "./outposts";
 
 export enum CommanderStatus {
   Initializing = "Initializing...",
   Online = "Online",
+  OnlineDisrupted = "OnlineDisrupted",
+  SignalLost = "SignalLost",
   Offline = "Offline",
-}
-
-export enum CommanderSignalStatus {
-  Normal = "Normal",
-  Disrupted = "Disrupted",
 }
 
 interface CommanderPlayer {
@@ -39,39 +43,22 @@ export class CommanderManager {
     CommanderStatus
   >();
 
-  private static readonly commanderSignalStatusByTeamId = new Map<
-    number,
-    CommanderSignalStatus
-  >();
-
   private static readonly commanderAltitudeByTeamId = new Map<number, number>();
 
-  private static readonly signalDisruptionRunIdByTeamId = new Map<
-    number,
-    number
-  >();
+  private static readonly signalLostRunIdByTeamId = new Map<number, number>();
 
   public static Init(): void {
     CommanderManager.commanderPlayerByTeamId.clear();
     CommanderManager.commanderStatusByTeamId.clear();
-    CommanderManager.commanderSignalStatusByTeamId.clear();
 
     CommanderManager.commanderStatusByTeamId.set(
       Teams.Team1Id,
       CommanderStatus.Offline,
     );
-    CommanderManager.commanderSignalStatusByTeamId.set(
-      Teams.Team1Id,
-      CommanderSignalStatus.Normal,
-    );
 
     CommanderManager.commanderStatusByTeamId.set(
       Teams.Team2Id,
       CommanderStatus.Offline,
-    );
-    CommanderManager.commanderSignalStatusByTeamId.set(
-      Teams.Team2Id,
-      CommanderSignalStatus.Normal,
     );
   }
 
@@ -108,13 +95,6 @@ export class CommanderManager {
     });
   }
 
-  public static GetStatusForTeamId(teamId: number): CommanderStatus {
-    return (
-      CommanderManager.commanderStatusByTeamId.get(teamId) ??
-      CommanderStatus.Offline
-    );
-  }
-
   public static ClearCommanderForTeamId(teamId: number): void {
     CommanderManager.commanderPlayerByTeamId.delete(teamId);
   }
@@ -133,7 +113,9 @@ export class CommanderManager {
 
   // Commander Set
 
-  public static async Set(commanderPlayer: mod.Player): Promise<void> {
+  public static async InitializeCommanderCore(
+    commanderPlayer: mod.Player,
+  ): Promise<void> {
     const ps = Player.Get(commanderPlayer);
     if (ps === null) return;
 
@@ -150,7 +132,7 @@ export class CommanderManager {
 
     if (!teamControlRoom) {
       Logger.NewError(
-        "CommanderManager.Init",
+        "CommanderManager.InitializeCommanderCore",
         `No control room found for team id ${playerTeamId}`,
         4,
       );
@@ -277,38 +259,71 @@ export class CommanderManager {
         ps.SetCommanderControlRoomPosition(newControlRoom.spawnPos);
       }
     }
-
-    CommanderCameraManager.StartForPlayer(commanderPlayer);
   }
 
   // Commander Status
 
+  public static GetStatusForTeamId(teamId: number): CommanderStatus {
+    return (
+      CommanderManager.commanderStatusByTeamId.get(teamId) ??
+      CommanderStatus.Offline
+    );
+  }
+
   public static SetStatusForTeamId(
-    commanderPlayer: mod.Player,
+    commanderPlayer: mod.Player | null,
     teamId: number,
     status: CommanderStatus,
   ): void {
     CommanderManager.commanderStatusByTeamId.set(teamId, status);
 
-    const ps = Player.Get(commanderPlayer);
-    const ui = CommanderTargetUI.Get(commanderPlayer);
+    CommanderManager.RefreshCommanderUIForTeamId(teamId);
 
-    if (!ui || !ps) {
+    if (status === CommanderStatus.Online) {
+      CommanderActionRegistry.SetAllActionsEnabledForTeam(teamId, true);
+    } else if (status === CommanderStatus.SignalLost) {
+      CommanderActionRegistry.SetAllActionsEnabledForTeam(teamId, false);
+    } else if (status === CommanderStatus.OnlineDisrupted) {
+      CommanderActionRegistry.SetAllActionsEnabledForTeam(teamId, true);
+      CommanderActionRegistry.SetActionEnabledSettingsForTeam(
+        teamId,
+        CommanderActionsEnabledWhenOnlineDisrupted,
+      );
+    } else {
+      CommanderActionRegistry.SetAllActionsEnabledForTeam(teamId, false);
+    }
+
+    if (commanderPlayer === null || !mod.IsPlayerValid(commanderPlayer)) {
       return;
     }
 
-    CommanderManager.RefreshCommanderUIForTeamId(teamId);
-    ps.SetCommanderMenuDisabled(status !== CommanderStatus.Online);
+    const commanderPlayerId = Player.GetId(commanderPlayer);
+    if (commanderPlayerId !== null) {
+      CommanderActionCharges.UpdateUI(commanderPlayerId);
+    }
 
-    if (status === CommanderStatus.Offline) {
-      const targetState = CommanderTargeting.GetOrCreateTargetState(teamId);
+    const ps = Player.Get(commanderPlayer);
+    if (ps)
+      ps.SetCommanderMenuDisabled(
+        status !== CommanderStatus.Online &&
+          status !== CommanderStatus.OnlineDisrupted,
+      );
+
+    const targetState = CommanderTargeting.GetOrCreateTargetState(teamId);
+
+    if (
+      status === CommanderStatus.Offline ||
+      status === CommanderStatus.SignalLost
+    ) {
       CommanderTargeting.SetTargetStatus(
         targetState,
         { commander: commanderPlayer, teamId },
-        CommanderTargetStatus.Initializing,
+        CommanderTargetStatus.Failed,
       );
-    } else if (status === CommanderStatus.Online) {
-      const targetState = CommanderTargeting.GetOrCreateTargetState(teamId);
+    } else if (
+      status === CommanderStatus.Online ||
+      status === CommanderStatus.OnlineDisrupted
+    ) {
       CommanderTargeting.SetTargetStatus(
         targetState,
         { commander: commanderPlayer, teamId },
@@ -347,39 +362,27 @@ export class CommanderManager {
 
   // Commander Signal
 
-  public static GetSignalStatusForTeam(teamId: number): CommanderSignalStatus {
-    return (
-      CommanderManager.commanderSignalStatusByTeamId.get(teamId) ??
-      CommanderSignalStatus.Normal
-    );
-  }
-
-  public static SetSignalStatusForTeam(
-    teamId: number,
-    status: CommanderSignalStatus,
-  ): void {
-    CommanderManager.commanderSignalStatusByTeamId.set(teamId, status);
-    CommanderManager.RefreshCommanderUIForTeamId(teamId);
-  }
-
   public static BeginSignalDisruptionForTeam(
     teamId: number,
     durationSeconds: number,
   ): void {
     const runId =
-      (CommanderManager.signalDisruptionRunIdByTeamId.get(teamId) ?? 0) + 1;
+      (CommanderManager.signalLostRunIdByTeamId.get(teamId) ?? 0) + 1;
 
-    CommanderManager.signalDisruptionRunIdByTeamId.set(teamId, runId);
+    CommanderManager.signalLostRunIdByTeamId.set(teamId, runId);
 
-    CommanderManager.SetSignalStatusForTeam(
+    const commanderPlayer =
+      CommanderManager.GetCommanderPlayerForTeamId(teamId);
+    CommanderManager.SetStatusForTeamId(
+      commanderPlayer?.playerObject ?? null,
       teamId,
-      CommanderSignalStatus.Disrupted,
+      CommanderStatus.SignalLost,
     );
 
-    void CommanderManager.RunSignalDisruption(teamId, durationSeconds, runId);
+    void CommanderManager.RunSignalLost(teamId, durationSeconds, runId);
   }
 
-  private static async RunSignalDisruption(
+  private static async RunSignalLost(
     teamId: number,
     durationSeconds: number,
     runId: number,
@@ -392,13 +395,14 @@ export class CommanderManager {
     if (!commanderPlayer || commanderPlayerId === null) {
       await mod.Wait(durationSeconds);
 
-      if (
-        CommanderManager.signalDisruptionRunIdByTeamId.get(teamId) === runId
-      ) {
-        CommanderManager.SetSignalStatusForTeam(
-          teamId,
-          CommanderSignalStatus.Normal,
-        );
+      if (CommanderManager.signalLostRunIdByTeamId.get(teamId) === runId) {
+        const outpostState =
+          CommanderOutpost.GetByTeamId(teamId)?.GetCurrentState();
+        const newStatus =
+          outpostState === OutpostStates.Compromised
+            ? CommanderStatus.OnlineDisrupted
+            : CommanderStatus.Online;
+        CommanderManager.SetStatusForTeamId(null, teamId, newStatus);
       }
 
       return;
@@ -413,27 +417,53 @@ export class CommanderManager {
       cameraSession?.GetZoomLevel() ?? CameraZoomLevel.Normal;
 
     CommanderTargetUI.SetUIZoomMode(player, CameraZoomLevel.None);
-    CommanderViewUI.ShowSignalLost(player);
+    CommanderViewUI.ShowSignalNotice(player, true);
 
     Player.Get(player)?.StopCommanderAmbiantSFX();
 
     await mod.Wait(durationSeconds);
 
-    if (
-      CommanderManager.signalDisruptionRunIdByTeamId.get(teamId) !== runId ||
-      CommanderManager.GetCommanderPlayerIdForTeamId(teamId) !==
-        commanderPlayerId
-    ) {
+    if (CommanderManager.signalLostRunIdByTeamId.get(teamId) !== runId) {
       return;
     }
 
-    CommanderManager.SetSignalStatusForTeam(
-      teamId,
-      CommanderSignalStatus.Normal,
-    );
-
     const updatedCommanderPlayer =
       CommanderManager.GetCommanderPlayerForTeamId(teamId);
+    let commanderChanged = false;
+
+    if (
+      updatedCommanderPlayer === null ||
+      updatedCommanderPlayer.playerObject === null ||
+      !mod.IsPlayerValid(updatedCommanderPlayer.playerObject)
+    ) {
+      commanderChanged = true;
+    } else if (
+      mod.GetObjId(updatedCommanderPlayer.playerObject) !== commanderPlayerId
+    ) {
+      commanderChanged = true;
+    }
+
+    if (commanderChanged) {
+      CommanderManager.SetStatusForTeamId(
+        null,
+        teamId,
+        CommanderStatus.OnlineDisrupted,
+      );
+      return;
+    }
+
+    CommanderManager.SetStatusForTeamId(
+      updatedCommanderPlayer?.playerObject ?? null,
+      teamId,
+      CommanderStatus.OnlineDisrupted,
+    );
+
+    if (
+      CommanderManager.GetCommanderPlayerIdForTeamId(teamId) !==
+      commanderPlayerId
+    ) {
+      return;
+    }
 
     if (!updatedCommanderPlayer) return;
 
@@ -442,7 +472,7 @@ export class CommanderManager {
       initialCameraZoomLevel,
     );
 
-    CommanderViewUI.HideSignalLost(updatedCommanderPlayer.playerObject);
+    CommanderViewUI.HideSignalNotice(updatedCommanderPlayer.playerObject, true);
     mod.EnableUIInputMode(false, updatedCommanderPlayer.playerObject);
 
     CommanderSFXManager.PlayForPlayer(

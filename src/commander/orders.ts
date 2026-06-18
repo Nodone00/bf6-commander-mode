@@ -28,6 +28,18 @@ export class CommanderOrders {
     const targetPos = CommanderTargeting.GetTargetPosition(ctx);
     if (targetPos === null) return false;
 
+    let logMessage: mod.Message;
+    switch (type) {
+      case CommanderOrderType.Attack:
+        logMessage = mod.Message(mod.stringkeys.commanderActionLog.attackOrder);
+        break;
+      case CommanderOrderType.Defend:
+        logMessage = mod.Message(mod.stringkeys.commanderActionLog.defendOrder);
+        break;
+    }
+
+    mod.DisplayHighlightedWorldLogMessage(logMessage, mod.GetTeam(ctx.teamId));
+
     CommanderOrders.ClearForTeam(ctx.teamId);
 
     const iconPos = V3.Create(targetPos.x, targetPos.y + 15, targetPos.z);

@@ -60,10 +60,10 @@ export namespace UITheme {
     colors.BF.BLUE_BRIGHT = HexToVector("#66a6e2");
     colors.BF.BLUE_DARK = HexToVector("#132f3f");
 
-    colors.BF.RED_BRIGHT = HexToVector("#e27e63");
+    colors.BF.RED_BRIGHT = HexToVector("#e97657");
     colors.BF.RED_DARK = HexToVector("#40170b");
 
-    colors.BF.GREEN_BRIGHT = HexToVector("#adfe87");
+    colors.BF.GREEN_BRIGHT = HexToVector("#93eb6a");
     colors.BF.GREEN_DARK = HexToVector("#476f36");
 
     colors.BF.YELLOW_BRIGHT = HexToVector("#fefc9c");

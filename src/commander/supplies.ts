@@ -26,6 +26,15 @@ export class SupplyDropAction extends CommanderAction {
     });
   }
 
+  protected async onBeforeExecute(
+    ctx: CommanderActionExecutionContext,
+  ): Promise<void> {
+    mod.DisplayHighlightedWorldLogMessage(
+      mod.Message(mod.stringkeys.commanderActionLog.supplyCrate),
+      mod.GetTeam(ctx.teamId),
+    );
+  }
+
   protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
     const targetPos = ctx.targetPos;
 
@@ -40,7 +49,7 @@ export class SupplyDropAction extends CommanderAction {
     const healPerTick = 10;
 
     const ammoWorldIcon = WorldIcons.New(V3.ToVector(targetPos), {
-      text: mod.Message(mod.stringkeys.commanderActions.supplyCrateWorldIcon),
+      text: mod.Message(mod.stringkeys.commanderActionWorldicons.supplyCrate),
       textVisible: true,
       icon: mod.WorldIconImages.Triangle,
       iconVisible: true,
@@ -95,6 +104,15 @@ export class UAVAction extends CommanderAction {
     });
   }
 
+  protected async onBeforeExecute(
+    ctx: CommanderActionExecutionContext,
+  ): Promise<void> {
+    mod.DisplayHighlightedWorldLogMessage(
+      mod.Message(mod.stringkeys.commanderActionLog.uav),
+      mod.GetTeam(ctx.teamId),
+    );
+  }
+
   protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
     const targetPos = ctx.targetPos;
 
@@ -115,7 +133,7 @@ export class UAVAction extends CommanderAction {
     );
 
     const uavWorldIconFriendly = WorldIcons.New(V3.ToVector(iconSpawnPos), {
-      text: mod.Message(mod.stringkeys.commanderActions.uavWorldIcon),
+      text: mod.Message(mod.stringkeys.commanderActionWorldicons.uav),
       textVisible: true,
       icon: mod.WorldIconImages.Triangle,
       iconVisible: true,
@@ -128,7 +146,7 @@ export class UAVAction extends CommanderAction {
 
     if (otherTeamId !== null) {
       uavWorldIconEnemy = WorldIcons.New(V3.ToVector(iconSpawnPos), {
-        text: mod.Message(mod.stringkeys.commanderActions.uavWorldIcon),
+        text: mod.Message(mod.stringkeys.commanderActionWorldicons.uav),
         textVisible: true,
         icon: mod.WorldIconImages.Triangle,
         iconVisible: true,
@@ -197,6 +215,15 @@ export class VehicleDropTankAction extends CommanderAction {
     });
   }
 
+  protected async onBeforeExecute(
+    ctx: CommanderActionExecutionContext,
+  ): Promise<void> {
+    mod.DisplayHighlightedWorldLogMessage(
+      mod.Message(mod.stringkeys.commanderActionLog.vehicleTank),
+      mod.GetTeam(ctx.teamId),
+    );
+  }
+
   protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
     const targetPos = ctx.targetPos;
 
@@ -221,7 +248,7 @@ export class VehicleDropTankAction extends CommanderAction {
     });
 
     const vehicleWorldIcon = WorldIcons.New(V3.ToVector(targetPos), {
-      text: mod.Message(mod.stringkeys.commanderActions.vehicleWorldIcon),
+      text: mod.Message(mod.stringkeys.commanderActionWorldicons.vehicle),
       textVisible: true,
       teamReceiver: mod.GetTeam(ctx.teamId),
       color: UITheme.colors.BF.BLUE_BRIGHT,
@@ -257,6 +284,8 @@ export class VehicleDropTankAction extends CommanderAction {
   protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
     const targetPos = ctx.targetPos;
 
+    //WORLD LOG HERE
+
     const rangeIndicatorDurationSeconds = 5;
     const spawnPosYOffset = 10;
 
@@ -273,7 +302,7 @@ export class VehicleDropTankAction extends CommanderAction {
     });
 
     const vehicleWorldIcon = WorldIcons.New(V3.ToVector(targetPos), {
-      text: mod.Message(mod.stringkeys.commanderActions.vehicleWorldIcon),
+      text: mod.Message(mod.stringkeys.commanderActionWorldicons.vehicle),
       textVisible: true,
       teamReceiver: mod.GetTeam(ctx.teamId),
       color: UITheme.colors.BF.BLUE_BRIGHT,
@@ -306,6 +335,15 @@ export class VehicleDropHeavyTransportAction extends CommanderAction {
     });
   }
 
+  protected async onBeforeExecute(
+    ctx: CommanderActionExecutionContext,
+  ): Promise<void> {
+    mod.DisplayHighlightedWorldLogMessage(
+      mod.Message(mod.stringkeys.commanderActionLog.vehicleTransport),
+      mod.GetTeam(ctx.teamId),
+    );
+  }
+
   protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
     const targetPos = ctx.targetPos;
 
@@ -325,7 +363,7 @@ export class VehicleDropHeavyTransportAction extends CommanderAction {
     });
 
     const vehicleWorldIcon = WorldIcons.New(V3.ToVector(targetPos), {
-      text: mod.Message(mod.stringkeys.commanderActions.vehicleWorldIcon),
+      text: mod.Message(mod.stringkeys.commanderActionWorldicons.vehicle),
       textVisible: true,
       teamReceiver: mod.GetTeam(ctx.teamId),
       color: UITheme.colors.BF.BLUE_BRIGHT,
@@ -361,6 +399,8 @@ export class VehicleDropHeavyTransportAction extends CommanderAction {
   protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
     const targetPos = ctx.targetPos;
 
+    // WORLD LOG HERE
+
     const rangeIndicatorDurationSeconds = 5;
     const spawnPosYOffset = 10;
 
@@ -377,7 +417,7 @@ export class VehicleDropHeavyTransportAction extends CommanderAction {
     });
 
     const vehicleWorldIcon = WorldIcons.New(V3.ToVector(targetPos), {
-      text: mod.Message(mod.stringkeys.commanderActions.vehicleWorldIcon),
+      text: mod.Message(mod.stringkeys.commanderActionWorldicons.vehicle),
       textVisible: true,
       teamReceiver: mod.GetTeam(ctx.teamId),
       color: UITheme.colors.BF.BLUE_BRIGHT,
@@ -413,6 +453,8 @@ export class VehicleDropHeavyTransportAction extends CommanderAction {
   protected async execute(ctx: CommanderActionContext): Promise<void> {
     const targetPos = ctx.targetPos;
 
+    // WORLD LOG HERE
+
     const rangeIndicatorDurationSeconds = 5;
     const spawnPosYOffset = 10;
 
@@ -428,7 +470,7 @@ export class VehicleDropHeavyTransportAction extends CommanderAction {
     });
 
     const vehicleWorldIcon = WorldIcons.New(V3.ToVector(targetPos), {
-      text: mod.Message(mod.stringkeys.commanderActions.vehicleWorldIcon),
+      text: mod.Message(mod.stringkeys.commanderActionWorldicons.vehicle),
       textVisible: true,
       teamReceiver: mod.GetTeam(ctx.teamId),
       color: UITheme.colors.BF.BLUE_BRIGHT,

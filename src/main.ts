@@ -14,12 +14,12 @@ import { GameTimerManager } from "./timer/time-manager";
 import { CommanderInfoUI } from "./ui/ui-commander";
 import { UI } from "./ui/ui";
 import { V3, Vector } from "./utils/vector-math";
-import { CommanderControlRoomsManager } from "./commander/commander-manager";
+import { CommanderControlRoomsManager } from "./commander/control-room";
 import {
   CameraZoomLevel,
   CommanderCameraManager,
   CommanderCameraSession,
-} from "./commander/cameras";
+} from "./commander/camera";
 import { CommanderTargeting } from "./commander/action";
 import { CommanderActionRegistry } from "./commander/action";
 import {

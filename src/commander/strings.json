@@ -1,14 +1,25 @@
 {
-    "commanderActions" : {
-        "supplyCrateWorldIcon": "Supply Crate",
-        "vehicleWorldIcon": "Vehicle Drop",
-        "uavWorldIcon": "UAV",
+    "commanderActionWorldicons" : {
+        "supplyCrate": "Supply Crate",
+        "vehicle": "Vehicle Drop",
+        "uav": "UAV",
         "attackOrder": "Attack Order",
         "defendOrder": "Defend Order"
     },
-    "commanderOutpost": {
-        "worldIconOffline": "Commander Outpost Offline",
-        "worldIconCompromised": "Commander Outpost Compromised",
-        "worldIconOnline": "Commander Outpost Online"
+    "commanderActionLog": {
+        "precisionAirstrike": "Friendly Precision Airstrike Called In",
+        "artillery": "Friendly Artillery Called In",
+        "smokeBarrage": "Friendly Smoke Barrage Called In",
+        "supplyCrate": "Friendly Supply Crate Deployed",
+        "vehicleTank": "Friendly Tank Deployed",
+        "vehicleTransport": "Friendly Transport Vehicle Deployed",
+        "uav": "Friendly UAV Deployed",
+        "attackOrder": "Commander Attack Order Issued",
+        "defendOrder": "Commander Defend Order Issued"
+    },
+    "commanderOutpostWorldicons": {
+        "Offline": "Commander Outpost Offline",
+        "Compromised": "Commander Outpost Compromised",
+        "Online": "Commander Outpost Online"
     }
 }

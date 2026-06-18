@@ -11,7 +11,6 @@ import { VOManager } from "../sound/vo-manager";
 import { V3, Vector } from "../utils/vector-math";
 import { Teams } from "../teams/teams";
 import { Logger } from "../utils/debugger";
-import { CommanderCameraManager } from "./cameras";
 
 export class MissileStrikeAction extends CommanderAction {
   public constructor() {
@@ -23,6 +22,15 @@ export class MissileStrikeAction extends CommanderAction {
       castTimeSeconds: 1,
       maxCharges: 3,
     });
+  }
+
+  protected async onBeforeExecute(
+    ctx: CommanderActionExecutionContext,
+  ): Promise<void> {
+    mod.DisplayHighlightedWorldLogMessage(
+      mod.Message(mod.stringkeys.commanderActionLog.precisionAirstrike),
+      mod.GetTeam(ctx.teamId),
+    );
   }
 
   protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
@@ -154,10 +162,10 @@ export class MissileStrikeAction extends CommanderAction {
   }
 }
 
-export class ArtilleryStrikeAction extends CommanderAction {
+export class ArtilleryAction extends CommanderAction {
   public constructor() {
     super({
-      id: CommanderActionId.ArtilleryStrike,
+      id: CommanderActionId.Artillery,
       name: "Artillery Strike",
       kind: CommanderActionKind.Weapon,
       cooldownSeconds: 30,
@@ -166,9 +174,17 @@ export class ArtilleryStrikeAction extends CommanderAction {
     });
   }
 
+  protected async onBeforeExecute(
+    ctx: CommanderActionExecutionContext,
+  ): Promise<void> {
+    mod.DisplayHighlightedWorldLogMessage(
+      mod.Message(mod.stringkeys.commanderActionLog.artillery),
+      mod.GetTeam(ctx.teamId),
+    );
+  }
+
   protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
     const targetPos = ctx.targetPos;
-    if (targetPos === null) return;
 
     const artilleryStrikeNumbers = 12;
     const artillerySpreadRadius = 18;
@@ -259,6 +275,15 @@ export class SmokeBarrageAction extends CommanderAction {
     });
   }
 
+  protected async onBeforeExecute(
+    ctx: CommanderActionExecutionContext,
+  ): Promise<void> {
+    mod.DisplayHighlightedWorldLogMessage(
+      mod.Message(mod.stringkeys.commanderActionLog.smokeBarrage),
+      mod.GetTeam(ctx.teamId),
+    );
+  }
+
   protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
     const targetPos = ctx.targetPos;
     if (targetPos === null) return;
@@ -276,7 +301,7 @@ export class SmokeBarrageAction extends CommanderAction {
 
 export function RegisterCommanderWeapons(): void {
   CommanderActionRegistry.Register(new MissileStrikeAction());
-  CommanderActionRegistry.Register(new ArtilleryStrikeAction());
+  CommanderActionRegistry.Register(new ArtilleryAction());
   CommanderActionRegistry.Register(new SmokeBarrageAction());
 }
 

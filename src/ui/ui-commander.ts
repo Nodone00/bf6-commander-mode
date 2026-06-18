@@ -19,10 +19,9 @@ import {
 } from "../commander/sound";
 import {
   CommanderManager,
-  CommanderSignalStatus,
   CommanderStatus,
 } from "../commander/commander-manager";
-import { CameraZoomLevel } from "../commander/cameras";
+import { CameraZoomLevel } from "../commander/camera";
 import { DEBUG_CONFIG } from "../main";
 import { CommanderOrders, CommanderOrderType } from "../commander/orders";
 
@@ -308,8 +307,8 @@ export class CommanderActionMenuUI {
       },
       {
         id: "artillery_strike",
-        label: mod.Message(mod.stringkeys.commanderMenu.artilleryHeavyStrike),
-        actionId: CommanderActionId.ArtilleryStrike,
+        label: mod.Message(mod.stringkeys.commanderMenu.artillery),
+        actionId: CommanderActionId.Artillery,
       },
       {
         id: "smoke_barrage",
@@ -928,7 +927,9 @@ export class CommanderViewUI {
     {};
 
   public readonly root: UI.Container;
-  public readonly signalLostContainer: UI.Container;
+  public readonly signalContainer: UI.Container;
+  public readonly signalPrimaryLabel: UI.Text;
+  public readonly signalSecondaryLabel: UI.Text;
 
   private readonly receiver: mod.Player;
   private readonly playerId: number;
@@ -1120,7 +1121,7 @@ export class CommanderViewUI {
       receiver,
     );
 
-    this.signalLostContainer = new UI.Container(
+    this.signalContainer = new UI.Container(
       {
         parent: this.root,
         x: 0,
@@ -1136,9 +1137,9 @@ export class CommanderViewUI {
       receiver,
     );
 
-    new UI.Text(
+    this.signalPrimaryLabel = new UI.Text(
       {
-        parent: this.signalLostContainer,
+        parent: this.signalContainer,
         x: 0,
         y: -25,
         width: fullScreenSurface.width,
@@ -1146,8 +1147,8 @@ export class CommanderViewUI {
         anchor: mod.UIAnchor.Center,
         bgFill: mod.UIBgFill.Solid,
         bgColor: CommanderViewUI.COLORS.BLACK,
-        bgAlpha: 0.75,
-        message: mod.Message(mod.stringkeys.commanderView.outpostSignalLost),
+        bgAlpha: 0.9,
+        message: mod.Message(""),
         textColor: CommanderViewUI.COLORS.BF.GREY_LIGHT,
         textSize: UITheme.fontSize.small,
         textAnchor: mod.UIAnchor.Center,
@@ -1155,17 +1156,15 @@ export class CommanderViewUI {
       receiver,
     );
 
-    new UI.Text(
+    this.signalSecondaryLabel = new UI.Text(
       {
-        parent: this.signalLostContainer,
+        parent: this.signalContainer,
         x: 0,
         y: 0,
         width: 400,
         height: 25,
         anchor: mod.UIAnchor.Center,
-        message: mod.Message(
-          mod.stringkeys.commanderView.reestablishingPartialSignal,
-        ),
+        message: mod.Message(""),
         textColor: CommanderViewUI.COLORS.BF.GREY_LIGHT,
         textSize: UITheme.fontSize.smaller,
         textAnchor: mod.UIAnchor.Center,
@@ -1209,12 +1208,63 @@ export class CommanderViewUI {
     CommanderViewUI.Get(receiver)?.hide();
   }
 
-  public static ShowSignalLost(receiver: mod.Player): void {
-    CommanderViewUI.Get(receiver)?.signalLostContainer.show();
+  public static ShowSignalNotice(
+    receiver: mod.Player,
+    signalLost: boolean,
+  ): void {
+    const ui = CommanderViewUI.Get(receiver);
+    if (!ui) return;
+
+    let primaryMessage: mod.Message;
+    let secondaryMessage: mod.Message;
+
+    if (signalLost) {
+      primaryMessage = mod.Message(
+        mod.stringkeys.commanderView.outpostSignalLost,
+      );
+      secondaryMessage = mod.Message(
+        mod.stringkeys.commanderView.reestablishingPartialSignal,
+      );
+    } else {
+      primaryMessage = mod.Message(mod.stringkeys.commanderView.initializing);
+      secondaryMessage = mod.Message(
+        mod.stringkeys.commanderView.establishingSignal,
+      );
+    }
+
+    ui.signalPrimaryLabel.setMessage(primaryMessage);
+    ui.signalSecondaryLabel.setMessage(secondaryMessage);
+    ui.signalContainer.show();
   }
 
-  public static HideSignalLost(receiver: mod.Player): void {
-    CommanderViewUI.Get(receiver)?.signalLostContainer.hide();
+  public static async HideSignalNotice(
+    receiver: mod.Player,
+    fadeOut?: boolean,
+  ): Promise<void> {
+    const ui = CommanderViewUI.Get(receiver);
+    if (!ui) return;
+
+    if (fadeOut) {
+      const fadeDuration = 1;
+      const stepSeconds = 0.1;
+      const initialBgAlpha = ui.signalPrimaryLabel.bgAlpha;
+
+      let elapsed = 0;
+
+      for (let t = 0; t < fadeDuration; t += stepSeconds) {
+        await mod.Wait(stepSeconds);
+
+        const alpha = initialBgAlpha * (1 - elapsed / fadeDuration);
+        ui.signalPrimaryLabel.setBgAlpha(alpha);
+        elapsed += stepSeconds;
+      }
+
+      ui.signalPrimaryLabel.setBgAlpha(0);
+      ui.signalContainer.hide();
+      ui.signalPrimaryLabel.setBgAlpha(initialBgAlpha);
+    } else {
+      CommanderViewUI.Get(receiver)?.signalContainer.hide();
+    }
   }
 
   public static Toggle(receiver: mod.Player): void {
@@ -1270,7 +1320,7 @@ export class CommanderViewUI {
   }
 }
 
-type CommanderAc130HudActionRow = {
+type CommanderHudActionRow = {
   actionId: CommanderActionId;
   label: mod.Message;
   cooldownSeconds: number;
@@ -1278,6 +1328,12 @@ type CommanderAc130HudActionRow = {
   root: UI.Container;
   labelText: UI.Text;
   statusText: UI.Text;
+
+  lastActionEnabled: boolean | null;
+  lastCharges: number;
+  lastMaxCharges: number;
+  lastRemaining: number;
+  lastHasCharges: boolean | null;
 };
 
 type CommanderTargetActionSource = {
@@ -1311,6 +1367,7 @@ export class CommanderTargetUI {
     reticleAlpha: 0.75,
     lineColorAlpha: 1,
     textAlpha: 0.85,
+    statusTextAlpha: 0.95,
     dimTextAlpha: 0.4,
 
     centerBoxSize: 30,
@@ -1374,7 +1431,7 @@ export class CommanderTargetUI {
   private readonly targetGridText: UI.Text;
   private readonly targetElevationText: UI.Text;
 
-  private readonly actionRows: CommanderAc130HudActionRow[] = [];
+  private readonly actionRows: CommanderHudActionRow[] = [];
 
   private visibleValue = true;
   private loopVersion = 0;
@@ -1923,7 +1980,7 @@ export class CommanderTargetUI {
           message: mod.Message(""),
           textSize: UITheme.fontSize.smallest,
           textColor: CommanderTargetUI.COLORS.BF.GREEN_BRIGHT,
-          textAlpha: this.layout.textAlpha,
+          textAlpha: this.layout.statusTextAlpha,
           textAnchor: mod.UIAnchor.CenterRight,
           visible: true,
           depth: mod.UIDepth.AboveGameUI,
@@ -1939,6 +1996,12 @@ export class CommanderTargetUI {
         root: rowRoot,
         labelText,
         statusText,
+
+        lastActionEnabled: null,
+        lastCharges: -1,
+        lastMaxCharges: -1,
+        lastRemaining: -1,
+        lastHasCharges: null,
       });
     }
 
@@ -2207,10 +2270,6 @@ export class CommanderTargetUI {
     let statusMessage: mod.Message;
     let statusColor: mod.Vector;
 
-    const commangerSignalStatus = CommanderManager.GetSignalStatusForTeam(
-      Teams.GetId(mod.GetTeam(this.receiver)),
-    );
-
     switch (newStatus) {
       case CommanderStatus.Initializing:
         statusMessage = mod.Message(
@@ -2219,17 +2278,20 @@ export class CommanderTargetUI {
         statusColor = CommanderTargetUI.COLORS.WHITE;
         break;
       case CommanderStatus.Online:
-        if (commangerSignalStatus === CommanderSignalStatus.Normal) {
-          statusMessage = mod.Message(
-            mod.stringkeys.commanderView.status_online,
-          );
-          statusColor = CommanderTargetUI.COLORS.WHITE;
-        } else {
-          statusMessage = mod.Message(
-            mod.stringkeys.commanderView.status_online_disrupted,
-          );
-          statusColor = CommanderTargetUI.COLORS.BF.YELLOW_BRIGHT;
-        }
+        statusMessage = mod.Message(mod.stringkeys.commanderView.status_online);
+        statusColor = CommanderTargetUI.COLORS.WHITE;
+        break;
+      case CommanderStatus.OnlineDisrupted:
+        statusMessage = mod.Message(
+          mod.stringkeys.commanderView.status_online_disrupted,
+        );
+        statusColor = CommanderTargetUI.COLORS.BF.YELLOW_BRIGHT;
+        break;
+      case CommanderStatus.SignalLost:
+        statusMessage = mod.Message(
+          mod.stringkeys.commanderView.status_signal_lost,
+        );
+        statusColor = CommanderTargetUI.COLORS.BF.RED_BRIGHT;
         break;
       case CommanderStatus.Offline:
         statusMessage = mod.Message(
@@ -2277,6 +2339,7 @@ export class CommanderTargetUI {
         );
         targetStatusColor = CommanderTargetUI.COLORS.BF.RED_BRIGHT;
         break;
+
       case CommanderTargetStatus.Acquiring:
         targetStatusMessage = mod.Message(
           mod.stringkeys.commanderView.target_status_acquiring,
@@ -2321,7 +2384,28 @@ export class CommanderTargetUI {
   }
 
   private updateActions(): void {
+    const teamId = Teams.GetId(mod.GetTeam(this.receiver));
+
     for (const row of this.actionRows) {
+      const actionEnabled = CommanderActionRegistry.IsActionEnabledForTeam(
+        teamId,
+        row.actionId,
+      );
+
+      if (!actionEnabled) {
+        if (row.lastActionEnabled !== false) {
+          row.labelText.setTextAlpha(this.layout.dimTextAlpha);
+          row.statusText.setMessage(
+            mod.Message(mod.stringkeys.commanderActionsUI.noSignal),
+          );
+          row.statusText.setTextColor(CommanderTargetUI.COLORS.BF.RED_BRIGHT);
+
+          row.lastActionEnabled = false;
+        }
+
+        continue;
+      }
+
       const charges = CommanderActionCharges.GetCharges(
         this.playerId,
         row.actionId,
@@ -2335,6 +2419,24 @@ export class CommanderTargetUI {
       );
 
       const hasCharges = charges > 0;
+
+      const needsFullRefresh =
+        row.lastActionEnabled !== true ||
+        row.lastCharges !== charges ||
+        row.lastMaxCharges !== maxCharges ||
+        row.lastRemaining !== remaining ||
+        row.lastHasCharges !== hasCharges;
+
+      if (!needsFullRefresh) {
+        continue;
+      }
+
+      row.lastActionEnabled = true;
+      row.lastCharges = charges;
+      row.lastMaxCharges = maxCharges;
+      row.lastRemaining = remaining;
+      row.lastHasCharges = hasCharges;
+
       const statusMessage =
         hasCharges && remaining > 0
           ? mod.Message(
@@ -2357,12 +2459,12 @@ export class CommanderTargetUI {
                 );
 
       row.statusText.setMessage(statusMessage);
+
       row.statusText.setTextColor(
         hasCharges
           ? CommanderTargetUI.COLORS.BF.GREEN_BRIGHT
           : CommanderTargetUI.COLORS.BF.RED_BRIGHT,
       );
-      row.statusText.setTextAlpha(this.layout.textAlpha);
 
       row.labelText.setTextAlpha(
         hasCharges ? this.layout.textAlpha : this.layout.dimTextAlpha,

@@ -517,6 +517,9 @@ export class CommanderCameraSession {
 
       await mod.Wait(0.1);
 
+      mod.SetCameraTypeForPlayer(this.player, mod.Cameras.Fixed, this.rig.id);
+      //mod.UndeployPlayer(player);
+
       const initializeDurationSeconds = 10;
       let initializeElapsedSeconds = 0;
       let cameraInitialized = false;

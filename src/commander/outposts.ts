@@ -1,25 +1,16 @@
-import { Player } from "../player/player";
 import { PlayerStates } from "../player/player-helpers";
-import { Teams, TeamsManager } from "../teams/teams";
+import { Teams } from "../teams/teams";
 import { UITheme } from "../ui/ui-theme";
 import { WorldIcons } from "../ui/worldicons";
 import { Logger } from "../utils/debugger";
 import { V3, Vector } from "../utils/vector-math";
 import { CommanderSFX, CommanderSFXManager } from "./sound";
 import { OutpostInteractionProgressUI } from "../ui/ui-commander-outpost";
-import {
-  CommanderManager,
-  CommanderSignalStatus,
-  CommanderStatus,
-} from "./commander-manager";
-import { CommanderTargetUI, CommanderViewUI } from "../ui/ui-commander";
-import {
-  CameraZoomLevel,
-  CommanderCameraManager,
-  CommanderCameraSession,
-} from "./cameras";
+import { CommanderStatus, CommanderManager } from "./commander-manager";
+import { SetCommanderSpawnMode } from "../main";
+import { Player } from "../player/player";
 
-enum OutpostStates {
+export enum OutpostStates {
   Offline,
   Online,
   Compromised,
@@ -38,7 +29,7 @@ export class CommanderOutpost {
   private static readonly stateTransitionEstablishingDuration = 16;
   private static readonly stateTransitionDisruptingDuration = 16;
 
-  private static readonly signalLostDuration = 8;
+  private static readonly signalLostDuration = 12;
 
   private state: OutpostStates = OutpostStates.Offline;
   private stateTransition: OutpostStateTransitions =
@@ -115,7 +106,7 @@ export class CommanderOutpost {
     this.friendlyWorldIconId = WorldIcons.New(this.interactPointPosition, {
       icon: mod.WorldIconImages.Cross,
       iconVisible: true,
-      text: mod.Message(mod.stringkeys.commanderOutpost.worldIconOffline),
+      text: mod.Message(mod.stringkeys.commanderOutpostWorldicons.Offline),
       textVisible: true,
       color: UITheme.colors.BF.GREY_MID,
       teamReceiver: mod.GetTeam(this.teamId),
@@ -134,7 +125,7 @@ export class CommanderOutpost {
     this.enemyWorldIconId = WorldIcons.New(this.interactPointPosition, {
       icon: mod.WorldIconImages.Cross,
       iconVisible: false,
-      text: mod.Message(mod.stringkeys.commanderOutpost.worldIconOffline),
+      text: mod.Message(mod.stringkeys.commanderOutpostWorldicons.Offline),
       textVisible: false,
       color: UITheme.colors.BF.GREY_MID,
       teamReceiver: mod.GetTeam(otherTeamId),
@@ -164,7 +155,7 @@ export class CommanderOutpost {
       case OutpostStates.Offline:
         WorldIcons.SetText(
           this.friendlyWorldIconId,
-          mod.Message(mod.stringkeys.commanderOutpost.worldIconOffline),
+          mod.Message(mod.stringkeys.commanderOutpostWorldicons.Offline),
         );
         WorldIcons.SetColor(
           this.friendlyWorldIconId,
@@ -177,7 +168,7 @@ export class CommanderOutpost {
       case OutpostStates.Compromised:
         WorldIcons.SetText(
           this.friendlyWorldIconId,
-          mod.Message(mod.stringkeys.commanderOutpost.worldIconCompromised),
+          mod.Message(mod.stringkeys.commanderOutpostWorldicons.Compromised),
         );
         WorldIcons.SetColor(
           this.friendlyWorldIconId,
@@ -194,7 +185,7 @@ export class CommanderOutpost {
 
         WorldIcons.SetText(
           this.enemyWorldIconId,
-          mod.Message(mod.stringkeys.commanderOutpost.worldIconCompromised),
+          mod.Message(mod.stringkeys.commanderOutpostWorldicons.Compromised),
         );
         WorldIcons.SetColor(
           this.enemyWorldIconId,
@@ -212,7 +203,7 @@ export class CommanderOutpost {
       case OutpostStates.Online:
         WorldIcons.SetText(
           this.friendlyWorldIconId,
-          mod.Message(mod.stringkeys.commanderOutpost.worldIconOnline),
+          mod.Message(mod.stringkeys.commanderOutpostWorldicons.Online),
         );
         WorldIcons.SetColor(
           this.friendlyWorldIconId,
@@ -229,7 +220,7 @@ export class CommanderOutpost {
 
         WorldIcons.SetText(
           this.enemyWorldIconId,
-          mod.Message(mod.stringkeys.commanderOutpost.worldIconOnline),
+          mod.Message(mod.stringkeys.commanderOutpostWorldicons.Online),
         );
         WorldIcons.SetColor(
           this.enemyWorldIconId,
@@ -247,7 +238,7 @@ export class CommanderOutpost {
     }
   }
 
-  private GetCurrentState(): OutpostStates {
+  public GetCurrentState(): OutpostStates {
     return this.state;
   }
 
@@ -318,8 +309,8 @@ export class CommanderOutpost {
     player: mod.Player,
     outpost: CommanderOutpost,
   ): Promise<void> {
-    const state = outpost.GetCurrentState();
-    const stateTransition = outpost.GetCurrentStateTransition();
+    const initialState = outpost.GetCurrentState();
+    const initialStateTransition = outpost.GetCurrentStateTransition();
 
     if (!outpost.interactPointObj) {
       Logger.NewError(
@@ -330,17 +321,17 @@ export class CommanderOutpost {
       return;
     }
 
-    if (state === OutpostStates.Online) {
+    if (initialState === OutpostStates.Online) {
       return;
     }
 
-    if (stateTransition !== OutpostStateTransitions.None) {
+    if (initialStateTransition !== OutpostStateTransitions.None) {
       return;
     }
 
     if (
-      state === OutpostStates.Offline ||
-      state === OutpostStates.Compromised
+      initialState === OutpostStates.Offline ||
+      initialState === OutpostStates.Compromised
     ) {
       outpost.SetStateTransition(OutpostStateTransitions.EstablishingSignal);
       outpost.stateTransitionProgress = this.stateTransitionDefaultProgress;
@@ -388,13 +379,15 @@ export class CommanderOutpost {
             outpost.stateTransitionProgress >
             CommanderOutpost.stateTransitionEstablishingDuration
           ) {
-            CommanderOutpost.CompleteFriendlyRestore(player, outpost);
+            CommanderOutpost.CompleteFriendlyRestore(
+              initialState,
+              player,
+              outpost,
+            );
             break;
           }
         }
       } finally {
-        outpost.SetStateTransition(OutpostStateTransitions.None);
-
         if (loadingSFX) {
           mod.StopSound(loadingSFX);
         }
@@ -406,14 +399,24 @@ export class CommanderOutpost {
   }
 
   private static CompleteFriendlyRestore(
+    initialState: OutpostStates,
     player: mod.Player,
     outpost: CommanderOutpost,
   ): void {
     outpost.SetState(OutpostStates.Online);
 
-    CommanderManager.SetSignalStatusForTeam(
+    let commanderPlayer: mod.Player | null = null;
+
+    if (initialState === OutpostStates.Offline) {
+      commanderPlayer = outpost.SetInteractPlayerCommander(player);
+    } else if (initialState === OutpostStates.Compromised) {
+      //Show UI
+    }
+
+    CommanderManager.SetStatusForTeamId(
+      commanderPlayer ?? null,
       outpost.teamId,
-      CommanderSignalStatus.Normal,
+      CommanderStatus.Online,
     );
 
     CommanderSFXManager.PlayForTeam(
@@ -424,6 +427,20 @@ export class CommanderOutpost {
       100,
       2,
     );
+  }
+
+  private SetInteractPlayerCommander(player: mod.Player): mod.Player | null {
+    const teamId = Teams.GetId(mod.GetTeam(player));
+    if (CommanderManager.GetTeamIdHasCommander(teamId)) {
+      return null;
+    }
+    SetCommanderSpawnMode("camera"); // TODO: Remove
+
+    const ps = Player.Get(player);
+    if (!ps) return null;
+
+    ps.SetIsCommander(true);
+    return player;
   }
 
   public static async OnPlayerInteractWithEnemyOutpost(
@@ -441,21 +458,21 @@ export class CommanderOutpost {
 
     const playerTeamId = Teams.GetId(mod.GetTeam(player));
 
-    const state = outpost.GetCurrentState();
-    const stateTransition = outpost.GetCurrentStateTransition();
+    const initialState = outpost.GetCurrentState();
+    const initialStateTransition = outpost.GetCurrentStateTransition();
 
     if (
-      state === OutpostStates.Offline ||
-      state === OutpostStates.Compromised
+      initialState === OutpostStates.Offline ||
+      initialState === OutpostStates.Compromised
     ) {
       return;
     }
 
-    if (stateTransition !== OutpostStateTransitions.None) {
+    if (initialStateTransition !== OutpostStateTransitions.None) {
       return;
     }
 
-    if (state === OutpostStates.Online) {
+    if (initialState === OutpostStates.Online) {
       outpost.SetStateTransition(OutpostStateTransitions.DisruptingSignal);
       outpost.stateTransitionProgress = this.stateTransitionDefaultProgress;
 
@@ -512,13 +529,15 @@ export class CommanderOutpost {
             outpost.stateTransitionProgress >
             CommanderOutpost.stateTransitionDisruptingDuration
           ) {
-            CommanderOutpost.CompleteEnemyDisruption(player, outpost);
+            CommanderOutpost.CompleteEnemyDisruption(
+              initialState,
+              player,
+              outpost,
+            );
             break;
           }
         }
       } finally {
-        outpost.SetStateTransition(OutpostStateTransitions.None);
-
         if (loadingSFX) {
           mod.StopSound(loadingSFX);
         }
@@ -534,6 +553,7 @@ export class CommanderOutpost {
   }
 
   private static CompleteEnemyDisruption(
+    initialState: OutpostStates,
     player: mod.Player,
     outpost: CommanderOutpost,
   ): void {

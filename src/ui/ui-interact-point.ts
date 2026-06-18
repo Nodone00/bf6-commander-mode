@@ -86,24 +86,6 @@ export class InteractPointUI {
 
           ps.SetIsCommander(true);
 
-          const fixedCameraConfig =
-            TEAM_FIXED_CAMERAS[teamId as keyof typeof TEAM_FIXED_CAMERAS];
-          if (!fixedCameraConfig) {
-            Logger.NewError(
-              "InteractPointUI",
-              `No fixed camera configured for team id ${teamId}`,
-              5,
-            );
-            return;
-          }
-
-          mod.SetCameraTypeForPlayer(
-            player,
-            mod.Cameras.Fixed,
-            fixedCameraConfig.godotObjId,
-          );
-          //mod.UndeployPlayer(player);
-
           // TODO: BELOW IS FOR DEBUG ONLY - REMOVE
           await mod.Wait(20);
           const outpost = CommanderOutpost.GetByTeamId(teamId);
@@ -114,7 +96,7 @@ export class InteractPointUI {
             );
             await mod.Wait(30);
             CommanderOutpost.OnPlayerInteractWithEnemyOutpost(player, outpost);
-            await mod.Wait(30);
+            await mod.Wait(45);
             CommanderOutpost.OnPlayerInteractWithFriendlyOutpost(
               player,
               outpost,
