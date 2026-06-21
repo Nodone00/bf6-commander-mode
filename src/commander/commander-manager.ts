@@ -7,6 +7,7 @@ import { CameraZoomLevel, CommanderCameraManager } from "./camera";
 import { CommanderTargetUI, CommanderViewUI } from "../ui/ui-commander";
 import {
   CommanderActionRegistry,
+  CommanderActionId,
   CommanderActionsEnabledWhenOnlineDisrupted,
   CommanderActionCharges,
   CommanderTargeting,
@@ -275,6 +276,16 @@ export class CommanderManager {
     teamId: number,
     status: CommanderStatus,
   ): void {
+    const previousStatus = CommanderManager.GetStatusForTeamId(teamId);
+
+    const startupCooldownActionIds =
+      status === CommanderStatus.Online
+        ? CommanderManager.GetActionIdsDisabledBeforeStatusChange(
+            teamId,
+            previousStatus,
+          )
+        : [];
+
     CommanderManager.commanderStatusByTeamId.set(teamId, status);
 
     CommanderManager.RefreshCommanderUIForTeamId(teamId);
@@ -299,6 +310,13 @@ export class CommanderManager {
 
     const commanderPlayerId = Player.GetId(commanderPlayer);
     if (commanderPlayerId !== null) {
+      if (status === CommanderStatus.Online) {
+        CommanderTargetUI.StartStartupCooldowns(
+          commanderPlayer,
+          startupCooldownActionIds,
+        );
+      }
+
       CommanderActionCharges.UpdateUI(commanderPlayerId);
     }
 
@@ -330,6 +348,33 @@ export class CommanderManager {
         CommanderTargetStatus.Ready,
       );
     }
+  }
+
+  private static GetActionIdsDisabledBeforeStatusChange(
+    teamId: number,
+    previousStatus: CommanderStatus,
+  ): CommanderActionId[] {
+    const disabledActionIds: CommanderActionId[] = [];
+
+    const previousStatusDisabledAllActions =
+      previousStatus !== CommanderStatus.Online &&
+      previousStatus !== CommanderStatus.OnlineDisrupted;
+
+    const actions = CommanderActionRegistry.GetAll();
+
+    for (let i = 0; i < actions.length; i++) {
+      const actionId = actions[i].config.id;
+
+      const wasDisabled =
+        previousStatusDisabledAllActions ||
+        !CommanderActionRegistry.IsActionEnabledForTeam(teamId, actionId);
+
+      if (wasDisabled) {
+        disabledActionIds.push(actionId);
+      }
+    }
+
+    return disabledActionIds;
   }
 
   // Commander UI Refresh

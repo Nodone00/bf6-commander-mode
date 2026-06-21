@@ -1,5 +1,8 @@
 Objective A: 101
 Objective B: 102
+Objective C: 103
+Objective D: 104
+Objective E: 105
 
 CommanderOutPostInteractPointTeam1: 151
 CommanderOutPostInteractPointTeam2: 152

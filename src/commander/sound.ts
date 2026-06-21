@@ -136,6 +136,8 @@ export const CommanderSFX = {
 
   ObjectiveReceived:
     mod.RuntimeSpawn_Common.SFX_UI_SP_ObjectiveReceived_In_OneShot2D,
+
+  EnemyHit: mod.RuntimeSpawn_Common.SFX_Soldier_Damage_Throwable_OneShot2D,
 } as const;
 
 export const CommanderTeamSFX = {
@@ -152,6 +154,7 @@ export const CommanderPlayerSFX = {
   CommanderLoadIntoPosition: CommanderSFX.CommanderLoadIntoPosition,
   CommanderInPosition: CommanderSFX.CommanderInPosition,
   WeaponReady: CommanderSFX.WeaponReady,
+  EnemyHit: CommanderSFX.EnemyHit,
 } as const;
 
 export const CommanderWorldSFX = {

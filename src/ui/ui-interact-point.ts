@@ -87,7 +87,7 @@ export class InteractPointUI {
           ps.SetIsCommander(true);
 
           // TODO: BELOW IS FOR DEBUG ONLY - REMOVE
-          await mod.Wait(20);
+          /*await mod.Wait(20);
           const outpost = CommanderOutpost.GetByTeamId(teamId);
           if (outpost) {
             CommanderOutpost.OnPlayerInteractWithFriendlyOutpost(
@@ -101,7 +101,7 @@ export class InteractPointUI {
               player,
               outpost,
             );
-          }
+          }*/
         },
       },
       {

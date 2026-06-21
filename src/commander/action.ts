@@ -25,6 +25,7 @@ export enum CommanderActionId {
   //VehicleDropAntiAir = "vehicle_drop_anti_air",
   //VehicleDropSupportHelicopter = "vehicle_drop_support_helicopter",
   UAV = "uav",
+  InfantryScan = "infantry_scan",
 }
 
 export type CommanderActionEnabledSetting = readonly [
@@ -42,6 +43,7 @@ export const CommanderActionsEnabledWhenOnlineDisrupted: readonly CommanderActio
     [CommanderActionId.VehicleDropTank, false],
     [CommanderActionId.VehicleDropHeavyTransport, false],
     [CommanderActionId.UAV, true],
+    [CommanderActionId.InfantryScan, true],
   ];
 
 export enum CommanderTargetStatus {
@@ -71,6 +73,7 @@ export type CommanderActionConfig = {
   name: string;
   kind: CommanderActionKind;
   cooldownSeconds: number;
+  startupCooldownSeconds: number;
   castTimeSeconds: number;
   maxCharges: number;
   previousOrder?: Order;
@@ -287,6 +290,28 @@ export class CommanderActionCharges {
     state.charges = Math.min(action.config.maxCharges, state.charges + 1);
 
     CommanderActionCharges.UpdateUI(playerId);
+  }
+
+  public static SetCharges(
+    playerId: number,
+    actionId: CommanderActionId,
+    charges: number,
+    updateUI = true,
+  ): void {
+    const action = CommanderActionRegistry.Get(actionId);
+    if (action === null) return;
+
+    const state = CommanderActionCharges.GetOrCreateState(
+      playerId,
+      actionId,
+      action.config.maxCharges,
+    );
+
+    state.charges = Math.max(0, Math.min(action.config.maxCharges, charges));
+
+    if (updateUI) {
+      CommanderActionCharges.UpdateUI(playerId);
+    }
   }
 
   public static GetCharges(
@@ -632,36 +657,6 @@ export class CommanderTargeting {
 
     const ctx = pending.ctx;
     const hitPos = Vector.ToV3(eventPoint);
-
-    if (pending.phase === "camera_look") {
-      const verticalStart = V3.Create(hitPos.x, hitPos.y + 500, hitPos.z);
-      const verticalEnd = V3.Create(hitPos.x, hitPos.y - 500, hitPos.z);
-
-      CommanderTargeting.pendingRaycastByPlayerId.set(playerId, {
-        ctx,
-        phase: "vertical_ground",
-      });
-
-      void mod.Wait(0).then(() => {
-        const currentPending =
-          CommanderTargeting.pendingRaycastByPlayerId.get(playerId);
-
-        if (
-          currentPending === undefined ||
-          currentPending.phase !== "vertical_ground"
-        ) {
-          return;
-        }
-
-        mod.RayCast(
-          ctx.commander,
-          V3.ToVector(verticalStart),
-          V3.ToVector(verticalEnd),
-        );
-      });
-
-      return;
-    }
 
     CommanderTargeting.SetTargetPosition(ctx, hitPos);
 

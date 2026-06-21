@@ -316,6 +316,11 @@ export class CommanderActionMenuUI {
         actionId: CommanderActionId.SmokeBarrage,
       },
       {
+        id: "infantry_scan",
+        label: mod.Message(mod.stringkeys.commanderMenu.supportInfantryScan),
+        actionId: CommanderActionId.InfantryScan,
+      },
+      {
         id: "uav",
         label: mod.Message(mod.stringkeys.commanderMenu.supportUAV),
         actionId: CommanderActionId.UAV,
@@ -1379,7 +1384,7 @@ export class CommanderTargetUI {
     innerLineLength: 58,
     crossLineLength: 250,
     horizontalLineLength: 200,
-    lineThickness: 1,
+    lineThickness: 2,
 
     cornerSize: 68,
 
@@ -2018,6 +2023,8 @@ export class CommanderTargetUI {
     const tickLarge = this.layout.ladderTickLarge;
     const tickSmall = this.layout.ladderTickSmall;
 
+    const lineTickness = this.layout.lineThickness;
+
     const elevationRoot = new UI.Container(
       {
         parent: this.root,
@@ -2038,7 +2045,7 @@ export class CommanderTargetUI {
       root: elevationRoot,
       x: 0,
       y: 0,
-      width: 1,
+      width: lineTickness,
       height,
       anchor: mod.UIAnchor.CenterLeft,
       alpha: this.layout.lineColorAlpha,
@@ -2049,7 +2056,7 @@ export class CommanderTargetUI {
       x: 0,
       y: 0,
       width: tickLarge,
-      height: 1,
+      height: lineTickness,
       anchor: mod.UIAnchor.TopLeft,
       alpha: this.layout.lineColorAlpha,
     });
@@ -2059,7 +2066,7 @@ export class CommanderTargetUI {
       x: 0,
       y: height / 2,
       width: tickLarge,
-      height: 1,
+      height: lineTickness,
       anchor: mod.UIAnchor.TopLeft,
       alpha: this.layout.lineColorAlpha,
     });
@@ -2069,7 +2076,7 @@ export class CommanderTargetUI {
       x: 0,
       y: height,
       width: tickLarge,
-      height: 1,
+      height: lineTickness,
       anchor: mod.UIAnchor.TopLeft,
       alpha: this.layout.lineColorAlpha,
     });
@@ -2079,7 +2086,7 @@ export class CommanderTargetUI {
       x: 0,
       y: height * 0.25,
       width: tickSmall,
-      height: 1,
+      height: lineTickness,
       anchor: mod.UIAnchor.TopLeft,
       alpha: this.layout.lineColorAlpha,
     });
@@ -2089,7 +2096,7 @@ export class CommanderTargetUI {
       x: 0,
       y: height * 0.75,
       width: tickSmall,
-      height: 1,
+      height: lineTickness,
       anchor: mod.UIAnchor.TopLeft,
       alpha: this.layout.lineColorAlpha,
     });
@@ -2589,6 +2596,40 @@ export class CommanderTargetUI {
     CommanderTargetUI.instanceByPlayerId[this.playerId] = null;
   }
 
+  public static StartStartupCooldowns(
+    player: mod.Player,
+    actionIds: readonly CommanderActionId[],
+  ): void {
+    const playerId = Player.GetId(player);
+    if (playerId === null) return;
+
+    for (let i = 0; i < actionIds.length; i++) {
+      CommanderTargetUI.StartStartupCooldownByPlayerId(playerId, actionIds[i]);
+    }
+
+    CommanderActionCharges.UpdateUI(playerId);
+  }
+
+  private static StartStartupCooldownByPlayerId(
+    playerId: number,
+    actionId: CommanderActionId,
+  ): void {
+    const action = CommanderActionRegistry.Get(actionId);
+    if (action === null) return;
+
+    const startupCooldownSeconds = action.config.startupCooldownSeconds;
+    if (startupCooldownSeconds <= 0) return;
+
+    CommanderActionCharges.SetCharges(playerId, actionId, 0, false);
+
+    CommanderTargetUI.StartCooldownByPlayerId(
+      playerId,
+      actionId,
+      startupCooldownSeconds,
+      true,
+    );
+  }
+
   public static StartCooldown(
     player: mod.Player,
     actionId: CommanderActionId,
@@ -2602,15 +2643,31 @@ export class CommanderTargetUI {
   private static StartCooldownByPlayerId(
     playerId: number,
     actionId: CommanderActionId,
+    durationOverrideSeconds?: number,
+    replaceExistingShorter = false,
   ): void {
     const action = CommanderActionRegistry.Get(actionId);
     if (action === null) return;
 
-    const cooldownSeconds = action.config.cooldownSeconds;
+    const cooldownSeconds =
+      durationOverrideSeconds ?? action.config.cooldownSeconds;
+
     if (cooldownSeconds <= 0) return;
 
     const key = CommanderTargetUI.GetCooldownKey(playerId, actionId);
-    if (CommanderTargetUI.cooldownTimerByKey.has(key)) return;
+    const existingTimer = CommanderTargetUI.cooldownTimerByKey.get(key);
+
+    if (existingTimer !== undefined) {
+      if (
+        !replaceExistingShorter ||
+        existingTimer.secondsLeft >= cooldownSeconds
+      ) {
+        return;
+      }
+
+      existingTimer.stop();
+      CommanderTargetUI.cooldownTimerByKey.delete(key);
+    }
 
     const instance = CommanderTargetUI.instanceByPlayerId[playerId] ?? null;
 

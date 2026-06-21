@@ -85,25 +85,24 @@ export class ScoreManager {
 
   private static Update(): void {
     const enabledPoints = CapturePointManager.GetEnabledPointsById();
-    if (enabledPoints.size === 0) return;
 
     let team1TicketsToSubstract = 0;
     let team2TicketsToSubstract = 0;
 
-    for (const point of enabledPoints.values()) {
-      const ownerId = point.GetOwnerId();
+    if (enabledPoints.size > 0) {
+      for (const point of enabledPoints.values()) {
+        const ownerId = point.GetOwnerId();
 
-      const ticketsToSubstract =
-        point.ticketsBleedPerSecond * ScoreManager.updateRate;
+        const ticketsToSubstract =
+          point.ticketsBleedPerSecond * ScoreManager.updateRate;
 
-      if (ownerId === Teams.Team1Id) {
-        team2TicketsToSubstract += ticketsToSubstract;
-      } else if (ownerId === Teams.Team2Id) {
-        team1TicketsToSubstract += ticketsToSubstract;
+        if (ownerId === Teams.Team1Id) {
+          team2TicketsToSubstract += ticketsToSubstract;
+        } else if (ownerId === Teams.Team2Id) {
+          team1TicketsToSubstract += ticketsToSubstract;
+        }
       }
     }
-
-    if (team1TicketsToSubstract <= 0 && team2TicketsToSubstract <= 0) return;
 
     if (team1TicketsToSubstract > 0) {
       ScoreManager.RemoveTickets(Teams.Team1Id, team1TicketsToSubstract);
@@ -113,31 +112,15 @@ export class ScoreManager {
       ScoreManager.RemoveTickets(Teams.Team2Id, team2TicketsToSubstract);
     }
 
-    const team1Tickets = ScoreManager.GetTickets(Teams.Team1Id);
-    const team2Tickets = ScoreManager.GetTickets(Teams.Team2Id);
+    ScoreManager.PublishTicketsToUI();
+  }
 
+  private static PublishTicketsToUI(): void {
     ScoreUI.UpdateAllTickets(
-      team1Tickets,
-      team2Tickets,
+      ScoreManager.GetTickets(Teams.Team1Id),
+      ScoreManager.GetTickets(Teams.Team2Id),
       ScoreManager.startingTickets,
     );
-
-    // Log only if at least one of the teams lost 100 or more tickets since the last update, or if any team reached 0 tickets
-    if (team1Tickets % 100 === 0 || team2Tickets % 100 === 0) {
-      Logger.NewEvent(
-        "ScoreManager.Update",
-        `Score update: Team ${Teams.Team1Id} : ${team1Tickets} (-${team1TicketsToSubstract}) / Team ${Teams.Team2Id} : ${team2Tickets} (-${team2TicketsToSubstract})`,
-      );
-    }
-
-    if (team1Tickets <= 0) {
-      ScoreManager.OnZeroTicketsReached(Teams.Team1Id);
-      return;
-    }
-
-    if (team2Tickets <= 0) {
-      ScoreManager.OnZeroTicketsReached(Teams.Team2Id);
-    }
   }
 
   private static async OnZeroTicketsReached(

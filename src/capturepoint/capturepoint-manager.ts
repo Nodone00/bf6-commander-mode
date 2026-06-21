@@ -24,10 +24,15 @@ export class CapturePointManager {
     number,
     UIComponents_CaptureArea.Flag
   >();
-  private static readonly captureAreaProgressLoopIdByPlayerId = new Map<
+
+  private static captureAreaProgressLoopRunning = false;
+  private static captureAreaProgressLoopVersion = 0;
+
+  private static readonly captureAreaProgressByPointId = new Map<
     number,
     number
   >();
+  private static readonly captureAreaOwnerByPointId = new Map<number, number>();
 
   private static readonly dimmingPointIds = new Set<number>();
 
@@ -58,7 +63,11 @@ export class CapturePointManager {
     CapturePointManager.playerTeamIdByPlayerId.clear();
     CapturePointManager.captureAreaFlagByPlayerId.clear();
     CapturePointManager.dimmingPointIds.clear();
-    CapturePointManager.captureAreaProgressLoopIdByPlayerId.clear();
+
+    CapturePointManager.captureAreaProgressLoopVersion++;
+    CapturePointManager.captureAreaProgressLoopRunning = false;
+    CapturePointManager.captureAreaProgressByPointId.clear();
+    CapturePointManager.captureAreaOwnerByPointId.clear();
 
     for (let i = 0; i < CapturePointManager.capturePointConfigs.length; i++) {
       const point = new CapturePoint(
@@ -360,6 +369,7 @@ export class CapturePointManager {
     CapturePointManager.UpdateObjectiveFlagState(enabledPoint);
     CapturePointManager.FlashObjectiveFlags(enabledPoint);
     CapturePointManager.UpdatePointDimmingState(enabledPoint);
+    CapturePointManager.RenderCaptureAreaFlagsForPoint(enabledPoint);
 
     Logger.NewEvent(
       "CapturePointManager.OnCapturePointCaptured",
@@ -386,6 +396,7 @@ export class CapturePointManager {
 
     CapturePointManager.UpdateObjectiveFlagState(enabledPoint);
     CapturePointManager.UpdatePointDimmingState(enabledPoint);
+    CapturePointManager.RenderCaptureAreaFlagsForPoint(enabledPoint);
 
     Logger.NewEvent(
       "CapturePointManager.OnCapturePointLost",
@@ -429,11 +440,13 @@ export class CapturePointManager {
 
     if (shouldDim) {
       CapturePointManager.dimmingPointIds.add(point.godotObjId);
+      CapturePointManager.SetCaptureAreaStateLabelsForPoint(point, true);
       CapturePointManager.StartPointDimLoop(point);
       return;
     }
 
     CapturePointManager.dimmingPointIds.delete(point.godotObjId);
+    CapturePointManager.SetCaptureAreaStateLabelsForPoint(point, false);
   }
 
   private static ShouldDimPointFromPopulation(point: CapturePoint): boolean {
@@ -473,7 +486,7 @@ export class CapturePointManager {
           void flags[i].dimOutline();
         }
 
-        await mod.Wait(1);
+        await mod.Wait(1.5);
 
         if (!CapturePointManager.dimmingPointIds.has(point.godotObjId)) {
           break;
@@ -488,10 +501,11 @@ export class CapturePointManager {
           void flags[i].undimOutline();
         }
 
-        await mod.Wait(1);
+        await mod.Wait(1.5);
       }
 
       CapturePointManager.UndimPointFlags(point);
+      CapturePointManager.SetCaptureAreaStateLabelsForPoint(point, false);
     })();
   }
 
@@ -587,63 +601,150 @@ export class CapturePointManager {
 
     flag.setLetter(point.letter);
 
-    CapturePointManager.StartCaptureAreaProgressLoopForPlayer(
-      flag,
+    flag.setStateLabelVisible(
+      CapturePointManager.dimmingPointIds.has(point.godotObjId),
+    );
+
+    CapturePointManager.RenderCaptureAreaFlagForPlayer(
       playerId,
       point.godotObjId,
+      flag,
     );
+
+    CapturePointManager.StartCaptureAreaProgressLoop();
   }
 
-  private static StartCaptureAreaProgressLoopForPlayer(
-    flag: UIComponents_CaptureArea.Flag,
-    playerId: number,
-    pointId: number,
-  ): void {
-    const loopId =
-      (CapturePointManager.captureAreaProgressLoopIdByPlayerId.get(playerId) ??
-        0) + 1;
+  private static StartCaptureAreaProgressLoop(): void {
+    if (CapturePointManager.captureAreaProgressLoopRunning) return;
 
-    CapturePointManager.captureAreaProgressLoopIdByPlayerId.set(
-      playerId,
-      loopId,
-    );
+    CapturePointManager.captureAreaProgressLoopRunning = true;
+
+    const loopVersion = ++CapturePointManager.captureAreaProgressLoopVersion;
 
     (async () => {
       while (
-        CapturePointManager.captureAreaProgressLoopIdByPlayerId.get(
-          playerId,
-        ) === loopId
+        CapturePointManager.captureAreaProgressLoopVersion === loopVersion &&
+        CapturePointManager.playerPointIdByPlayerId.size > 0
       ) {
-        const currentPointId =
-          CapturePointManager.playerPointIdByPlayerId.get(playerId);
-
-        if (currentPointId !== pointId) break;
-
-        const capturePoint = mod.GetCapturePoint(pointId);
-        const progress = mod.GetCaptureProgress(capturePoint);
-        const ownerId = Teams.GetId(mod.GetCurrentOwnerTeam(capturePoint));
-
-        const playerTeamId =
-          CapturePointManager.playerTeamIdByPlayerId.get(playerId) ??
-          Teams.NeutralId;
-
-        const isActivelyCapturing =
-          Teams.IsPlayableTeamId(playerTeamId) && ownerId !== playerTeamId;
-
-        flag.setCaptureProgress(progress, isActivelyCapturing, ownerId);
+        CapturePointManager.UpdateVisibleCaptureAreaFlags();
 
         await mod.Wait(CapturePointManager.captureAreaProgressUpdateRate);
+      }
+
+      if (CapturePointManager.captureAreaProgressLoopVersion === loopVersion) {
+        CapturePointManager.captureAreaProgressLoopRunning = false;
       }
     })();
   }
 
-  private static HideCaptureAreaFlagForPlayer(playerId: number): void {
-    CapturePointManager.captureAreaProgressLoopIdByPlayerId.set(
-      playerId,
-      (CapturePointManager.captureAreaProgressLoopIdByPlayerId.get(playerId) ??
-        0) + 1,
-    );
+  private static UpdateVisibleCaptureAreaFlags(): void {
+    CapturePointManager.captureAreaProgressByPointId.clear();
+    CapturePointManager.captureAreaOwnerByPointId.clear();
 
+    for (const pointId of CapturePointManager.playerPointIdByPlayerId.values()) {
+      if (CapturePointManager.captureAreaProgressByPointId.has(pointId)) {
+        continue;
+      }
+
+      const point = CapturePointManager.pointsById.get(pointId);
+      if (point === undefined) continue;
+
+      CapturePointManager.captureAreaProgressByPointId.set(
+        pointId,
+        point.GetProgress(),
+      );
+
+      CapturePointManager.captureAreaOwnerByPointId.set(
+        pointId,
+        point.GetOwnerId(),
+      );
+    }
+
+    for (const [
+      playerId,
+      pointId,
+    ] of CapturePointManager.playerPointIdByPlayerId) {
+      const flag = CapturePointManager.captureAreaFlagByPlayerId.get(playerId);
+      if (flag === undefined) continue;
+
+      const progress =
+        CapturePointManager.captureAreaProgressByPointId.get(pointId);
+
+      const ownerId =
+        CapturePointManager.captureAreaOwnerByPointId.get(pointId);
+
+      if (progress === undefined || ownerId === undefined) {
+        continue;
+      }
+
+      const playerTeamId =
+        CapturePointManager.playerTeamIdByPlayerId.get(playerId) ??
+        Teams.NeutralId;
+
+      const isActivelyCapturing =
+        Teams.IsPlayableTeamId(playerTeamId) && ownerId !== playerTeamId;
+
+      flag.setCaptureProgress(progress, isActivelyCapturing, ownerId);
+    }
+  }
+
+  private static RenderCaptureAreaFlagForPlayer(
+    playerId: number,
+    pointId: number,
+    flag: UIComponents_CaptureArea.Flag,
+  ): void {
+    const point = CapturePointManager.pointsById.get(pointId);
+    if (point === undefined) return;
+
+    const ownerId = point.GetOwnerId();
+    const progress = point.GetProgress();
+
+    const playerTeamId =
+      CapturePointManager.playerTeamIdByPlayerId.get(playerId) ??
+      Teams.NeutralId;
+
+    const isActivelyCapturing =
+      Teams.IsPlayableTeamId(playerTeamId) && ownerId !== playerTeamId;
+
+    flag.setCaptureProgress(progress, isActivelyCapturing, ownerId);
+  }
+
+  private static RenderCaptureAreaFlagsForPoint(point: CapturePoint): void {
+    for (const [
+      playerId,
+      pointId,
+    ] of CapturePointManager.playerPointIdByPlayerId) {
+      if (pointId !== point.godotObjId) continue;
+
+      const flag = CapturePointManager.captureAreaFlagByPlayerId.get(playerId);
+      if (flag === undefined) continue;
+
+      CapturePointManager.RenderCaptureAreaFlagForPlayer(
+        playerId,
+        point.godotObjId,
+        flag,
+      );
+    }
+  }
+
+  private static SetCaptureAreaStateLabelsForPoint(
+    point: CapturePoint,
+    visible: boolean,
+  ): void {
+    for (const [
+      playerId,
+      pointId,
+    ] of CapturePointManager.playerPointIdByPlayerId) {
+      if (pointId !== point.godotObjId) continue;
+
+      const flag = CapturePointManager.captureAreaFlagByPlayerId.get(playerId);
+      if (flag === undefined) continue;
+
+      flag.setStateLabelVisible(visible);
+    }
+  }
+
+  private static HideCaptureAreaFlagForPlayer(playerId: number): void {
     const flag = CapturePointManager.captureAreaFlagByPlayerId.get(playerId);
     if (flag === undefined) return;
 
@@ -651,17 +752,21 @@ export class CapturePointManager {
   }
 
   public static DestroyCaptureAreaFlagForPlayerId(playerId: number): void {
-    CapturePointManager.captureAreaProgressLoopIdByPlayerId.set(
-      playerId,
-      (CapturePointManager.captureAreaProgressLoopIdByPlayerId.get(playerId) ??
-        0) + 1,
-    );
+    const removedPointId =
+      CapturePointManager.RemovePlayerFromPointPopulation(playerId);
 
     const flag = CapturePointManager.captureAreaFlagByPlayerId.get(playerId);
-    if (flag === undefined) return;
+    if (flag !== undefined) {
+      flag.destroy();
+      CapturePointManager.captureAreaFlagByPlayerId.delete(playerId);
+    }
 
-    flag.destroy();
-    CapturePointManager.captureAreaFlagByPlayerId.delete(playerId);
+    if (removedPointId !== null) {
+      const point = CapturePointManager.pointsById.get(removedPointId);
+      if (point !== undefined) {
+        CapturePointManager.UpdatePointDimmingState(point);
+      }
+    }
   }
 
   private static GetEnabledPointFromEvent(

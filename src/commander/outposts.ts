@@ -26,8 +26,8 @@ export class CommanderOutpost {
   private static instances: { [teamId: number]: CommanderOutpost } = {};
 
   private static readonly stateTransitionDefaultProgress = 0;
-  private static readonly stateTransitionEstablishingDuration = 16;
-  private static readonly stateTransitionDisruptingDuration = 16;
+  private static readonly stateTransitionEstablishingDuration = 14;
+  private static readonly stateTransitionDisruptingDuration = 14;
 
   private static readonly signalLostDuration = 12;
 
@@ -246,6 +246,31 @@ export class CommanderOutpost {
     this.state = state;
     this.SetStateTransition(OutpostStateTransitions.None);
     this.UpdateWorldIcon();
+
+    let logMessage: mod.Message | null = null;
+
+    switch (state) {
+      case OutpostStates.Offline:
+        logMessage = mod.Message(
+          mod.stringkeys.commanderOutpostWorldicons.Offline,
+        );
+        break;
+      case OutpostStates.Online:
+        logMessage = mod.Message(
+          mod.stringkeys.commanderOutpostWorldicons.Online,
+        );
+        break;
+      case OutpostStates.Compromised:
+        logMessage = mod.Message(
+          mod.stringkeys.commanderOutpostWorldicons.Compromised,
+        );
+        break;
+    }
+
+    mod.DisplayHighlightedWorldLogMessage(
+      logMessage ?? mod.Message(""),
+      mod.GetTeam(this.teamId),
+    );
   }
 
   private GetCurrentStateTransition(): OutpostStateTransitions {
@@ -391,8 +416,13 @@ export class CommanderOutpost {
         if (loadingSFX) {
           mod.StopSound(loadingSFX);
         }
-        OutpostInteractionProgressUI.Destroy(player);
-        mod.EnableUIInputMode(false, player);
+
+        const pid = Player.GetId(player);
+        if (pid !== null) {
+          OutpostInteractionProgressUI.DestroyByPlayerId(pid);
+          mod.EnableUIInputMode(false, player);
+        }
+
         mod.EnableInteractPoint(outpost.interactPointObj, true);
       }
     }
@@ -404,6 +434,11 @@ export class CommanderOutpost {
     outpost: CommanderOutpost,
   ): void {
     outpost.SetState(OutpostStates.Online);
+
+    const pid = Player.GetId(player);
+    if (pid !== null) {
+      OutpostInteractionProgressUI.DestroyByPlayerId(pid);
+    }
 
     let commanderPlayer: mod.Player | null = null;
 
@@ -545,8 +580,13 @@ export class CommanderOutpost {
           mod.StopSound(alarmSFX);
         }
 
-        OutpostInteractionProgressUI.Destroy(player);
-        mod.EnableUIInputMode(false, player);
+        const pid = Player.GetId(player);
+
+        if (pid !== null) {
+          OutpostInteractionProgressUI.DestroyByPlayerId(pid);
+          mod.EnableUIInputMode(false, player);
+        }
+
         mod.EnableInteractPoint(outpost.interactPointObj, true);
       }
     }
@@ -557,22 +597,41 @@ export class CommanderOutpost {
     player: mod.Player,
     outpost: CommanderOutpost,
   ): void {
-    const playerTeamId = Teams.GetId(mod.GetTeam(player));
-
     outpost.SetState(OutpostStates.Compromised);
+
+    const pid = Player.GetId(player);
+
+    if (pid !== null) {
+      OutpostInteractionProgressUI.DestroyByPlayerId(pid);
+      const playerTeamId = Teams.GetId(mod.GetTeam(player));
+
+      CommanderSFXManager.PlayForTeam(
+        playerTeamId,
+        CommanderSFX.CommanderOutpostOnline,
+        1,
+        outpost.interactPointPosition,
+        100,
+        2,
+      );
+    }
 
     CommanderManager.BeginSignalDisruptionForTeam(
       outpost.teamId,
       CommanderOutpost.signalLostDuration,
     );
+  }
 
-    CommanderSFXManager.PlayForTeam(
-      playerTeamId,
-      CommanderSFX.CommanderOutpostOnline,
-      1,
-      outpost.interactPointPosition,
-      100,
-      2,
-    );
+  public static SetOfflineForTeamId(teamId: number): void {
+    const outpost = this.instances[teamId];
+    if (!outpost) {
+      Logger.NewError(
+        "CommanderOutpost",
+        `Attempted to set offline for team ${teamId}, but no outpost instance exists for that team`,
+        3,
+      );
+      return;
+    }
+
+    outpost.SetState(OutpostStates.Offline);
   }
 }

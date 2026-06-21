@@ -7,6 +7,7 @@ import {
 } from "./action";
 import { VFX } from "../vfx/vfx-spawner";
 import { SFX } from "../sound/sfx-spawner";
+import { CommanderPlayerSFX, CommanderSFXManager } from "./sound";
 import { VOManager } from "../sound/vo-manager";
 import { V3, Vector } from "../utils/vector-math";
 import { Teams } from "../teams/teams";
@@ -19,6 +20,7 @@ export class MissileStrikeAction extends CommanderAction {
       name: "Missile Strike",
       kind: CommanderActionKind.Weapon,
       cooldownSeconds: 60,
+      startupCooldownSeconds: 30,
       castTimeSeconds: 1,
       maxCharges: 3,
     });
@@ -108,16 +110,25 @@ export class MissileStrikeAction extends CommanderAction {
 
     await mod.Wait(1);
 
+    const impactPos = mod.IsPlayerValid(ctx.commander)
+      ? await CommanderGroundRaycast.GetGroundPosition(
+          ctx.commander,
+          targetPos.x,
+          targetPos.z,
+          targetPos.y,
+        )
+      : targetPos;
+
     VFX.Spawn(
       mod.RuntimeSpawn_Common.FX_Bomb_Mk82_AIR_Detonation,
-      V3.ToVector(targetPos),
+      V3.ToVector(impactPos),
       true,
     );
 
     SFX.SpawnAndPlay(
       mod.RuntimeSpawn_Common
         .SFX_Destruction_Buildings_SolarArray_Large_Distant_OneShot3D,
-      V3.ToVector(targetPos),
+      V3.ToVector(impactPos),
       {
         volume: 1.4,
         attenuationRange: 3000,
@@ -127,7 +138,7 @@ export class MissileStrikeAction extends CommanderAction {
     if (mod.IsPlayerValid(ctx.commander)) {
       ApplyExplosionDamageToEnemies({
         source: "Missile Strike",
-        explosionPos: V3.ToVector(targetPos),
+        explosionPos: V3.ToVector(impactPos),
         radius: 20,
         maxPlayerDamage: 120,
         maxVehicleDamage: 400,
@@ -137,7 +148,7 @@ export class MissileStrikeAction extends CommanderAction {
     } else {
       ApplyExplosionDamageToEnemies({
         source: "Missile Strike",
-        explosionPos: V3.ToVector(targetPos),
+        explosionPos: V3.ToVector(impactPos),
         radius: 20,
         maxPlayerDamage: 120,
         maxVehicleDamage: 400,
@@ -147,7 +158,7 @@ export class MissileStrikeAction extends CommanderAction {
 
     VFX.Spawn(
       mod.RuntimeSpawn_Common.FX_BASE_Smoke_Pillar_Black_L,
-      V3.ToVector(targetPos),
+      V3.ToVector(impactPos),
       true,
       {
         duration: 30,
@@ -156,7 +167,7 @@ export class MissileStrikeAction extends CommanderAction {
 
     VFX.Spawn(
       mod.RuntimeSpawn_Common.FX_BD_Huge_Horizon_Exp,
-      V3.ToVector(targetPos),
+      V3.ToVector(impactPos),
       true,
     );
   }
@@ -168,7 +179,8 @@ export class ArtilleryAction extends CommanderAction {
       id: CommanderActionId.Artillery,
       name: "Artillery Strike",
       kind: CommanderActionKind.Weapon,
-      cooldownSeconds: 30,
+      cooldownSeconds: 60,
+      startupCooldownSeconds: 30,
       castTimeSeconds: 1,
       maxCharges: 1,
     });
@@ -188,6 +200,7 @@ export class ArtilleryAction extends CommanderAction {
 
     const artilleryStrikeNumbers = 12;
     const artillerySpreadRadius = 18;
+    const artilleryCenterBias = 1.8;
 
     const minDelaySeconds = 0.5;
     const maxDelaySeconds = 1.5;
@@ -196,12 +209,13 @@ export class ArtilleryAction extends CommanderAction {
 
     for (let i = 0; i < artilleryStrikeNumbers; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const distance = Math.sqrt(Math.random()) * artillerySpreadRadius;
+      const distance =
+        Math.pow(Math.random(), artilleryCenterBias) * artillerySpreadRadius;
 
       const x = targetPos.x + Math.cos(angle) * distance;
       const z = targetPos.z + Math.sin(angle) * distance;
 
-      const groundPos = await ArtilleryGroundRaycast.GetGroundPosition(
+      const groundPos = await CommanderGroundRaycast.GetGroundPosition(
         ctx.commander,
         x,
         z,
@@ -270,6 +284,7 @@ export class SmokeBarrageAction extends CommanderAction {
       name: "Smoke Barrage",
       kind: CommanderActionKind.Weapon,
       cooldownSeconds: 30,
+      startupCooldownSeconds: 15,
       castTimeSeconds: 1,
       maxCharges: 2,
     });
@@ -305,14 +320,14 @@ export function RegisterCommanderWeapons(): void {
   CommanderActionRegistry.Register(new SmokeBarrageAction());
 }
 
-type ArtilleryGroundRaycastPending = {
+type CommanderGroundRaycastPending = {
   resolve: (value: V3 | null) => void;
 };
 
-export class ArtilleryGroundRaycast {
+export class CommanderGroundRaycast {
   private static readonly pendingByPlayerId = new Map<
     number,
-    ArtilleryGroundRaycastPending
+    CommanderGroundRaycastPending
   >();
 
   public static async GetGroundPosition(
@@ -323,7 +338,7 @@ export class ArtilleryGroundRaycast {
   ): Promise<V3> {
     const playerId = mod.GetObjId(player);
 
-    if (ArtilleryGroundRaycast.pendingByPlayerId.has(playerId)) {
+    if (CommanderGroundRaycast.pendingByPlayerId.has(playerId)) {
       return V3.Create(x, fallbackY, z);
     }
 
@@ -333,12 +348,12 @@ export class ArtilleryGroundRaycast {
     const result = await new Promise<V3 | null>((resolve) => {
       let resolved = false;
 
-      ArtilleryGroundRaycast.pendingByPlayerId.set(playerId, {
+      CommanderGroundRaycast.pendingByPlayerId.set(playerId, {
         resolve: (value: V3 | null): void => {
           if (resolved) return;
 
           resolved = true;
-          ArtilleryGroundRaycast.pendingByPlayerId.delete(playerId);
+          CommanderGroundRaycast.pendingByPlayerId.delete(playerId);
           resolve(value);
         },
       });
@@ -349,7 +364,7 @@ export class ArtilleryGroundRaycast {
         if (resolved) return;
 
         resolved = true;
-        ArtilleryGroundRaycast.pendingByPlayerId.delete(playerId);
+        CommanderGroundRaycast.pendingByPlayerId.delete(playerId);
         resolve(null);
       });
     });
@@ -362,7 +377,7 @@ export class ArtilleryGroundRaycast {
     eventPoint: mod.Vector,
   ): boolean {
     const playerId = mod.GetObjId(eventPlayer);
-    const pending = ArtilleryGroundRaycast.pendingByPlayerId.get(playerId);
+    const pending = CommanderGroundRaycast.pendingByPlayerId.get(playerId);
 
     if (pending === undefined) return false;
 
@@ -372,7 +387,7 @@ export class ArtilleryGroundRaycast {
 
   public static OnRayCastMissed(eventPlayer: mod.Player): boolean {
     const playerId = mod.GetObjId(eventPlayer);
-    const pending = ArtilleryGroundRaycast.pendingByPlayerId.get(playerId);
+    const pending = CommanderGroundRaycast.pendingByPlayerId.get(playerId);
 
     if (pending === undefined) return false;
 
@@ -381,7 +396,7 @@ export class ArtilleryGroundRaycast {
   }
 
   public static HasPending(player: mod.Player): boolean {
-    return ArtilleryGroundRaycast.pendingByPlayerId.has(mod.GetObjId(player));
+    return CommanderGroundRaycast.pendingByPlayerId.has(mod.GetObjId(player));
   }
 }
 
@@ -441,6 +456,10 @@ function ApplyExplosionDamageToEnemyPlayers(
 
     if (options.damageGiver) {
       mod.DealDamage(player, damage, options.damageGiver);
+      CommanderSFXManager.PlayForPlayer(
+        options.damageGiver,
+        CommanderPlayerSFX.EnemyHit,
+      );
     } else {
       mod.DealDamage(player, damage);
     }

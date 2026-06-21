@@ -480,8 +480,8 @@ export namespace UIComponents_Score {
       await this.animateOutlineAlpha([0.1, 0.5], [0.1, 0.5], [0.1, 1]);
     }
 
-    private static readonly dimTransitionDuration = 0.5;
-    private static readonly dimTransitionStep = 0.033;
+    private static readonly dimTransitionDuration = 0.25;
+    private static readonly dimTransitionStep = 0.1;
 
     private dimTransitionId = 0;
 
@@ -734,6 +734,11 @@ export namespace UIComponents_CaptureArea {
     private letterValue: string;
     private shapeValue: ObjectiveFlagShapeType;
     private visibleValue: boolean;
+    private stateLabelVisibleValue = false;
+
+    private lastRenderedProgressHeight = -1;
+    private lastRenderedIsActivelyCapturing = false;
+    private lastRenderedOwnerId = -1;
 
     private static readonly rootSize = 100;
     private static readonly squareSize = 60;
@@ -757,7 +762,7 @@ export namespace UIComponents_CaptureArea {
         {
           name: params.name ?? "capture_area_flag_root",
           x: 0,
-          y: 120,
+          y: 110,
           width: Flag.rootSize,
           height: Flag.rootSize,
           anchor: mod.UIAnchor.TopCenter,
@@ -883,7 +888,7 @@ export namespace UIComponents_CaptureArea {
             ? `${params.name}_state_label`
             : "capture_area_state_label",
           x: 0,
-          y: -5,
+          y: -8,
           width: 200,
           height: 30,
           anchor: mod.UIAnchor.BottomCenter,
@@ -892,7 +897,7 @@ export namespace UIComponents_CaptureArea {
           textAlpha: 0.8,
           textColor: UITheme.colors.WHITE,
           message: mod.Message(mod.stringkeys.capturingState.capturing),
-          visible: this.visibleValue,
+          visible: false,
           depth: depth,
         },
         receiver,
@@ -920,8 +925,11 @@ export namespace UIComponents_CaptureArea {
     }
 
     public setLetter(value: string): this {
+      if (this.letterValue === value) return this;
+
       this.letterValue = value;
       this.letterLabel.setMessage(Flag.GetMessageForLetter(value));
+
       return this;
     }
 
@@ -943,8 +951,8 @@ export namespace UIComponents_CaptureArea {
 
       this.root.show();
       this.letterLabel.show();
-      this.stateLabel.show();
       this.applyShapeVisibility();
+      this.setStateLabelVisible(this.stateLabelVisibleValue);
 
       return this;
     }
@@ -960,6 +968,22 @@ export namespace UIComponents_CaptureArea {
       this.stateLabel.hide();
       this.captureProgressFill.hide();
 
+      this.lastRenderedProgressHeight = -1;
+      this.lastRenderedIsActivelyCapturing = false;
+      this.lastRenderedOwnerId = -1;
+
+      return this;
+    }
+
+    public setStateLabelVisible(value: boolean): this {
+      this.stateLabelVisibleValue = value;
+
+      if (!this.visibleValue || !this.stateLabelVisibleValue) {
+        this.stateLabel.hide();
+        return this;
+      }
+
+      this.stateLabel.show();
       return this;
     }
 
@@ -1086,6 +1110,21 @@ export namespace UIComponents_CaptureArea {
       isActivelyCapturing: boolean,
       ownerId: number,
     ): this {
+      const progressHeight = Math.round(Flag.squareSize * progress);
+
+      if (
+        this.visibleValue &&
+        this.lastRenderedProgressHeight === progressHeight &&
+        this.lastRenderedIsActivelyCapturing === isActivelyCapturing &&
+        this.lastRenderedOwnerId === ownerId
+      ) {
+        return this;
+      }
+
+      this.lastRenderedProgressHeight = progressHeight;
+      this.lastRenderedIsActivelyCapturing = isActivelyCapturing;
+      this.lastRenderedOwnerId = ownerId;
+
       if (!isActivelyCapturing) {
         this.applyOwnerState(ownerId);
         this.show();
@@ -1129,7 +1168,7 @@ export namespace UIComponents_CaptureArea {
 
       this.captureProgressFill.setSize({
         width: Flag.squareSize,
-        height: Math.round(Flag.squareSize * progress),
+        height: progressHeight,
       });
 
       this.show();

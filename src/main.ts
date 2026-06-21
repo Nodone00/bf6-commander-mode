@@ -23,7 +23,7 @@ import {
 import { CommanderTargeting } from "./commander/action";
 import { CommanderActionRegistry } from "./commander/action";
 import {
-  ArtilleryGroundRaycast,
+  CommanderGroundRaycast,
   RegisterCommanderWeapons,
 } from "./commander/weapons";
 import { RegisterCommanderSupplies } from "./commander/supplies";
@@ -43,12 +43,12 @@ Logger.SetDebugLevel(Logger.DebugLevel.Event);
 
 export const DEBUG_CONFIG = {
   commanderSpawnMode: "camera" as "camera" | "ground",
-  generalHudEnabled: false,
+  generalHudEnabled: true,
   teleportConfig: {
     enabled: true,
     currentIndex: 0,
     teleportCoords: [
-      mod.CreateVector(201.7916, 710.776, 537.0762),
+      mod.CreateVector(201.7916, 710.5, 537.0762),
       mod.CreateVector(-446.6875, 706.2178, 483.6308),
     ],
   },
@@ -69,7 +69,7 @@ export const TEAM_HEADQUARTERS = {
 
 export const TEAM_COMMANDER_OUTPOSTS = {
   [Teams.Team1Id]: {
-    interactPointPosition: mod.CreateVector(201.7916, 710.776, 537.0762),
+    interactPointPosition: mod.CreateVector(201.7916, 710.5, 537.0762),
   },
   [Teams.Team2Id]: {
     interactPointPosition: mod.CreateVector(-446.6875, 706.2178, 483.6308),
@@ -95,7 +95,7 @@ const CAPTURE_POINTS: CapturePointRuntimeConfig[] = [
     voFlag: mod.VoiceOverFlags.Alpha,
     captureTime: 20,
     neutralizationTime: 12,
-    ticketsBleedPerSecond: 1,
+    ticketsBleedPerSecond: 2,
   },
   {
     godotObjId: 102,
@@ -104,7 +104,34 @@ const CAPTURE_POINTS: CapturePointRuntimeConfig[] = [
     voFlag: mod.VoiceOverFlags.Bravo,
     captureTime: 20,
     neutralizationTime: 12,
-    ticketsBleedPerSecond: 5,
+    ticketsBleedPerSecond: 2,
+  },
+  {
+    godotObjId: 103,
+    name: "Charlie",
+    letter: "C",
+    voFlag: mod.VoiceOverFlags.Charlie,
+    captureTime: 20,
+    neutralizationTime: 12,
+    ticketsBleedPerSecond: 2,
+  },
+  {
+    godotObjId: 104,
+    name: "Delta",
+    letter: "D",
+    voFlag: mod.VoiceOverFlags.Delta,
+    captureTime: 20,
+    neutralizationTime: 12,
+    ticketsBleedPerSecond: 2,
+  },
+  {
+    godotObjId: 105,
+    name: "Echo",
+    letter: "E",
+    voFlag: mod.VoiceOverFlags.Echo,
+    captureTime: 20,
+    neutralizationTime: 12,
+    ticketsBleedPerSecond: 2,
   },
 ];
 
@@ -114,8 +141,9 @@ export const GAMEMODE_DEFAULTS = {
   matchTimeLimitMinutes: 45,
   startingTickets: 4000,
   scoreUpdateRateSeconds: 5,
-  captureAreaProgressUpdateRateSeconds: 0.5,
-  initialActiveCapturePoints: ["A", "B"],
+  ticketsBleedPerPlayerDeploy: 1,
+  captureAreaProgressUpdateRateSeconds: 1, // higher = more performance, lower = smoother capture area progress bar (0.5 is probably lowest acceptable)
+  initialActiveCapturePoints: ["A", "B", "C", "D", "E"],
 };
 
 export const GAMEMODE_STATES = {
@@ -271,9 +299,18 @@ export async function OnPlayerDeployed(player: mod.Player): Promise<void> {
   });
 
   const ps = Player.GetOrCreate(player);
-  if (ps && !PlayerStates.IsPlayerAI(player)) {
+  if (!ps) return;
+
+  const playerTeamId = Teams.GetId(mod.GetTeam(player));
+
+  if (!PlayerStates.IsPlayerAI(player)) {
     PlayerInteractPointManager.SpawnPlayerInteractPoint(player);
   }
+
+  ScoreManager.RemoveTickets(
+    playerTeamId,
+    GAMEMODE_DEFAULTS.ticketsBleedPerPlayerDeploy,
+  );
 }
 
 export function OnPlayerUndeploy(eventPlayer: mod.Player): void {
@@ -319,7 +356,6 @@ export function OnPlayerEnterCapturePoint(
     OnPlayerEnterCapturePoint.name,
     `[CP Event Enter] player: ${mod.GetObjId(eventPlayer)}, point: ${mod.GetObjId(eventCapturePoint)}`,
   );*/
-
   CapturePointManager.OnPlayerEnterCapturePoint(eventPlayer, eventCapturePoint);
 }
 
@@ -331,7 +367,6 @@ export function OnPlayerExitCapturePoint(
     OnPlayerExitCapturePoint.name,
     `[CP Event Exit] player: ${mod.GetObjId(eventPlayer)}, point: ${mod.GetObjId(eventCapturePoint)}`,
   );*/
-
   CapturePointManager.OnPlayerExitCapturePoint(eventPlayer, eventCapturePoint);
 }
 
@@ -416,7 +451,7 @@ export function OnPortalGadgetFireStart(eventPlayer: mod.Player): void {
     return;
   }
 
-  if (ArtilleryGroundRaycast.HasPending(eventPlayer)) {
+  if (CommanderGroundRaycast.HasPending(eventPlayer)) {
     CommanderSFXManager.PlayForPlayer(
       eventPlayer,
       CommanderPlayerSFX.ActionBlocked,
@@ -485,7 +520,7 @@ export function OnPortalGadgetLaserToggle(
     }
   } else {
     if (currentZoomLevel === CameraZoomLevel.Normal) {
-      nextZoomLevel = CameraZoomLevel.Close;
+      nextZoomLevel = CameraZoomLevel.Far;
     } else {
       nextZoomLevel = CameraZoomLevel.Normal;
     }
@@ -536,7 +571,7 @@ export function OnRayCastHit(
     `Raycast hit by player ${mod.GetObjId(eventPlayer)}`,
   );
 
-  if (ArtilleryGroundRaycast.OnRayCastHit(eventPlayer, eventPoint)) return;
+  if (CommanderGroundRaycast.OnRayCastHit(eventPlayer, eventPoint)) return;
 
   CommanderTargeting.OnRayCastHit(eventPlayer, eventPoint, eventNormal);
 }
@@ -546,7 +581,7 @@ export function OnRayCastMissed(eventPlayer: mod.Player): void {
     "OnRayCastMissed",
     `Raycast missed by player ${mod.GetObjId(eventPlayer)}`,
   );
-  if (ArtilleryGroundRaycast.OnRayCastMissed(eventPlayer)) return;
+  if (CommanderGroundRaycast.OnRayCastMissed(eventPlayer)) return;
 
   CommanderTargeting.OnRayCastMissed(eventPlayer);
 }

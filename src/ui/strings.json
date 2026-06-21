@@ -27,6 +27,7 @@
         "airstrikePrecisionStrike": "PRECISION AIRSTRIKE",
         "supportSmoke": "SMOKE BARRAGE",
         "supportUAV": "UAV",
+        "supportInfantryScan": "INFANTRY MAP SCAN",
         "supportSupply": "SUPPLY DROP",
         "supportVehicle": "VEHICLE DROP  >",
         "supportVehicleTank": "TANK",
@@ -42,7 +43,7 @@
     "commanderView": {
         "outpostSignalLost": "COMMANDER OUTPOST SIGNAL LOST",
         "reestablishingPartialSignal": "RE-ESTABLISHING PARTIAL SIGNAL...",
-        "initializing": "INITIALIZING...",
+        "initializing": "INITIALIZING",
         "establishingSignal": "ESTABLISHING SIGNAL...",
         "plus": "x1.67",
         "minus": "x0.40",

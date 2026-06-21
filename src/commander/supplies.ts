@@ -20,6 +20,7 @@ export class SupplyDropAction extends CommanderAction {
       id: CommanderActionId.SupplyDrop,
       name: "Supply Drop",
       kind: CommanderActionKind.Supply,
+      startupCooldownSeconds: 10,
       cooldownSeconds: 45,
       castTimeSeconds: 1,
       maxCharges: 1,
@@ -98,7 +99,8 @@ export class UAVAction extends CommanderAction {
       id: CommanderActionId.UAV,
       name: "UAV",
       kind: CommanderActionKind.Supply,
-      cooldownSeconds: 1, // 90
+      cooldownSeconds: 60, // 90
+      startupCooldownSeconds: 10,
       castTimeSeconds: 1,
       maxCharges: 1,
     });
@@ -119,7 +121,7 @@ export class UAVAction extends CommanderAction {
     const durationSeconds = 15;
     const maxSpotDurationSeconds = 2;
     const spotUpdateRateSeconds = 4;
-    const radius = 20;
+    const radius = 30;
 
     const iconSpawnPos = V3.Create(targetPos.x, targetPos.y + 25, targetPos.z);
 
@@ -203,13 +205,50 @@ export class UAVAction extends CommanderAction {
   }
 }
 
+export class InfantryScan extends CommanderAction {
+  public constructor() {
+    super({
+      id: CommanderActionId.InfantryScan,
+      name: "Infantry Scan",
+      kind: CommanderActionKind.Supply,
+      cooldownSeconds: 60,
+      startupCooldownSeconds: 30,
+      castTimeSeconds: 1,
+      maxCharges: 1,
+    });
+  }
+
+  protected async onBeforeExecute(
+    ctx: CommanderActionExecutionContext,
+  ): Promise<void> {
+    mod.DisplayHighlightedWorldLogMessage(
+      mod.Message(mod.stringkeys.commanderActionLog.infantryScan),
+      mod.GetTeam(ctx.teamId),
+    );
+  }
+
+  protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
+    const spotDurationSeconds = 200; // todo change to 2
+
+    ForEachEnemyPlayer(ctx.teamId, (player) => {
+      mod.SpotTarget(
+        player,
+        ctx.commander,
+        spotDurationSeconds,
+        mod.SpotStatus.SpotInBoth,
+      );
+    });
+  }
+}
+
 export class VehicleDropTankAction extends CommanderAction {
   public constructor() {
     super({
       id: CommanderActionId.VehicleDropTank,
       name: "Vehicle Drop (Tank)",
       kind: CommanderActionKind.Supply,
-      cooldownSeconds: 180,
+      cooldownSeconds: 300,
+      startupCooldownSeconds: 180,
       castTimeSeconds: 1,
       maxCharges: 1,
     });
@@ -329,7 +368,8 @@ export class VehicleDropHeavyTransportAction extends CommanderAction {
       id: CommanderActionId.VehicleDropHeavyTransport,
       name: "Vehicle Drop (Heavy Transport)",
       kind: CommanderActionKind.Supply,
-      cooldownSeconds: 90,
+      cooldownSeconds: 120,
+      startupCooldownSeconds: 30,
       castTimeSeconds: 1,
       maxCharges: 1,
     });
@@ -494,6 +534,7 @@ export class VehicleDropHeavyTransportAction extends CommanderAction {
 export function RegisterCommanderSupplies(): void {
   CommanderActionRegistry.Register(new SupplyDropAction());
   CommanderActionRegistry.Register(new UAVAction());
+  CommanderActionRegistry.Register(new InfantryScan());
   CommanderActionRegistry.Register(new VehicleDropTankAction());
   //CommanderActionRegistry.Register(new VehicleDropLightTransportAction());
   CommanderActionRegistry.Register(new VehicleDropHeavyTransportAction());
@@ -522,13 +563,7 @@ function ForEachTeamPlayerInRadius(
       { isAlive: true, isManDown: true, position: true },
       { requireDeployed: true },
     );
-    if (!playerSnapshot) continue;
-
-    const isAlive = playerSnapshot.isAlive;
-    if (!isAlive) continue;
-
-    const isManDown = playerSnapshot.isManDown;
-    if (isManDown) continue;
+    if (playerSnapshot === null) continue; // null if player is not deployed, since requireDeployed is true.
 
     const playerPos = playerSnapshot.V3Position;
     if (!playerPos) continue;
@@ -560,7 +595,7 @@ function ForEachEnemyPlayerInRadius(
       { isAlive: true, isManDown: true, position: true },
       { requireDeployed: true },
     );
-    if (!playerSnapshot) continue;
+    if (playerSnapshot === null) continue; // null if player is not deployed, since requireDeployed is true.
 
     const isAlive = playerSnapshot.isAlive;
     if (!isAlive) continue;
@@ -572,6 +607,30 @@ function ForEachEnemyPlayerInRadius(
     if (!playerPos) continue;
 
     if (DistanceSqXZ(center, playerPos) > radiusSq) continue;
+
+    callback(player);
+  }
+}
+
+function ForEachEnemyPlayer(
+  teamId: number,
+  callback: (player: mod.Player) => void,
+): void {
+  const players = mod.AllPlayers();
+  const count = mod.CountOf(players);
+
+  for (let i = 0; i < count; i++) {
+    const player = mod.ValueInArray(players, i) as mod.Player;
+
+    if (!mod.IsPlayerValid(player)) continue;
+    if (Teams.GetId(mod.GetTeam(player)) === teamId) continue;
+
+    const playerSnapshot = PlayerStates.GetStateSnapshot(
+      player,
+      { isAlive: true, isManDown: true },
+      { requireDeployed: true },
+    );
+    if (playerSnapshot === null) continue; // null if player is not deployed, since requireDeployed is true.
 
     callback(player);
   }

@@ -15,6 +15,7 @@ import { CommanderManager } from "../commander/commander-manager";
 import { DEBUG_CONFIG } from "../main";
 import { CommanderCameraManager } from "../commander/camera";
 import { CommanderTargeting } from "../commander/action";
+import { CommanderOutpost } from "../commander/outposts";
 
 export interface PlayerCaptureState {
   isOnPoint: boolean;
@@ -199,11 +200,14 @@ export class Player {
           : null;
 
     if (isCommander) {
-      CommanderCameraManager.StartForPlayer(this.playerObject);
-      void (async () => {
-        await mod.Wait(8);
-        await CommanderViewUI.HideSignalNotice(this.playerObject, true);
-      })();
+      if (DEBUG_CONFIG.commanderSpawnMode === "camera") {
+        CommanderCameraManager.StartForPlayer(this.playerObject);
+
+        void (async () => {
+          await mod.Wait(8);
+          await CommanderViewUI.HideSignalNotice(this.playerObject, true);
+        })();
+      }
 
       CommanderManager.SetCommanderPlayerForTeamId(
         teamIdToUpdate ?? mod.GetObjId(mod.GetTeam(this.playerObject)),
@@ -211,12 +215,13 @@ export class Player {
       );
 
       PlayerStates.GivePortalGadget(this.playerObject);
+
       if (DEBUG_CONFIG.commanderSpawnMode === "camera") {
         CommanderViewUI.ShowOrCreate(this.playerObject);
         CommanderViewUI.ShowSignalNotice(this.playerObject, false);
+        CommanderTargetUI.ShowOrCreate(this.playerObject);
+        this.StartCommanderAmbiantSFX();
       }
-      CommanderTargetUI.ShowOrCreate(this.playerObject);
-      this.StartCommanderAmbiantSFX();
     } else {
       CommanderManager.ClearCommanderForTeamId(
         teamIdToUpdate ?? mod.GetObjId(mod.GetTeam(this.playerObject)),
@@ -246,6 +251,8 @@ export class Player {
 
       mod.EnableUIInputMode(false, this.playerObject);
       mod.SetCameraTypeForPlayer(this.playerObject, mod.Cameras.FirstPerson);
+
+      CommanderOutpost.SetOfflineForTeamId(teamId);
 
       this.StopCommanderAmbiantSFX();
     }

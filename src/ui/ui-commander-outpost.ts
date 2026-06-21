@@ -153,12 +153,12 @@ export class OutpostInteractionProgressUI {
       OutpostInteractionProgressUI.instanceByPlayerId[playerId] ?? null;
 
     if (existing) {
-      //existing.show();
+      existing.show();
       return existing;
     }
 
     const created = new OutpostInteractionProgressUI(receiver);
-    //created.show();
+    created.show();
     return created;
   }
 
@@ -308,7 +308,7 @@ export class OutpostInteractionProgressUI {
   public show(): void {
     this.visibleValue = true;
 
-    //this.root.show();
+    this.root.show();
     this.fill.show();
     this.timeText.show();
 

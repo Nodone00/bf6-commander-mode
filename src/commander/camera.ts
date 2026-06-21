@@ -211,6 +211,10 @@ export class CommanderCameraSession {
   private currentYaw = 0;
   private currentPitch = 0;
 
+  private lastRenderedPosition: V3 | null = null;
+  //private lastRenderedPitch = 0;
+  private lastRenderedYaw = 0;
+
   private static readonly viewRotationEnabled = false;
 
   private static readonly viewRotationDurationSeconds = 0.2;
@@ -221,7 +225,7 @@ export class CommanderCameraSession {
   private viewRotationStartYaw = 0;
   private viewRotationTargetYaw = 0;
 
-  public static readonly LockedPitch = Num.DegToRad(70);
+  public static readonly lockedPitch = Num.DegToRad(70);
 
   private static readonly zoomHeightsByLevel: Record<CameraZoomLevel, number> =
     {
@@ -229,7 +233,7 @@ export class CommanderCameraSession {
       [CameraZoomLevel.Initializing]: 200,
       [CameraZoomLevel.Close]: 120,
       [CameraZoomLevel.Normal]: 200,
-      [CameraZoomLevel.Far]: 500,
+      [CameraZoomLevel.Far]: 600,
     };
 
   private static readonly zoomSpeedsByLevel: Record<CameraZoomLevel, number> = {
@@ -381,7 +385,7 @@ export class CommanderCameraSession {
 
     const heightAboveBase = this.currentPosition.y - baseY;
     const horizontalDistance =
-      heightAboveBase / Math.tan(CommanderCameraSession.LockedPitch);
+      heightAboveBase / Math.tan(CommanderCameraSession.lockedPitch);
 
     const forward = V3.ForwardFromYaw(this.currentYaw);
 
@@ -458,7 +462,7 @@ export class CommanderCameraSession {
 
       this.zoomLookTarget = hqLookTarget;
 
-      const lockedPitch = CommanderCameraSession.LockedPitch;
+      const lockedPitch = CommanderCameraSession.lockedPitch;
       const lockedYaw = 0;
 
       const startHeightOffset = 800;
@@ -604,6 +608,10 @@ export class CommanderCameraSession {
       let smoothedForward = 0;
       let smoothedRight = 0;
 
+      this.lastRenderedPosition = null;
+      //this.lastRenderedPitch = this.lockedPitch;
+      this.lastRenderedYaw = this.currentYaw;
+
       const teleportIntervalIterations = 100;
       let iterationsUntilTeleport = teleportIntervalIterations;
 
@@ -642,7 +650,6 @@ export class CommanderCameraSession {
         }
 
         const targetHeight = this.GetTargetHeight(baseY);
-        let zoomedCameraPos: V3 | null = null;
 
         if (targetHeight !== this.zoomTargetHeight) {
           this.zoomLookTarget = this.GetLookTargetOnBasePlane();
@@ -652,6 +659,8 @@ export class CommanderCameraSession {
           this.zoomElapsedSeconds = 0;
           this.zoomTransitionActive = true;
         }
+
+        const isZoomFrame = this.zoomTransitionActive;
 
         if (this.zoomTransitionActive) {
           this.zoomElapsedSeconds += CommanderCameraSession.deltaTime;
@@ -672,23 +681,9 @@ export class CommanderCameraSession {
             easedZoomProgress,
           );
 
-          zoomedCameraPos = CommanderCameraSession.GetCameraPositionLookingAt(
-            this.zoomLookTarget,
-            currentHeight,
-            this.currentYaw,
-            lockedPitch,
-          );
-
           if (zoomProgress >= 1) {
             currentHeight = this.zoomTargetHeight;
             this.zoomTransitionActive = false;
-
-            zoomedCameraPos = CommanderCameraSession.GetCameraPositionLookingAt(
-              this.zoomLookTarget,
-              currentHeight,
-              this.currentYaw,
-              lockedPitch,
-            );
           }
         } else {
           currentHeight = this.zoomTargetHeight;
@@ -760,9 +755,7 @@ export class CommanderCameraSession {
 
         const linearVelocity = snapshot.V3LinearVelocity ?? V3.Zero();
 
-        const camPos =
-          zoomedCameraPos ??
-          Vector.ToV3(mod.GetObjectPosition(this.rig.cameraObject));
+        const camPos = this.currentPosition;
 
         const horizontalVelocity = V3.Create(
           linearVelocity.x,
@@ -813,26 +806,47 @@ export class CommanderCameraSession {
             ? this.baseSpeed * 1
             : this.baseSpeed;*/
 
-        const movedCamPos = V3.Add(
-          camPos,
-          V3.Scale(inputDirection, speed * CommanderCameraSession.deltaTime),
+        const moveDelta = V3.Scale(
+          inputDirection,
+          speed * CommanderCameraSession.deltaTime,
         );
 
-        const nextCamPos = V3.Create(
-          movedCamPos.x,
-          currentHeight,
-          movedCamPos.z,
-        );
+        let nextCamPos: V3;
+
+        if (isZoomFrame) {
+          this.zoomLookTarget = V3.Create(
+            this.zoomLookTarget.x + moveDelta.x,
+            this.zoomLookTarget.y,
+            this.zoomLookTarget.z + moveDelta.z,
+          );
+
+          nextCamPos = CommanderCameraSession.GetCameraPositionLookingAt(
+            this.zoomLookTarget,
+            currentHeight,
+            this.currentYaw,
+            lockedPitch,
+          );
+        } else {
+          const movedCamPos = V3.Add(camPos, moveDelta);
+
+          nextCamPos = V3.Create(movedCamPos.x, currentHeight, movedCamPos.z);
+        }
 
         this.currentPosition = nextCamPos;
         this.currentPitch = lockedPitch;
 
-        CommanderCameraManager.SetCameraTransform(
-          this.rig.cameraObject,
-          nextCamPos,
-          lockedPitch,
-          this.currentYaw,
-        );
+        if (this.ShouldRenderCameraTransform(nextCamPos, this.currentYaw)) {
+          CommanderCameraManager.SetCameraTransform(
+            this.rig.cameraObject,
+            nextCamPos,
+            lockedPitch,
+            this.currentYaw,
+          );
+
+          this.lastRenderedPosition = nextCamPos;
+          //this.lastRenderedPitch = lockedPitch;
+          this.lastRenderedYaw = this.currentYaw;
+        }
       }
     } finally {
       this.running = false;
@@ -841,5 +855,23 @@ export class CommanderCameraSession {
       CommanderTargetUI.Get(this.player)?.setUIZoomMode(this.zoomLevel);
       this.onStopped();
     }
+  }
+
+  private ShouldRenderCameraTransform(
+    pos: V3,
+    //pitch: number,
+    yaw: number,
+  ): boolean {
+    if (this.lastRenderedPosition === null) return true;
+
+    const dx = pos.x - this.lastRenderedPosition.x;
+    const dy = pos.y - this.lastRenderedPosition.y;
+    const dz = pos.z - this.lastRenderedPosition.z;
+
+    if (dx * dx + dy * dy + dz * dz > 0.0001) return true;
+    //if (Math.abs(pitch - this.lastRenderedPitch) > 0.0001) return true;
+    if (Math.abs(yaw - this.lastRenderedYaw) > 0.0001) return true;
+
+    return false;
   }
 }
