@@ -1,3 +1,5 @@
+//NOTE: THIS WAS REPLACED. THIS IS DEAD CODE
+
 export type CooldownTimerOptions = {
   durationSeconds: number;
   updateRateSeconds?: number;

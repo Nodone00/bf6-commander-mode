@@ -277,7 +277,11 @@ export class CommanderActionCharges {
     CommanderActionCharges.uiUpdateByPlayerId.delete(playerId);
   }
 
-  public static AddCharge(playerId: number, actionId: CommanderActionId): void {
+  public static AddCharge(
+    playerId: number,
+    actionId: CommanderActionId,
+    updateUI = true,
+  ): void {
     const action = CommanderActionRegistry.Get(actionId);
     if (action === null) return;
 
@@ -289,7 +293,9 @@ export class CommanderActionCharges {
 
     state.charges = Math.min(action.config.maxCharges, state.charges + 1);
 
-    CommanderActionCharges.UpdateUI(playerId);
+    if (updateUI) {
+      CommanderActionCharges.UpdateUI(playerId);
+    }
   }
 
   public static SetCharges(

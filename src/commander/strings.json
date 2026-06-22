@@ -16,7 +16,9 @@
         "uav": "Friendly UAV Deployed",
         "infantryScan": "Infantry Scan Deployed",
         "attackOrder": "Commander Attack Order Issued",
-        "defendOrder": "Commander Defend Order Issued"
+        "defendOrder": "Commander Defend Order Issued",
+        "attackOrderInProgress": "Commander Attack Order In Progress!",
+        "attackOrderCompleted": "Team {} Completed a Commander! +{} Tickets"
     },
     "commanderOutpostWorldicons": {
         "Offline": "Commander Outpost Offline",

@@ -79,6 +79,10 @@ export class ScoreManager {
     TeamsManager.RemoveTickets(teamId, amount);
   }
 
+  public static AddTickets(teamId: number, amount: number): void {
+    TeamsManager.AddTickets(teamId, amount);
+  }
+
   public static SetTickets(teamId: number, tickets: number): void {
     TeamsManager.SetTickets(teamId, tickets);
   }

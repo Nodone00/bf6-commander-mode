@@ -118,6 +118,9 @@ export const CommanderSFX = {
     mod.RuntimeSpawn_Common
       .SFX_UI_MenuNavigation_Notification_ToasterPopUp_OneShot2D,
 
+  //set
+  OrderCompleted: mod.RuntimeSpawn_Common.SFX_UI_EOR_RankUp_Extra_OneShot2D,
+
   ObjectiveSecuredNegative:
     mod.RuntimeSpawn_Common
       .SFX_UI_Notification_ObjectiveSecured_FillIn_Negative_OneShot2D,
@@ -137,13 +140,14 @@ export const CommanderSFX = {
   ObjectiveReceived:
     mod.RuntimeSpawn_Common.SFX_UI_SP_ObjectiveReceived_In_OneShot2D,
 
+  //set
   EnemyHit: mod.RuntimeSpawn_Common.SFX_Soldier_Damage_Throwable_OneShot2D,
 } as const;
 
 export const CommanderTeamSFX = {
   WeaponReady: CommanderSFX.WeaponReady,
   OrderGiven: CommanderSFX.OrderGiven,
-  ObjectiveReceived: CommanderSFX.ObjectiveReceived,
+  OrderCompleted: CommanderSFX.OrderCompleted,
   CommanderOutpostOnline: CommanderSFX.CommanderOutpostOnline,
 } as const;
 

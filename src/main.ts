@@ -38,6 +38,7 @@ import { VFX } from "./vfx/vfx-spawner";
 import { WorldIcons } from "./ui/worldicons";
 import { PCT } from "./utils/pct";
 import { CommanderOutpost } from "./commander/outposts";
+import { MusicManager } from "./sound/music-manager";
 
 Logger.SetDebugLevel(Logger.DebugLevel.Event);
 
@@ -93,6 +94,7 @@ const CAPTURE_POINTS: CapturePointRuntimeConfig[] = [
     name: "Alpha",
     letter: "A",
     voFlag: mod.VoiceOverFlags.Alpha,
+    position: V3.Create(0, 0, 0), // Set in CapturePointManager.Init()
     captureTime: 20,
     neutralizationTime: 12,
     ticketsBleedPerSecond: 2,
@@ -102,6 +104,7 @@ const CAPTURE_POINTS: CapturePointRuntimeConfig[] = [
     name: "Bravo",
     letter: "B",
     voFlag: mod.VoiceOverFlags.Bravo,
+    position: V3.Create(0, 0, 0), // Set in CapturePointManager.Init()
     captureTime: 20,
     neutralizationTime: 12,
     ticketsBleedPerSecond: 2,
@@ -111,6 +114,7 @@ const CAPTURE_POINTS: CapturePointRuntimeConfig[] = [
     name: "Charlie",
     letter: "C",
     voFlag: mod.VoiceOverFlags.Charlie,
+    position: V3.Create(0, 0, 0), // Set in CapturePointManager.Init()
     captureTime: 20,
     neutralizationTime: 12,
     ticketsBleedPerSecond: 2,
@@ -120,6 +124,7 @@ const CAPTURE_POINTS: CapturePointRuntimeConfig[] = [
     name: "Delta",
     letter: "D",
     voFlag: mod.VoiceOverFlags.Delta,
+    position: V3.Create(0, 0, 0), // Set in CapturePointManager.Init()
     captureTime: 20,
     neutralizationTime: 12,
     ticketsBleedPerSecond: 2,
@@ -129,6 +134,7 @@ const CAPTURE_POINTS: CapturePointRuntimeConfig[] = [
     name: "Echo",
     letter: "E",
     voFlag: mod.VoiceOverFlags.Echo,
+    position: V3.Create(0, 0, 0), // Set in CapturePointManager.Init()
     captureTime: 20,
     neutralizationTime: 12,
     ticketsBleedPerSecond: 2,
@@ -224,6 +230,9 @@ export async function OnGameModeStarted(): Promise<void> {
 
   VOManager.Init();
   RadioManager.LoadPackage();
+
+  //MusicManager.LoadPackage(mod.MusicPackages.Core);
+  //MusicManager.SetGlobalParam(mod.MusicParams.Core_Amplitude, 0.5);
 
   GAMEMODE_STATES.initialized = true;
 }

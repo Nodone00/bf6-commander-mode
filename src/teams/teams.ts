@@ -111,6 +111,16 @@ export class TeamsManager {
     state.previousUpdatedTickets = state.tickets;
   }
 
+  public static AddTickets(teamOrId: mod.Team | number, amount: number): void {
+    if (amount === 0) return;
+
+    const state = TeamsManager.Get(teamOrId);
+    if (state === null) return;
+
+    state.tickets += amount;
+    state.previousUpdatedTickets = state.tickets;
+  }
+
   public static ResetTickets(): void {
     TeamsManager.SetTickets(Teams.Team1Id, GAMEMODE_DEFAULTS.startingTickets);
     TeamsManager.SetTickets(Teams.Team2Id, GAMEMODE_DEFAULTS.startingTickets);

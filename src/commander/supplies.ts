@@ -228,7 +228,7 @@ export class InfantryScan extends CommanderAction {
   }
 
   protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
-    const spotDurationSeconds = 200; // todo change to 2
+    const spotDurationSeconds = 2;
 
     ForEachEnemyPlayer(ctx.teamId, (player) => {
       mod.SpotTarget(

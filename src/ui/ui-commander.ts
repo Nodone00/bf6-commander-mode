@@ -23,7 +23,8 @@ import {
 } from "../commander/commander-manager";
 import { CameraZoomLevel } from "../commander/camera";
 import { DEBUG_CONFIG } from "../main";
-import { CommanderOrders, CommanderOrderType } from "../commander/orders";
+import { CommanderOrders } from "../commander/orders";
+import { CommanderOrderType } from "../commander/commander-manager";
 
 export class CommanderInfoUI {
   private static readonly COLORS = UITheme.colors;
@@ -1354,6 +1355,13 @@ type ElevationLadderPosition = {
   standard: number;
 };
 
+type CommanderCooldownState = {
+  playerId: number;
+  actionId: CommanderActionId;
+  durationSeconds: number;
+  secondsLeft: number;
+};
+
 export class CommanderTargetUI {
   private static readonly COLORS = UITheme.colors;
 
@@ -1362,7 +1370,14 @@ export class CommanderTargetUI {
     CommanderTargetUI | null
   > = {};
 
-  private static readonly cooldownTimerByKey = new Map<string, CooldownTimer>();
+  private static readonly cooldownStateByKey = new Map<
+    string,
+    CommanderCooldownState
+  >();
+
+  private static cooldownLoopRunning = false;
+  private static cooldownLoopVersion = 0;
+  private static readonly cooldownUpdateRateSeconds = 1;
 
   private currentStatus: CommanderStatus;
 
@@ -1441,7 +1456,7 @@ export class CommanderTargetUI {
   private visibleValue = true;
   private loopVersion = 0;
 
-  public constructor(receiver: mod.Player) {
+  public constructor(receiver: mod.Player, createOnlyMenu: boolean = false) {
     const playerId = Player.GetId(receiver);
     if (playerId === null) {
       throw new Error("CommanderTargetUI constructor received invalid player");
@@ -1480,7 +1495,9 @@ export class CommanderTargetUI {
     );
 
     this.reticleRoot = this.createReticle();
-    this.createCornerBrackets();
+    if (!createOnlyMenu) {
+      this.createCornerBrackets();
+    }
 
     const statusUIElements = this.createRightStatusText();
     this.rightStatusTextRoot = statusUIElements.statusRoot;
@@ -1508,12 +1525,21 @@ export class CommanderTargetUI {
     });
 
     this.updateActions();
-    this.startUpdateLoop();
 
     this.setUIZoomMode(CameraZoomLevel.None);
+
+    if (createOnlyMenu) {
+      this.hideReticle();
+      this.hideActionRows();
+      this.hideElevationLadder();
+      this.hideRightStatusText();
+    }
   }
 
-  public static ShowOrCreate(receiver: mod.Player): CommanderTargetUI | null {
+  public static ShowOrCreate(
+    receiver: mod.Player,
+    createOnlyMenu: boolean = false,
+  ): CommanderTargetUI | null {
     const playerId = Player.GetId(receiver);
     if (playerId === null) return null;
 
@@ -1523,7 +1549,7 @@ export class CommanderTargetUI {
       return existing;
     }
 
-    return new CommanderTargetUI(receiver);
+    return new CommanderTargetUI(receiver, createOnlyMenu);
   }
 
   public static Get(receiver: mod.Player): CommanderTargetUI | null {
@@ -1543,6 +1569,14 @@ export class CommanderTargetUI {
 
   public static Hide(receiver: mod.Player): void {
     CommanderTargetUI.Get(receiver)?.hide();
+  }
+
+  public static HideReticle(receiver: mod.Player): void {
+    CommanderTargetUI.Get(receiver)?.reticleRoot.hide();
+  }
+
+  public static ShowReticle(receiver: mod.Player): void {
+    CommanderTargetUI.Get(receiver)?.reticleRoot.show();
   }
 
   public static ShowActionRows(receiver: mod.Player): void {
@@ -2479,19 +2513,6 @@ export class CommanderTargetUI {
     }
   }
 
-  private async startUpdateLoop(): Promise<void> {
-    this.loopVersion++;
-    const version = this.loopVersion;
-
-    while (this.loopVersion === version) {
-      if (this.visibleValue) {
-        this.updateActions();
-      }
-
-      await mod.Wait(1);
-    }
-  }
-
   public show(): void {
     this.visibleValue = true;
     this.root.show();
@@ -2517,6 +2538,14 @@ export class CommanderTargetUI {
 
   public showReticle(): void {
     this.reticleRoot.show();
+  }
+
+  public hideRightStatusText(): void {
+    this.rightStatusTextRoot.hide();
+  }
+
+  public showRightStatusText(): void {
+    this.rightStatusTextRoot.show();
   }
 
   public showElevationLadder(): void {
@@ -2592,6 +2621,10 @@ export class CommanderTargetUI {
 
   public destroy(): void {
     this.loopVersion++;
+
+    CommanderTargetUI.StopCooldownsForPlayerId(this.playerId);
+    CommanderActionCharges.UnregisterUIUpdate(this.playerId);
+
     this.root.destroy();
     CommanderTargetUI.instanceByPlayerId[this.playerId] = null;
   }
@@ -2604,15 +2637,20 @@ export class CommanderTargetUI {
     if (playerId === null) return;
 
     for (let i = 0; i < actionIds.length; i++) {
-      CommanderTargetUI.StartStartupCooldownByPlayerId(playerId, actionIds[i]);
+      CommanderTargetUI.StartStartupCooldownByPlayerId(
+        playerId,
+        actionIds[i],
+        false,
+      );
     }
 
-    CommanderActionCharges.UpdateUI(playerId);
+    CommanderTargetUI.RefreshCooldownUIForPlayer(playerId);
   }
 
   private static StartStartupCooldownByPlayerId(
     playerId: number,
     actionId: CommanderActionId,
+    updateUI = true,
   ): void {
     const action = CommanderActionRegistry.Get(actionId);
     if (action === null) return;
@@ -2627,6 +2665,7 @@ export class CommanderTargetUI {
       actionId,
       startupCooldownSeconds,
       true,
+      updateUI,
     );
   }
 
@@ -2645,75 +2684,161 @@ export class CommanderTargetUI {
     actionId: CommanderActionId,
     durationOverrideSeconds?: number,
     replaceExistingShorter = false,
+    updateUI = true,
   ): void {
     const action = CommanderActionRegistry.Get(actionId);
     if (action === null) return;
 
-    const cooldownSeconds =
-      durationOverrideSeconds ?? action.config.cooldownSeconds;
+    const cooldownSeconds = Math.ceil(
+      Math.max(0, durationOverrideSeconds ?? action.config.cooldownSeconds),
+    );
 
     if (cooldownSeconds <= 0) return;
 
     const key = CommanderTargetUI.GetCooldownKey(playerId, actionId);
-    const existingTimer = CommanderTargetUI.cooldownTimerByKey.get(key);
+    const existingState = CommanderTargetUI.cooldownStateByKey.get(key);
 
-    if (existingTimer !== undefined) {
+    if (existingState !== undefined) {
       if (
         !replaceExistingShorter ||
-        existingTimer.secondsLeft >= cooldownSeconds
+        existingState.secondsLeft >= cooldownSeconds
       ) {
         return;
       }
 
-      existingTimer.stop();
-      CommanderTargetUI.cooldownTimerByKey.delete(key);
+      CommanderTargetUI.cooldownStateByKey.delete(key);
     }
 
-    const instance = CommanderTargetUI.instanceByPlayerId[playerId] ?? null;
-
-    const timer = new CooldownTimer({
+    CommanderTargetUI.cooldownStateByKey.set(key, {
+      playerId,
+      actionId,
       durationSeconds: cooldownSeconds,
-      updateRateSeconds: 1,
-      onSecond: () => {
-        instance?.updateActions();
-      },
-      onComplete: () => {
-        CommanderTargetUI.cooldownTimerByKey.delete(key);
-
-        const chargesBefore = CommanderActionCharges.GetCharges(
-          playerId,
-          actionId,
-        );
-
-        CommanderActionCharges.AddCharge(playerId, actionId);
-
-        const charges = CommanderActionCharges.GetCharges(playerId, actionId);
-        const maxCharges = CommanderActionCharges.GetMaxCharges(actionId);
-
-        if (charges > chargesBefore) {
-          const player = Player.Get(playerId)?.playerObject ?? null;
-
-          if (player !== null) {
-            CommanderSFXManager.PlayForPlayer(
-              player,
-              CommanderPlayerSFX.WeaponReady,
-            );
-          }
-        }
-
-        if (charges < maxCharges) {
-          CommanderTargetUI.StartCooldownByPlayerId(playerId, actionId);
-          return;
-        }
-
-        instance?.updateActions();
-      },
+      secondsLeft: cooldownSeconds,
     });
 
-    CommanderTargetUI.cooldownTimerByKey.set(key, timer);
-    timer.start();
+    CommanderTargetUI.StartCooldownLoop();
 
-    instance?.updateActions();
+    if (updateUI) {
+      CommanderTargetUI.RefreshCooldownUIForPlayer(playerId);
+    }
+  }
+
+  private static StartCooldownLoop(): void {
+    if (CommanderTargetUI.cooldownLoopRunning) return;
+
+    CommanderTargetUI.cooldownLoopRunning = true;
+
+    const loopVersion = ++CommanderTargetUI.cooldownLoopVersion;
+
+    void CommanderTargetUI.RunCooldownLoop(loopVersion);
+  }
+
+  private static async RunCooldownLoop(loopVersion: number): Promise<void> {
+    while (
+      CommanderTargetUI.cooldownLoopVersion === loopVersion &&
+      CommanderTargetUI.cooldownStateByKey.size > 0
+    ) {
+      await mod.Wait(CommanderTargetUI.cooldownUpdateRateSeconds);
+
+      if (CommanderTargetUI.cooldownLoopVersion !== loopVersion) {
+        return;
+      }
+
+      CommanderTargetUI.TickCooldowns();
+    }
+
+    if (CommanderTargetUI.cooldownLoopVersion === loopVersion) {
+      CommanderTargetUI.cooldownLoopRunning = false;
+    }
+  }
+
+  private static TickCooldowns(): void {
+    const completedStates: CommanderCooldownState[] = [];
+    const playersToUpdate = new Set<number>();
+
+    for (const state of CommanderTargetUI.cooldownStateByKey.values()) {
+      state.secondsLeft = Math.max(
+        0,
+        state.secondsLeft - CommanderTargetUI.cooldownUpdateRateSeconds,
+      );
+
+      playersToUpdate.add(state.playerId);
+
+      if (state.secondsLeft <= 0) {
+        completedStates.push(state);
+      }
+    }
+
+    for (let i = 0; i < completedStates.length; i++) {
+      CommanderTargetUI.CompleteCooldownState(
+        completedStates[i],
+        playersToUpdate,
+      );
+    }
+
+    for (const playerId of playersToUpdate) {
+      CommanderTargetUI.RefreshCooldownUIForPlayer(playerId);
+    }
+  }
+
+  private static CompleteCooldownState(
+    state: CommanderCooldownState,
+    playersToUpdate: Set<number>,
+  ): void {
+    const key = CommanderTargetUI.GetCooldownKey(
+      state.playerId,
+      state.actionId,
+    );
+
+    if (CommanderTargetUI.cooldownStateByKey.get(key) !== state) {
+      return;
+    }
+
+    CommanderTargetUI.cooldownStateByKey.delete(key);
+
+    const chargesBefore = CommanderActionCharges.GetCharges(
+      state.playerId,
+      state.actionId,
+    );
+
+    CommanderActionCharges.AddCharge(state.playerId, state.actionId, false);
+
+    const charges = CommanderActionCharges.GetCharges(
+      state.playerId,
+      state.actionId,
+    );
+
+    const maxCharges = CommanderActionCharges.GetMaxCharges(state.actionId);
+
+    if (charges > chargesBefore) {
+      const player = Player.Get(state.playerId)?.playerObject ?? null;
+
+      if (player !== null) {
+        CommanderSFXManager.PlayForPlayer(
+          player,
+          CommanderPlayerSFX.WeaponReady,
+        );
+      }
+    }
+
+    if (charges < maxCharges) {
+      CommanderTargetUI.StartCooldownByPlayerId(
+        state.playerId,
+        state.actionId,
+        undefined,
+        false,
+        false,
+      );
+    }
+
+    playersToUpdate.add(state.playerId);
+  }
+
+  private static RefreshCooldownUIForPlayer(playerId: number): void {
+    const instance = CommanderTargetUI.instanceByPlayerId[playerId] ?? null;
+    if (instance === null) return;
+
+    instance.updateActions();
   }
 
   public static IsOnCooldown(
@@ -2743,20 +2868,26 @@ export class CommanderTargetUI {
     actionId: CommanderActionId,
   ): number {
     const key = CommanderTargetUI.GetCooldownKey(playerId, actionId);
-    const timer = CommanderTargetUI.cooldownTimerByKey.get(key);
+    const state = CommanderTargetUI.cooldownStateByKey.get(key);
 
-    return timer?.secondsLeft ?? 0;
+    return state?.secondsLeft ?? 0;
   }
 
   private static StopCooldownsForPlayerId(playerId: number): void {
     const prefix = `${playerId}_`;
+    const keysToDelete: string[] = [];
 
-    for (const [key, timer] of CommanderTargetUI.cooldownTimerByKey) {
-      if (!key.startsWith(prefix)) continue;
-
-      timer.stop();
-      CommanderTargetUI.cooldownTimerByKey.delete(key);
+    for (const key of CommanderTargetUI.cooldownStateByKey.keys()) {
+      if (key.startsWith(prefix)) {
+        keysToDelete.push(key);
+      }
     }
+
+    for (let i = 0; i < keysToDelete.length; i++) {
+      CommanderTargetUI.cooldownStateByKey.delete(keysToDelete[i]);
+    }
+
+    CommanderTargetUI.RefreshCooldownUIForPlayer(playerId);
   }
 
   private static GetCooldownKey(

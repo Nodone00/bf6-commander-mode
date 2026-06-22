@@ -7,7 +7,8 @@ import {
   UIComponents_CaptureArea,
   UIComponents_Score,
 } from "../ui/ui-components";
-import { GAMEMODE_DEFAULTS } from "../main";
+import { CommanderManager } from "../commander/commander-manager";
+import { Vector } from "../utils/vector-math";
 
 export class CapturePointManager {
   public static readonly points: CapturePoint[] = [];
@@ -72,6 +73,10 @@ export class CapturePointManager {
     for (let i = 0; i < CapturePointManager.capturePointConfigs.length; i++) {
       const point = new CapturePoint(
         CapturePointManager.capturePointConfigs[i],
+      );
+
+      point.position = Vector.ToV3(
+        mod.GetObjectPosition(mod.GetCapturePoint(point.godotObjId)),
       );
 
       CapturePointManager.points.push(point);
@@ -348,6 +353,11 @@ export class CapturePointManager {
 
     CapturePointManager.UpdateObjectiveFlagState(enabledPoint);
     CapturePointManager.UpdatePointDimmingState(enabledPoint);
+
+    CommanderManager.CheckAttackOrderInProgressForTeamId(
+      capturingTeamId,
+      enabledPoint.position,
+    );
   }
 
   public static OnCapturePointCaptured(
@@ -370,6 +380,11 @@ export class CapturePointManager {
     CapturePointManager.FlashObjectiveFlags(enabledPoint);
     CapturePointManager.UpdatePointDimmingState(enabledPoint);
     CapturePointManager.RenderCaptureAreaFlagsForPoint(enabledPoint);
+
+    CommanderManager.CheckAttackOrderCompletedForTeamId(
+      capturedByTeamId,
+      enabledPoint.position,
+    );
 
     Logger.NewEvent(
       "CapturePointManager.OnCapturePointCaptured",

@@ -221,6 +221,8 @@ export class Player {
         CommanderViewUI.ShowSignalNotice(this.playerObject, false);
         CommanderTargetUI.ShowOrCreate(this.playerObject);
         this.StartCommanderAmbiantSFX();
+      } else if (DEBUG_CONFIG.commanderSpawnMode === "ground") {
+        CommanderTargetUI.ShowOrCreate(this.playerObject, true);
       }
     } else {
       CommanderManager.ClearCommanderForTeamId(

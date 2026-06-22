@@ -1,7 +1,10 @@
+import { V3 } from "../utils/vector-math";
+
 export interface CapturePointRuntimeConfig {
   godotObjId: number;
   name: string;
   letter: string;
+  position: V3;
   voFlag: mod.VoiceOverFlags;
   captureTime: number;
   neutralizationTime: number;
@@ -16,12 +19,15 @@ export class CapturePoint {
   public readonly voFlag: mod.VoiceOverFlags;
   public readonly ticketsBleedPerSecond: number;
 
+  public position: V3;
+
   private isEnabled = false;
 
   public constructor(config: CapturePointRuntimeConfig) {
     this.godotObjId = config.godotObjId;
     this.name = config.name;
     this.letter = config.letter;
+    this.position = config.position;
     this.point = mod.GetCapturePoint(config.godotObjId);
     this.voFlag = config.voFlag;
     this.ticketsBleedPerSecond = config.ticketsBleedPerSecond;

@@ -1,4 +1,4 @@
-import { V3 } from "../utils/vector-math";
+import { DistanceType, V3 } from "../utils/vector-math";
 import { Teams } from "../teams/teams";
 import { Player } from "../player/player";
 import { Logger } from "../utils/debugger";
@@ -13,12 +13,16 @@ import {
   CommanderTargeting,
   CommanderTargetStatus,
 } from "./action";
-import { CommanderSFXManager, CommanderSFX } from "./sound";
+import { CommanderSFXManager, CommanderSFX, CommanderTeamSFX } from "./sound";
 import {
   CommanderControlRoom,
   CommanderControlRoomsManager,
 } from "./control-room";
 import { OutpostStates, CommanderOutpost } from "./outposts";
+import { WorldIcons } from "../ui/worldicons";
+import { UITheme } from "../ui/ui-theme";
+import { ScoreManager } from "../score/score-manager";
+import { MusicManager } from "../sound/music-manager";
 
 export enum CommanderStatus {
   Initializing = "Initializing...",
@@ -33,6 +37,18 @@ interface CommanderPlayer {
   playerId: number;
 }
 
+export enum CommanderOrderType {
+  Attack = "attack",
+  Defend = "defend",
+}
+
+export type CommanderOrderState = {
+  type: CommanderOrderType;
+  targetPos: V3;
+  worldIconId: string;
+  inProgressAnnounced: boolean;
+};
+
 export class CommanderManager {
   private static readonly commanderPlayerByTeamId = new Map<
     number,
@@ -44,6 +60,11 @@ export class CommanderManager {
     CommanderStatus
   >();
 
+  private static readonly commanderOrderByKey = new Map<
+    string,
+    CommanderOrderState
+  >();
+
   private static readonly commanderAltitudeByTeamId = new Map<number, number>();
 
   private static readonly signalLostRunIdByTeamId = new Map<number, number>();
@@ -51,6 +72,8 @@ export class CommanderManager {
   public static Init(): void {
     CommanderManager.commanderPlayerByTeamId.clear();
     CommanderManager.commanderStatusByTeamId.clear();
+
+    CommanderManager.ClearAllOrders();
 
     CommanderManager.commanderStatusByTeamId.set(
       Teams.Team1Id,
@@ -287,6 +310,10 @@ export class CommanderManager {
         : [];
 
     CommanderManager.commanderStatusByTeamId.set(teamId, status);
+
+    if (status === CommanderStatus.Offline) {
+      CommanderManager.ClearAllOrdersForTeamId(teamId);
+    }
 
     CommanderManager.RefreshCommanderUIForTeamId(teamId);
 
@@ -528,5 +555,271 @@ export class CommanderManager {
     );
 
     Player.Get(updatedCommanderPlayer.playerObject)?.StartCommanderAmbiantSFX();
+  }
+
+  // Commander Orders
+
+  public static GiveOrderForTeamId(
+    teamId: number,
+    type: CommanderOrderType,
+    targetPos: V3,
+  ): boolean {
+    if (!Teams.IsPlayableTeamId(teamId)) return false;
+
+    const team = mod.GetTeam(teamId);
+
+    CommanderManager.ClearOrderForTeamId(teamId, type);
+
+    const iconPos = V3.Create(targetPos.x, targetPos.y + 15, targetPos.z);
+    const iconColor = CommanderManager.GetOrderColor(type);
+
+    const worldIconId = WorldIcons.New(V3.ToVector(iconPos), {
+      text: CommanderManager.GetOrderText(type),
+      textVisible: true,
+      icon: CommanderManager.GetOrderIcon(type),
+      iconVisible: true,
+      teamReceiver: team,
+      color: iconColor,
+    });
+
+    void WorldIcons.PulseColor(
+      worldIconId,
+      iconColor,
+      UITheme.colors.BLACK,
+      10,
+    );
+
+    mod.DisplayHighlightedWorldLogMessage(
+      CommanderManager.GetOrderLogMessage(type),
+      team,
+    );
+
+    CommanderSFXManager.PlayForTeam(teamId, CommanderTeamSFX.OrderGiven);
+
+    CommanderManager.commanderOrderByKey.set(
+      CommanderManager.GetOrderKey(teamId, type),
+      {
+        type,
+        targetPos,
+        worldIconId,
+        inProgressAnnounced: false,
+      },
+    );
+
+    return true;
+  }
+
+  public static GetCurrentOrderForTeamId(
+    teamId: number,
+    type: CommanderOrderType,
+  ): CommanderOrderState | null {
+    return (
+      CommanderManager.commanderOrderByKey.get(
+        CommanderManager.GetOrderKey(teamId, type),
+      ) ?? null
+    );
+  }
+
+  public static ClearOrderForTeamId(
+    teamId: number,
+    type: CommanderOrderType,
+  ): void {
+    const key = CommanderManager.GetOrderKey(teamId, type);
+    const order = CommanderManager.commanderOrderByKey.get(key);
+
+    if (order === undefined) return;
+
+    WorldIcons.Delete(order.worldIconId);
+    CommanderManager.commanderOrderByKey.delete(key);
+  }
+
+  public static ClearAllOrdersForTeamId(teamId: number): void {
+    CommanderManager.ClearOrderForTeamId(teamId, CommanderOrderType.Attack);
+    CommanderManager.ClearOrderForTeamId(teamId, CommanderOrderType.Defend);
+  }
+
+  public static ClearAllOrders(): void {
+    const keysToClear: string[] = [];
+
+    for (const key of CommanderManager.commanderOrderByKey.keys()) {
+      keysToClear.push(key);
+    }
+
+    for (let i = 0; i < keysToClear.length; i++) {
+      const order = CommanderManager.commanderOrderByKey.get(keysToClear[i]);
+
+      if (order !== undefined) {
+        WorldIcons.Delete(order.worldIconId);
+      }
+
+      CommanderManager.commanderOrderByKey.delete(keysToClear[i]);
+    }
+  }
+
+  public static NewAttackOrderForTeamId(
+    teamId: number,
+    order: CommanderOrderState,
+  ): void {
+    CommanderManager.GiveOrderForTeamId(
+      teamId,
+      CommanderOrderType.Attack,
+      order.targetPos,
+    );
+  }
+
+  public static GetCurrentAttackOrderForTeamId(
+    teamId: number,
+  ): CommanderOrderState | null {
+    return CommanderManager.GetCurrentOrderForTeamId(
+      teamId,
+      CommanderOrderType.Attack,
+    );
+  }
+
+  public static ClearAttackOrderForTeamId(teamId: number): void {
+    CommanderManager.ClearOrderForTeamId(teamId, CommanderOrderType.Attack);
+  }
+
+  public static NewDefendOrderForTeamId(
+    teamId: number,
+    order: CommanderOrderState,
+  ): void {
+    CommanderManager.GiveOrderForTeamId(
+      teamId,
+      CommanderOrderType.Defend,
+      order.targetPos,
+    );
+  }
+
+  public static GetCurrentDefendOrderForTeamId(
+    teamId: number,
+  ): CommanderOrderState | null {
+    return CommanderManager.GetCurrentOrderForTeamId(
+      teamId,
+      CommanderOrderType.Defend,
+    );
+  }
+
+  public static ClearDefendOrderForTeamId(teamId: number): void {
+    CommanderManager.ClearOrderForTeamId(teamId, CommanderOrderType.Defend);
+  }
+
+  public static CheckAttackOrderInProgressForTeamId(
+    teamId: number,
+    position: V3,
+  ): void {
+    const order = CommanderManager.GetCurrentAttackOrderForTeamId(teamId);
+    if (order === null) return;
+    if (order.inProgressAnnounced) return;
+
+    const maxXZDistance = 50;
+
+    const isWithinDistance = V3.IsWithinDistance(
+      position,
+      order.targetPos,
+      maxXZDistance,
+      DistanceType.XZ,
+    );
+
+    Logger.NewEvent(
+      "CommanderManager.CheckAttackOrderInProgressForTeamId",
+      `Checking attack order in progress for team ${teamId}. Is within distance: ${isWithinDistance}`,
+    );
+
+    if (!isWithinDistance) return;
+
+    order.inProgressAnnounced = true;
+
+    mod.DisplayHighlightedWorldLogMessage(
+      mod.Message(mod.stringkeys.commanderActionLog.attackOrderInProgress),
+      mod.GetTeam(teamId),
+    );
+  }
+
+  public static CheckAttackOrderCompletedForTeamId(
+    teamId: number,
+    position: V3,
+  ): void {
+    const order = CommanderManager.GetCurrentAttackOrderForTeamId(teamId);
+    if (order === null) return;
+
+    const ticketsAward = 50;
+    const maxXZDistance = 50;
+
+    const isWithinDistance = V3.IsWithinDistance(
+      position,
+      order.targetPos,
+      maxXZDistance,
+      DistanceType.XZ,
+    );
+
+    Logger.NewEvent(
+      "CommanderManager.CheckAttackOrderCompletedForTeamId",
+      `Checking attack order completion for team ${teamId}. Is within distance: ${isWithinDistance}`,
+    );
+
+    if (!isWithinDistance) return;
+
+    mod.DisplayHighlightedWorldLogMessage(
+      mod.Message(
+        mod.stringkeys.commanderActionLog.attackOrderCompleted,
+        teamId,
+        ticketsAward,
+      ),
+      mod.GetTeam(teamId),
+    );
+
+    CommanderManager.ClearAttackOrderForTeamId(teamId);
+    ScoreManager.AddTickets(teamId, ticketsAward);
+
+    CommanderSFXManager.PlayForTeam(
+      teamId,
+      CommanderTeamSFX.OrderCompleted,
+      0.7,
+    );
+  }
+
+  private static GetOrderKey(teamId: number, type: CommanderOrderType): string {
+    return `${teamId}:${type}`;
+  }
+
+  private static GetOrderLogMessage(type: CommanderOrderType): mod.Message {
+    switch (type) {
+      case CommanderOrderType.Attack:
+        return mod.Message(mod.stringkeys.commanderActionLog.attackOrder);
+      case CommanderOrderType.Defend:
+        return mod.Message(mod.stringkeys.commanderActionLog.defendOrder);
+    }
+  }
+
+  private static GetOrderText(type: CommanderOrderType): mod.Message {
+    switch (type) {
+      case CommanderOrderType.Attack:
+        return mod.Message(
+          mod.stringkeys.commanderActionWorldicons.attackOrder,
+        );
+      case CommanderOrderType.Defend:
+        return mod.Message(
+          mod.stringkeys.commanderActionWorldicons.defendOrder,
+        );
+    }
+  }
+
+  private static GetOrderIcon(type: CommanderOrderType): mod.WorldIconImages {
+    switch (type) {
+      case CommanderOrderType.Attack:
+        return mod.WorldIconImages.DangerPing;
+      case CommanderOrderType.Defend:
+        return mod.WorldIconImages.Flag;
+    }
+  }
+
+  private static GetOrderColor(type: CommanderOrderType): mod.Vector {
+    switch (type) {
+      case CommanderOrderType.Attack:
+        return UITheme.colors.BF.RED_BRIGHT;
+      case CommanderOrderType.Defend:
+        return UITheme.colors.BF.BLUE_BRIGHT;
+    }
   }
 }
