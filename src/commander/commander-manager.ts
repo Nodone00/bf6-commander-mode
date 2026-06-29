@@ -4,7 +4,11 @@ import { Player } from "../player/player";
 import { Logger } from "../utils/debugger";
 import { PlayerStates } from "../player/player-helpers";
 import { CameraZoomLevel, CommanderCameraManager } from "./camera";
-import { CommanderTargetUI, CommanderViewUI } from "../ui/ui-commander";
+import {
+  CommanderActionMenuUI,
+  CommanderTargetUI,
+  CommanderViewUI,
+} from "../ui/ui-commander";
 import {
   CommanderActionRegistry,
   CommanderActionId,
@@ -23,6 +27,11 @@ import { WorldIcons } from "../ui/worldicons";
 import { UITheme } from "../ui/ui-theme";
 import { ScoreManager } from "../score/score-manager";
 import { MusicManager } from "../sound/music-manager";
+import {
+  UINotification,
+  UINotificationType,
+  UINotificationNeutrality,
+} from "../ui/ui-notification";
 
 export enum CommanderStatus {
   Initializing = "Initializing...",
@@ -285,6 +294,24 @@ export class CommanderManager {
     }
   }
 
+  public static InitializeGroundCommanderCore(
+    commanderPlayer: mod.Player,
+  ): void {
+    const ps = Player.Get(commanderPlayer);
+    if (ps === null) return;
+
+    const playerTeamId = Teams.GetId(mod.GetTeam(commanderPlayer));
+
+    CommanderManager.SetStatusForTeamId(
+      commanderPlayer,
+      playerTeamId,
+      CommanderStatus.Online,
+    );
+
+    ps.SetCommanderMenuDisabled(false);
+    ps.SetCommanderMenuLocked(false);
+  }
+
   // Commander Status
 
   public static GetStatusForTeamId(teamId: number): CommanderStatus {
@@ -450,6 +477,9 @@ export class CommanderManager {
       teamId,
       CommanderStatus.SignalLost,
     );
+    if (commanderPlayer?.playerObject) {
+      CommanderActionMenuUI.Hide(commanderPlayer.playerObject);
+    }
 
     void CommanderManager.RunSignalLost(teamId, durationSeconds, runId);
   }
@@ -570,7 +600,7 @@ export class CommanderManager {
 
     CommanderManager.ClearOrderForTeamId(teamId, type);
 
-    const iconPos = V3.Create(targetPos.x, targetPos.y + 15, targetPos.z);
+    const iconPos = V3.Create(targetPos.x, targetPos.y + 10, targetPos.z);
     const iconColor = CommanderManager.GetOrderColor(type);
 
     const worldIconId = WorldIcons.New(V3.ToVector(iconPos), {
@@ -737,11 +767,14 @@ export class CommanderManager {
   }
 
   public static CheckAttackOrderCompletedForTeamId(
+    objectiveLetter: string,
     teamId: number,
     position: V3,
   ): void {
     const order = CommanderManager.GetCurrentAttackOrderForTeamId(teamId);
-    if (order === null) return;
+    if (order === null) {
+      return;
+    }
 
     const ticketsAward = 50;
     const maxXZDistance = 50;
@@ -758,16 +791,32 @@ export class CommanderManager {
       `Checking attack order completion for team ${teamId}. Is within distance: ${isWithinDistance}`,
     );
 
-    if (!isWithinDistance) return;
+    if (!isWithinDistance) {
+      return;
+    }
 
-    mod.DisplayHighlightedWorldLogMessage(
-      mod.Message(
-        mod.stringkeys.commanderActionLog.attackOrderCompleted,
+    UINotification.New(
+      UINotificationType.FriendlyAttackOrderCompleted,
+      UINotificationNeutrality.Positive,
+      {
         teamId,
-        ticketsAward,
-      ),
-      mod.GetTeam(teamId),
+        flag: objectiveLetter,
+        value1: ticketsAward,
+      },
     );
+
+    const otherTeamId = Teams.GetOtherTeamId(teamId);
+    if (otherTeamId !== null) {
+      UINotification.New(
+        UINotificationType.EnemyAttackOrderCompleted,
+        UINotificationNeutrality.Negative,
+        {
+          teamId: otherTeamId,
+          flag: objectiveLetter,
+          value1: ticketsAward,
+        },
+      );
+    }
 
     CommanderManager.ClearAttackOrderForTeamId(teamId);
     ScoreManager.AddTickets(teamId, ticketsAward);

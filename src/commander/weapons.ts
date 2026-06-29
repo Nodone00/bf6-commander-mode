@@ -12,6 +12,7 @@ import { VOManager } from "../sound/vo-manager";
 import { V3, Vector } from "../utils/vector-math";
 import { Teams } from "../teams/teams";
 import { Logger } from "../utils/debugger";
+import { PlayerStates } from "../player/player-helpers";
 
 export class MissileStrikeAction extends CommanderAction {
   public constructor() {
@@ -22,7 +23,7 @@ export class MissileStrikeAction extends CommanderAction {
       cooldownSeconds: 60,
       startupCooldownSeconds: 30,
       castTimeSeconds: 1,
-      maxCharges: 3,
+      maxCharges: 2,
     });
   }
 
@@ -140,7 +141,7 @@ export class MissileStrikeAction extends CommanderAction {
         source: "Missile Strike",
         explosionPos: V3.ToVector(impactPos),
         radius: 20,
-        maxPlayerDamage: 120,
+        maxPlayerDamage: 130,
         maxVehicleDamage: 400,
         attackerTeamId: ctx.teamId,
         damageGiver: ctx.commander,
@@ -150,7 +151,7 @@ export class MissileStrikeAction extends CommanderAction {
         source: "Missile Strike",
         explosionPos: V3.ToVector(impactPos),
         radius: 20,
-        maxPlayerDamage: 120,
+        maxPlayerDamage: 130,
         maxVehicleDamage: 400,
         attackerTeamId: ctx.teamId,
       });
@@ -429,11 +430,25 @@ function ApplyExplosionDamageToEnemyPlayers(
     if (!mod.IsPlayerValid(player)) continue;
 
     const playerTeamId = Teams.GetId(mod.GetTeam(player));
-    //if (playerTeamId === options.attackerTeamId) continue; TODO: REVERT COMMENT
+    if (playerTeamId === options.attackerTeamId) continue;
 
-    const playerPos = mod.GetObjectPosition(player);
+    const playerSnapshot = PlayerStates.GetStateSnapshot(
+      player,
+      {
+        position: true,
+      },
+      {
+        requireDeployed: true,
+      },
+    );
 
-    const playerPosY = mod.YComponentOf(playerPos);
+    if (
+      playerSnapshot === null ||
+      playerSnapshot?.VectorPosition === Vector.Zero()
+    )
+      continue;
+
+    const playerPosY = playerSnapshot.V3Position.y;
     const verticalDistance = explosionPosY - playerPosY;
     if (verticalDistance > 5) {
       continue; // No damage if the player below the explosion
@@ -441,7 +456,7 @@ function ApplyExplosionDamageToEnemyPlayers(
 
     const damage = GetExplosionDamage(
       options.explosionPos,
-      playerPos,
+      playerSnapshot.VectorPosition,
       options.radius,
       radiusSq,
       options.maxPlayerDamage,
@@ -480,7 +495,7 @@ function ApplyExplosionDamageToEnemyVehicles(
     if (!mod.IsVehicleOccupied(vehicle)) continue;
 
     const vehicleTeamId = Teams.GetId(mod.GetVehicleTeam(vehicle));
-    //if (vehicleTeamId === options.attackerTeamId) continue; TODO: REVERT COMMENT
+    if (vehicleTeamId === options.attackerTeamId) continue;
 
     const vehiclePos = mod.GetVehicleState(
       vehicle,

@@ -11,7 +11,6 @@ import {
   CommanderActionRegistry,
   CommanderTargeting,
 } from "../commander/action";
-import { CooldownTimer } from "../timer/cooldown-timer";
 import {
   CommanderPlayerSFX,
   CommanderSFX,
@@ -25,205 +24,6 @@ import { CameraZoomLevel } from "../commander/camera";
 import { DEBUG_CONFIG } from "../main";
 import { CommanderOrders } from "../commander/orders";
 import { CommanderOrderType } from "../commander/commander-manager";
-
-export class CommanderInfoUI {
-  private static readonly COLORS = UITheme.colors;
-  private static readonly ALPHA = UITheme.alpha;
-  private static readonly FONT_SIZE = UITheme.fontSize;
-
-  private static readonly layout = {
-    rootX: 0,
-    rootY: 50,
-    rootWidth: 300,
-    rootHeight: 70,
-    padding: 5,
-    labelFontSize: CommanderInfoUI.FONT_SIZE.smallest,
-  };
-
-  private static instanceByTeamId: Record<number, CommanderInfoUI | null> = {};
-
-  public readonly root: UI.Container;
-
-  private readonly receiverTeam: mod.Team | null;
-  private readonly ownTeamLabel: UI.Text;
-  private readonly enemyTeamLabel: UI.Text;
-
-  public constructor(receiverId: number, enabled: boolean) {
-    this.receiverTeam = Teams.Get(receiverId);
-
-    if (!this.receiverTeam) {
-      Logger.NewError(
-        "CommanderInfoUI.Constructor",
-        `Invalid receiver team ID: ${receiverId}`,
-        3,
-      );
-      throw new Error(`Invalid receiver team ID: ${receiverId}`);
-    }
-
-    this.root = new UI.Container(
-      {
-        x: CommanderInfoUI.layout.rootX,
-        y: CommanderInfoUI.layout.rootY,
-        width: CommanderInfoUI.layout.rootWidth,
-        height: CommanderInfoUI.layout.rootHeight,
-        anchor: mod.UIAnchor.BottomCenter,
-        bgFill: mod.UIBgFill.OutlineThin,
-        bgColor: CommanderInfoUI.COLORS.BF.GREY_MID,
-        bgAlpha: 0.5,
-        visible: true,
-        depth: mod.UIDepth.AboveGameUI,
-      },
-      this.receiverTeam,
-    );
-
-    this.ownTeamLabel = new UI.Text(
-      {
-        parent: this.root,
-        x: 0,
-        y: 0,
-        width: CommanderInfoUI.layout.rootWidth,
-        height:
-          CommanderInfoUI.layout.rootHeight / 2 -
-          CommanderInfoUI.layout.padding / 2,
-        anchor: mod.UIAnchor.TopLeft,
-        message: mod.Message(""),
-        textSize: CommanderInfoUI.layout.labelFontSize,
-        textColor: CommanderInfoUI.COLORS.BF.BLUE_BRIGHT,
-        textAlpha: CommanderInfoUI.ALPHA.full,
-        textAnchor: mod.UIAnchor.BottomCenter,
-        visible: true,
-        depth: mod.UIDepth.AboveGameUI,
-      },
-      this.receiverTeam,
-    );
-
-    this.enemyTeamLabel = new UI.Text(
-      {
-        parent: this.root,
-        x: 0,
-        y:
-          CommanderInfoUI.layout.rootHeight / 2 +
-          CommanderInfoUI.layout.padding / 2,
-        width: CommanderInfoUI.layout.rootWidth,
-        height:
-          CommanderInfoUI.layout.rootHeight / 2 -
-          CommanderInfoUI.layout.padding / 2,
-        anchor: mod.UIAnchor.TopLeft,
-        message: mod.Message(""),
-        textSize: CommanderInfoUI.layout.labelFontSize,
-        textColor: CommanderInfoUI.COLORS.BF.RED_BRIGHT,
-        textAlpha: CommanderInfoUI.ALPHA.full,
-        textAnchor: mod.UIAnchor.TopCenter,
-        visible: true,
-        depth: mod.UIDepth.AboveGameUI,
-      },
-      this.receiverTeam,
-    );
-
-    CommanderInfoUI.instanceByTeamId[receiverId] = this;
-    CommanderInfoUI.UpdateForTeam(this.receiverTeam);
-
-    if (!enabled) {
-      this.hide();
-    }
-  }
-
-  public static GetForTeamId(receiverId: number): CommanderInfoUI | null {
-    const existing = CommanderInfoUI.instanceByTeamId[receiverId] ?? null;
-    if (existing) {
-      return existing;
-    }
-    return null;
-  }
-
-  public static UpdateForTeam(receiver: mod.Team): void {
-    const ownTeamId = Teams.GetId(receiver);
-    const enemyTeamId = Teams.GetOtherTeamId(ownTeamId);
-
-    const instance = CommanderInfoUI.instanceByTeamId[ownTeamId] ?? null;
-    if (!instance) return;
-
-    const ownCommanderId =
-      CommanderManager.GetCommanderPlayerIdForTeamId(ownTeamId) ?? null;
-
-    const enemyCommanderId =
-      enemyTeamId === null
-        ? null
-        : (CommanderManager.GetCommanderPlayerIdForTeamId(enemyTeamId) ?? null);
-
-    const ownCommanderPlayer =
-      ownCommanderId === null
-        ? null
-        : (Player.Get(ownCommanderId)?.playerObject ?? null);
-
-    const enemyCommanderPlayer =
-      enemyCommanderId === null
-        ? null
-        : (Player.Get(enemyCommanderId)?.playerObject ?? null);
-
-    instance.ownTeamLabel.setMessage(
-      ownCommanderPlayer
-        ? mod.Message(
-            mod.stringkeys.commanderInfo.ownTeamCommanderName,
-            ownCommanderPlayer,
-          )
-        : mod.Message(mod.stringkeys.commanderInfo.ownTeamNoCommander),
-    );
-
-    instance.enemyTeamLabel.setMessage(
-      enemyCommanderPlayer
-        ? mod.Message(
-            mod.stringkeys.commanderInfo.enemyTeamCommanderName,
-            enemyCommanderPlayer,
-          )
-        : mod.Message(mod.stringkeys.commanderInfo.enemyTeamNoCommander),
-    );
-  }
-
-  public static UpdateForAllTeams(): void {
-    const team1 = Teams.Get(Teams.Team1Id);
-    if (team1) {
-      CommanderInfoUI.UpdateForTeam(team1);
-    }
-
-    const team2 = Teams.Get(Teams.Team2Id);
-    if (team2) {
-      CommanderInfoUI.UpdateForTeam(team2);
-    }
-  }
-
-  public static GetByTeam(team: mod.Team): CommanderInfoUI | null {
-    return CommanderInfoUI.instanceByTeamId[Teams.GetId(team)] ?? null;
-  }
-
-  public static DestroyByTeam(team: mod.Team): void {
-    CommanderInfoUI.DestroyByTeamId(Teams.GetId(team));
-  }
-
-  public static DestroyByTeamId(teamId: number): void {
-    const instance = CommanderInfoUI.instanceByTeamId[teamId] ?? null;
-    if (!instance) return;
-
-    instance.destroy();
-    CommanderInfoUI.instanceByTeamId[teamId] = null;
-  }
-
-  public show(): void {
-    this.root.show();
-    this.ownTeamLabel.show();
-    this.enemyTeamLabel.show();
-  }
-
-  public hide(): void {
-    this.root.hide();
-    this.ownTeamLabel.hide();
-    this.enemyTeamLabel.hide();
-  }
-
-  public destroy(): void {
-    this.root.destroy();
-  }
-}
 
 type CommanderButtonClick = (player: mod.Player) => Promise<void>;
 
@@ -244,6 +44,11 @@ export type CommanderMainButtonDefinition = {
   disabledOnClick?: boolean;
   onClick?: CommanderButtonClick;
   subButtons?: CommanderSubButtonDefinition[];
+};
+
+type CommanderActionMenuButtonVisualState = {
+  available: boolean;
+  selected: boolean;
 };
 
 export class CommanderActionMenuUI {
@@ -300,6 +105,16 @@ export class CommanderActionMenuUI {
         ],
       },
       {
+        id: "infantry_scan",
+        label: mod.Message(mod.stringkeys.commanderMenu.supportInfantryScan),
+        actionId: CommanderActionId.InfantryScan,
+      },
+      {
+        id: "uav",
+        label: mod.Message(mod.stringkeys.commanderMenu.supportUAV),
+        actionId: CommanderActionId.UAV,
+      },
+      {
         id: "missile_strike",
         label: mod.Message(
           mod.stringkeys.commanderMenu.airstrikePrecisionStrike,
@@ -315,16 +130,6 @@ export class CommanderActionMenuUI {
         id: "smoke_barrage",
         label: mod.Message(mod.stringkeys.commanderMenu.supportSmoke),
         actionId: CommanderActionId.SmokeBarrage,
-      },
-      {
-        id: "infantry_scan",
-        label: mod.Message(mod.stringkeys.commanderMenu.supportInfantryScan),
-        actionId: CommanderActionId.InfantryScan,
-      },
-      {
-        id: "uav",
-        label: mod.Message(mod.stringkeys.commanderMenu.supportUAV),
-        actionId: CommanderActionId.UAV,
       },
       {
         id: "supply_drop",
@@ -402,7 +207,21 @@ export class CommanderActionMenuUI {
   private readonly definitions: CommanderMainButtonDefinition[];
 
   private readonly mainButtonsById: Record<string, UI.Button> = {};
+  private readonly mainDefinitionById: Record<
+    string,
+    CommanderMainButtonDefinition
+  > = {};
+
   private readonly subButtonsByMainId: Record<string, UI.Button[]> = {};
+  private readonly subDefinitionsByMainId: Record<
+    string,
+    CommanderSubButtonDefinition[]
+  > = {};
+
+  private readonly buttonVisualStateById: Record<
+    string,
+    CommanderActionMenuButtonVisualState | undefined
+  > = {};
 
   private selectedMainButtonId: string | null = null;
   private visibleValue = true;
@@ -414,7 +233,7 @@ export class CommanderActionMenuUI {
     this.receiver = receiver;
     this.definitions = definitions;
 
-    const menuOffset = 10;
+    const menuOffset = 15;
 
     this.root = new UI.Container(
       {
@@ -568,6 +387,7 @@ export class CommanderActionMenuUI {
     };
 
     if (!action.canUse(ctx)) {
+      CommanderActionMenuUI.Get(player)?.refreshButtonAvailabilityVisuals();
       ps.SetCommanderMenuDisabled(false);
       return;
     }
@@ -583,7 +403,9 @@ export class CommanderActionMenuUI {
     const didUse = await action.use(ctx);
     if (!didUse) return;
 
-    CommanderTargetUI.StartCooldown(player, actionId);
+    if (DEBUG_CONFIG.commanderSpawnMode !== "ground") {
+      CommanderTargetUI.StartCooldown(player, actionId);
+    }
   }
 
   private static async GiveTeamOrder(
@@ -631,6 +453,7 @@ export class CommanderActionMenuUI {
 
       const mainButton = this.createMainButton(definition, i);
       this.mainButtonsById[definition.id] = mainButton;
+      this.mainDefinitionById[definition.id] = definition;
 
       const subButtons: UI.Button[] = [];
       const subButtonDefinitions = definition.subButtons ?? [];
@@ -647,7 +470,198 @@ export class CommanderActionMenuUI {
       }
 
       this.subButtonsByMainId[definition.id] = subButtons;
+      this.subDefinitionsByMainId[definition.id] = subButtonDefinitions;
     }
+  }
+
+  private getReceiverTeamId(): number {
+    return Teams.GetId(mod.GetTeam(this.receiver));
+  }
+
+  private getReceiverPlayerId(): number | null {
+    return Player.GetId(this.receiver);
+  }
+
+  private isActionAvailable(actionId: CommanderActionId): boolean {
+    const playerId = this.getReceiverPlayerId();
+    if (playerId === null) return false;
+
+    const teamId = this.getReceiverTeamId();
+
+    const isEnabled = CommanderActionRegistry.IsActionEnabledForTeam(
+      teamId,
+      actionId,
+    );
+
+    if (!isEnabled) return false;
+
+    const charges = CommanderActionCharges.GetCharges(playerId, actionId);
+
+    return charges > 0;
+  }
+
+  private isDefinitionAvailable(
+    definition: CommanderMainButtonDefinition | CommanderSubButtonDefinition,
+  ): boolean {
+    if (definition.buttonEnabled === false) return false;
+
+    if (definition.actionId === undefined) {
+      return true;
+    }
+
+    return this.isActionAvailable(definition.actionId);
+  }
+
+  private hasAnyAvailableSubButton(mainButtonId: string): boolean {
+    const subDefinitions = this.subDefinitionsByMainId[mainButtonId] ?? [];
+
+    if (subDefinitions.length === 0) return false;
+
+    for (let i = 0; i < subDefinitions.length; i++) {
+      if (this.isDefinitionAvailable(subDefinitions[i])) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  private isMainButtonVisuallyAvailable(
+    definition: CommanderMainButtonDefinition,
+  ): boolean {
+    if (definition.buttonEnabled === false) return false;
+
+    if (definition.actionId !== undefined) {
+      return this.isActionAvailable(definition.actionId);
+    }
+
+    const subDefinitions = definition.subButtons ?? [];
+
+    if (subDefinitions.length > 0) {
+      return this.hasAnyAvailableSubButton(definition.id);
+    }
+
+    return true;
+  }
+
+  private refreshButtonAvailabilityVisuals(): void {
+    for (const id of this.getMainButtonIds()) {
+      const mainButton = this.mainButtonsById[id] ?? null;
+      const mainDefinition = this.mainDefinitionById[id] ?? null;
+
+      if (mainButton !== null && mainDefinition !== null) {
+        const isSelected = id === this.selectedMainButtonId;
+        const isAvailable = this.isMainButtonVisuallyAvailable(mainDefinition);
+
+        this.applyButtonAvailabilityVisualIfChanged(
+          id,
+          mainButton,
+          isAvailable,
+          isSelected,
+          mainDefinition.id === "cancel",
+        );
+      }
+
+      const subButtons = this.subButtonsByMainId[id] ?? [];
+      const subDefinitions = this.subDefinitionsByMainId[id] ?? [];
+
+      for (let i = 0; i < subButtons.length; i++) {
+        const subButton = subButtons[i];
+        const subDefinition = subDefinitions[i];
+
+        if (subDefinition === undefined) continue;
+
+        const isAvailable = this.isDefinitionAvailable(subDefinition);
+        const subVisualId = `${id}:${subDefinition.id}`;
+
+        this.applyButtonAvailabilityVisualIfChanged(
+          subVisualId,
+          subButton,
+          isAvailable,
+          false,
+          subDefinition.id === "cancel",
+        );
+      }
+    }
+  }
+
+  public static RefreshForPlayerId(playerId: number): void {
+    const instance = CommanderActionMenuUI.instanceByPlayerId[playerId] ?? null;
+    if (instance === null) return;
+
+    instance.refreshButtonAvailabilityVisuals();
+  }
+
+  private applyButtonAvailabilityVisualIfChanged(
+    visualId: string,
+    button: UI.Button,
+    available: boolean,
+    selected: boolean,
+    isCancelButton: boolean,
+  ): void {
+    const previous = this.buttonVisualStateById[visualId];
+
+    if (
+      previous !== undefined &&
+      previous.available === available &&
+      previous.selected === selected
+    ) {
+      return;
+    }
+
+    this.buttonVisualStateById[visualId] = {
+      available,
+      selected,
+    };
+
+    this.applyButtonAvailabilityVisual(
+      button,
+      available,
+      selected,
+      isCancelButton,
+    );
+  }
+
+  private applyButtonAvailabilityVisual(
+    button: UI.Button,
+    available: boolean,
+    selected: boolean,
+    isCancelButton: boolean,
+  ): void {
+    const normalColor = isCancelButton
+      ? CommanderActionMenuUI.COLORS.BF.RED_DARK
+      : CommanderActionMenuUI.COLORS.BF.GREY_MID;
+
+    const selectedColor = isCancelButton
+      ? CommanderActionMenuUI.COLORS.BF.RED_DARK
+      : CommanderActionMenuUI.COLORS.BF.BLUE_DARK;
+
+    const baseColor = selected ? selectedColor : normalColor;
+
+    //button.setEnabled(available);
+    button.setColorBase(baseColor);
+    button.setColorDisabled(normalColor);
+
+    if (available) {
+      button.setAlphaBase(selected ? 1 : 0.85);
+      button.setAlphaHover(1);
+      button.setAlphaFocused(1);
+      button.setAlphaPressed(0.45);
+      button.setAlphaDisabled(0.25);
+      button.setLabelTextAlpha(CommanderActionMenuUI.ALPHA.full);
+      button.setColorHover(CommanderActionMenuUI.COLORS.BF.BLUE_DARK);
+      button.setColorFocused(CommanderActionMenuUI.COLORS.BF.BLUE_DARK);
+      return;
+    }
+
+    button.setAlphaBase(0.25);
+    button.setAlphaHover(0.6);
+    button.setAlphaFocused(0.6);
+    button.setAlphaPressed(0.25);
+    button.setAlphaDisabled(0.18);
+    button.setLabelTextAlpha(0.25);
+    button.setColorHover(CommanderActionMenuUI.COLORS.BF.RED_DARK);
+    button.setColorFocused(CommanderActionMenuUI.COLORS.BF.RED_DARK);
   }
 
   private createMainButton(
@@ -817,7 +831,11 @@ export class CommanderActionMenuUI {
       await definition.onClick(player);
     }
 
-    this.showSubButtonsFor(definition.id);
+    if (this.selectedMainButtonId === null) {
+      this.showSubButtonsFor(definition.id);
+    } else {
+      this.hideAllSubButtons();
+    }
   }
 
   public showSubButtonsFor(mainButtonId: string): void {
@@ -825,17 +843,6 @@ export class CommanderActionMenuUI {
 
     for (const id of this.getMainButtonIds()) {
       const isSelected = id === mainButtonId;
-      const mainButton = this.mainButtonsById[id] ?? null;
-
-      if (mainButton) {
-        mainButton.setColorBase(
-          isSelected
-            ? CommanderActionMenuUI.COLORS.BF.BLUE_DARK
-            : CommanderActionMenuUI.COLORS.BF.GREY_MID,
-        );
-
-        mainButton.setAlphaBase(isSelected ? 1 : 0.85);
-      }
 
       const subButtons = this.subButtonsByMainId[id] ?? [];
 
@@ -843,25 +850,22 @@ export class CommanderActionMenuUI {
         subButton.setVisible(isSelected && this.visibleValue);
       }
     }
+
+    this.refreshButtonAvailabilityVisuals();
   }
 
   public hideAllSubButtons(): void {
     this.selectedMainButtonId = null;
 
     for (const id of this.getMainButtonIds()) {
-      const mainButton = this.mainButtonsById[id] ?? null;
-
-      if (mainButton) {
-        mainButton.setColorBase(CommanderActionMenuUI.COLORS.BF.GREY_MID);
-        mainButton.setAlphaBase(0.85);
-      }
-
       const subButtons = this.subButtonsByMainId[id] ?? [];
 
       for (const subButton of subButtons) {
         subButton.hide();
       }
     }
+
+    this.refreshButtonAvailabilityVisuals();
   }
 
   public show(): void {
@@ -2809,6 +2813,7 @@ export class CommanderTargetUI {
     );
 
     const maxCharges = CommanderActionCharges.GetMaxCharges(state.actionId);
+    CommanderActionMenuUI.RefreshForPlayerId(state.playerId);
 
     if (charges > chargesBefore) {
       const player = Player.Get(state.playerId)?.playerObject ?? null;

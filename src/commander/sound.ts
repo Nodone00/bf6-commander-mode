@@ -121,7 +121,8 @@ export const CommanderSFX = {
   //set
   OrderCompleted: mod.RuntimeSpawn_Common.SFX_UI_EOR_RankUp_Extra_OneShot2D,
 
-  ObjectiveSecuredNegative:
+  //set
+  CommanderOutpostLost:
     mod.RuntimeSpawn_Common
       .SFX_UI_Notification_ObjectiveSecured_FillIn_Negative_OneShot2D,
 
@@ -133,7 +134,8 @@ export const CommanderSFX = {
     mod.RuntimeSpawn_Common
       .SFX_UI_MenuNavigation_VehicleLoadout_SelectVehicleTank_OneShot2D,
 
-  SectorTakenPositive:
+  //set
+  CapturePointSecured:
     mod.RuntimeSpawn_Common
       .SFX_UI_Notification_SectorTaken_Counter_Positive_OneShot2D,
 
@@ -149,6 +151,8 @@ export const CommanderTeamSFX = {
   OrderGiven: CommanderSFX.OrderGiven,
   OrderCompleted: CommanderSFX.OrderCompleted,
   CommanderOutpostOnline: CommanderSFX.CommanderOutpostOnline,
+  CommanderOutpostLost: CommanderSFX.CommanderOutpostLost,
+  CapturePointSecured: CommanderSFX.CapturePointSecured,
 } as const;
 
 export const CommanderPlayerSFX = {

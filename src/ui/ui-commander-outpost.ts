@@ -227,19 +227,20 @@ export class OutpostInteractionProgressUI {
 
     this.durationSeconds = safeDuration;
 
-    // If a new interaction starts from 0, reset the visual progress.
-    if (clampedProgress < this.displayedProgressSeconds) {
-      this.displayedProgressSeconds = clampedProgress;
+    const realRemainingSeconds = Math.max(0, safeDuration - clampedProgress);
+    const realTimeLeft = Math.ceil(realRemainingSeconds);
+
+    if (this.lastRenderedTimeLeft !== realTimeLeft) {
+      this.lastRenderedTimeLeft = realTimeLeft;
+      this.timeText.setMessage(mod.Message("{}", realTimeLeft));
     }
 
-    // Predict the next 1-second update so the bar moves smoothly
-    // while your outpost logic still only updates once per second.
     this.targetProgressSeconds = Math.min(
       clampedProgress + OutpostInteractionProgressUI.expectedUpdateSeconds,
       safeDuration,
     );
 
-    this.render(this.displayedProgressSeconds);
+    this.renderBarOnly(this.displayedProgressSeconds);
     this.startSmoothLoop();
   }
 
@@ -265,7 +266,7 @@ export class OutpostInteractionProgressUI {
         this.targetProgressSeconds,
       );
 
-      this.render(this.displayedProgressSeconds);
+      this.renderBarOnly(this.displayedProgressSeconds);
 
       await mod.Wait(OutpostInteractionProgressUI.renderStepSeconds);
     }
@@ -275,7 +276,7 @@ export class OutpostInteractionProgressUI {
     }
   }
 
-  private render(progressSeconds: number): void {
+  private renderBarOnly(progressSeconds: number): void {
     const clampedProgress = Math.max(
       0,
       Math.min(progressSeconds, this.durationSeconds),
@@ -289,20 +290,6 @@ export class OutpostInteractionProgressUI {
       width: fillWidth,
       height: OutpostInteractionProgressUI.layout.barHeight,
     });
-
-    const remainingSeconds = this.durationSeconds - clampedProgress;
-
-    const timeLeft = Math.max(
-      0,
-      remainingSeconds <= OutpostInteractionProgressUI.renderStepSeconds
-        ? 0
-        : Math.ceil(remainingSeconds),
-    );
-
-    if (this.lastRenderedTimeLeft !== timeLeft) {
-      this.lastRenderedTimeLeft = timeLeft;
-      this.timeText.setMessage(mod.Message("{}", timeLeft));
-    }
   }
 
   public show(): void {

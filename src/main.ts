@@ -10,8 +10,7 @@ import { RadioChannel, RadioManager, RadioBiome } from "./sound/radio-manager";
 import { ScoreUI } from "./ui/ui-score";
 import { UITheme } from "./ui/ui-theme";
 import { UIComponents_Score } from "./ui/ui-components";
-import { GameTimerManager } from "./timer/time-manager";
-import { CommanderInfoUI } from "./ui/ui-commander";
+import { GameTimerManager, PreGameTimerManager } from "./timer/time-manager";
 import { UI } from "./ui/ui";
 import { V3, Vector } from "./utils/vector-math";
 import { CommanderControlRoomsManager } from "./commander/control-room";
@@ -39,6 +38,13 @@ import { WorldIcons } from "./ui/worldicons";
 import { PCT } from "./utils/pct";
 import { CommanderOutpost } from "./commander/outposts";
 import { MusicManager } from "./sound/music-manager";
+import {
+  UINotification,
+  UINotificationNeutrality,
+  UINotificationType,
+} from "./ui/ui-notification";
+import { SFX } from "./sound/sfx-spawner";
+import { EndGameCamera } from "./score/endgame-camera";
 
 Logger.SetDebugLevel(Logger.DebugLevel.Event);
 
@@ -49,31 +55,35 @@ export const DEBUG_CONFIG = {
     enabled: true,
     currentIndex: 0,
     teleportCoords: [
-      mod.CreateVector(201.7916, 710.5, 537.0762),
-      mod.CreateVector(-446.6875, 706.2178, 483.6308),
+      mod.CreateVector(192.4122, 706.2247, 485.3783), //T1
+      mod.CreateVector(-446.8736, 706.251, 483.1371), //T2
     ],
   },
 };
 
 // HQ Configurations (position is set in Teams.Init())
 
+export const COMBAT_AREA_POINTS = {};
+
 export const TEAM_HEADQUARTERS = {
   [Teams.Team1Id]: {
     godotObjId: 201,
     position: V3.Create(0, 0, 0),
+    areaTriggerGodotObjId: 211,
   },
   [Teams.Team2Id]: {
     godotObjId: 202,
     position: V3.Create(0, 0, 0),
+    areaTriggerGodotObjId: 212,
   },
 };
 
 export const TEAM_COMMANDER_OUTPOSTS = {
   [Teams.Team1Id]: {
-    interactPointPosition: mod.CreateVector(201.7916, 710.5, 537.0762),
+    interactPointPosition: mod.CreateVector(192.4122, 706.2247, 485.3783),
   },
   [Teams.Team2Id]: {
-    interactPointPosition: mod.CreateVector(-446.6875, 706.2178, 483.6308),
+    interactPointPosition: mod.CreateVector(-446.8736, 706.251, 483.1371),
   },
 };
 
@@ -129,7 +139,7 @@ const CAPTURE_POINTS: CapturePointRuntimeConfig[] = [
     neutralizationTime: 12,
     ticketsBleedPerSecond: 2,
   },
-  {
+  /*{
     godotObjId: 105,
     name: "Echo",
     letter: "E",
@@ -138,22 +148,33 @@ const CAPTURE_POINTS: CapturePointRuntimeConfig[] = [
     captureTime: 20,
     neutralizationTime: 12,
     ticketsBleedPerSecond: 2,
-  },
+  },*/
 ];
+
+// End Game Camera
+
+export const END_GAME_CAMERA_CONFIG = {
+  godotObjId: 303,
+  lookAtCapturePointLetter: "C",
+  cameraOffset: V3.Create(0, 400, -350),
+};
 
 // Gamemode Globals
 
 export const GAMEMODE_DEFAULTS = {
-  matchTimeLimitMinutes: 45,
+  preMatchCountdownSeconds: 20,
+  matchTimeLimitMinutes: 40,
   startingTickets: 4000,
   scoreUpdateRateSeconds: 5,
   ticketsBleedPerPlayerDeploy: 1,
   captureAreaProgressUpdateRateSeconds: 1, // higher = more performance, lower = smoother capture area progress bar (0.5 is probably lowest acceptable)
-  initialActiveCapturePoints: ["A", "B", "C", "D", "E"],
+  initialActiveCapturePoints: ["A", "B", "C", "D"],
+  nightMode: false,
 };
 
 export const GAMEMODE_STATES = {
   initialized: false,
+  matchStarted: false,
 };
 
 export const GAMEMODE_TEAM_UI = {
@@ -170,25 +191,22 @@ export function SetCommanderSpawnMode(mode: "camera" | "ground"): void {
 export async function OnGameModeStarted(): Promise<void> {
   await mod.Wait(1);
 
-  PCT.Initialize(303, "1234");
+  PCT.Initialize(3003, "1234");
 
   UITheme.Init();
   TeamsManager.Init();
 
   SetCommanderSpawnMode("camera"); // TODO: Remove
 
-  mod.SetGameModeTimeLimit(GAMEMODE_DEFAULTS.matchTimeLimitMinutes * 60);
-  GameTimerManager.Init();
+  mod.SetGameModeTimeLimit(
+    GAMEMODE_DEFAULTS.matchTimeLimitMinutes * 60 +
+      GAMEMODE_DEFAULTS.preMatchCountdownSeconds,
+  );
 
   CapturePointManager.Init(
     CAPTURE_POINTS,
     GAMEMODE_DEFAULTS.initialActiveCapturePoints,
     GAMEMODE_DEFAULTS.captureAreaProgressUpdateRateSeconds,
-  );
-
-  ScoreManager.Init(
-    GAMEMODE_DEFAULTS.scoreUpdateRateSeconds,
-    GAMEMODE_DEFAULTS.startingTickets,
   );
 
   CommanderControlRoomsManager.Init([
@@ -209,24 +227,11 @@ export async function OnGameModeStarted(): Promise<void> {
     mod.GetFixedCamera(TEAM_FIXED_CAMERAS[Teams.Team2Id].godotObjId),
   ]);
 
-  UIComponents_Score.ObjectiveFlag.ResetRegistry();
-  GAMEMODE_TEAM_UI.ScoreTeam1 = new ScoreUI(
-    Teams.Team1Id,
-    DEBUG_CONFIG.generalHudEnabled,
-  );
-  GAMEMODE_TEAM_UI.ScoreTeam2 = new ScoreUI(
-    Teams.Team2Id,
-    DEBUG_CONFIG.generalHudEnabled,
-  );
-  UIComponents_Score.ObjectiveFlag.UpdateLayout();
-  CapturePointManager.UpdateAllObjectiveFlagStates();
-
-  new CommanderInfoUI(Teams.Team1Id, DEBUG_CONFIG.generalHudEnabled);
-  new CommanderInfoUI(Teams.Team2Id, DEBUG_CONFIG.generalHudEnabled);
-
   CommanderActionRegistry.Clear();
   RegisterCommanderWeapons();
   RegisterCommanderSupplies();
+
+  EndGameCamera.Init(END_GAME_CAMERA_CONFIG);
 
   VOManager.Init();
   RadioManager.LoadPackage();
@@ -235,6 +240,53 @@ export async function OnGameModeStarted(): Promise<void> {
   //MusicManager.SetGlobalParam(mod.MusicParams.Core_Amplitude, 0.5);
 
   GAMEMODE_STATES.initialized = true;
+  GAMEMODE_STATES.matchStarted = false;
+
+  PreGameTimerManager.Init(GAMEMODE_DEFAULTS.preMatchCountdownSeconds, () => {
+    SFX.SpawnAndPlay(
+      mod.RuntimeSpawn_Common
+        .SFX_UI_Gamemode_Shared_Intro_FinalImpact_OneShot2D,
+      Vector.Zero(),
+      {
+        volume: 0.8,
+      },
+    );
+
+    ScoreManager.Init(
+      GAMEMODE_DEFAULTS.scoreUpdateRateSeconds,
+      GAMEMODE_DEFAULTS.startingTickets,
+    );
+
+    UIComponents_Score.ObjectiveFlag.ResetRegistry();
+
+    GAMEMODE_TEAM_UI.ScoreTeam1 = new ScoreUI(
+      Teams.Team1Id,
+      DEBUG_CONFIG.generalHudEnabled,
+    );
+
+    GAMEMODE_TEAM_UI.ScoreTeam2 = new ScoreUI(
+      Teams.Team2Id,
+      DEBUG_CONFIG.generalHudEnabled,
+    );
+
+    UIComponents_Score.ObjectiveFlag.UpdateLayout();
+    CapturePointManager.UpdateAllObjectiveFlagStates();
+
+    GAMEMODE_STATES.matchStarted = true;
+
+    GameTimerManager.Init();
+
+    const allPlayers = mod.AllPlayers();
+    const playerCount = mod.CountOf(allPlayers);
+
+    for (let i = 0; i < playerCount; i++) {
+      const player = mod.ValueInArray(allPlayers, i);
+      const ps = Player.GetOrCreate(player);
+      if (ps) {
+        ps.SetPreMatchInputRestrictions(false);
+      }
+    }
+  });
 }
 
 export function OnGameModeEnding(): void {
@@ -261,6 +313,10 @@ export async function OnPlayerJoinGame(player: mod.Player): Promise<void> {
   Player.GetOrCreate(player);
 
   if (!playerIsAI) {
+    if (GAMEMODE_DEFAULTS.nightMode) {
+      mod.EnableScreenEffect(player, mod.ScreenEffects.Night, true);
+    }
+
     (async () => {
       while (!GAMEMODE_STATES.initialized) {
         await mod.Wait(1);
@@ -310,16 +366,42 @@ export async function OnPlayerDeployed(player: mod.Player): Promise<void> {
   const ps = Player.GetOrCreate(player);
   if (!ps) return;
 
+  /*mod.SetPlayerIncomingDamageFactor(player, 0);
+  PosLoop(player);*/
+
+  if (!GAMEMODE_STATES.matchStarted) {
+    ps.SetPreMatchInputRestrictions(true);
+  } else if (ps.GetPlayerInputState().restricted) {
+    ps.SetPreMatchInputRestrictions(false);
+  }
+
   const playerTeamId = Teams.GetId(mod.GetTeam(player));
 
   if (!PlayerStates.IsPlayerAI(player)) {
     PlayerInteractPointManager.SpawnPlayerInteractPoint(player);
+    mod.SetPlayerIncomingDamageFactor(player, 0); //TODO REMOVE; DEBUG ONLY
   }
 
   ScoreManager.RemoveTickets(
     playerTeamId,
     GAMEMODE_DEFAULTS.ticketsBleedPerPlayerDeploy,
   );
+}
+
+// For boundary checking, debugging, and testing purposes; called in OnPlayerDeployed
+export async function PosLoop(eventPlayer: mod.Player): Promise<void> {
+  if (!mod.IsPlayerValid(eventPlayer) || PlayerStates.IsPlayerAI(eventPlayer))
+    return;
+
+  while (true) {
+    const playerPos = PlayerStates.GetPosition(eventPlayer);
+
+    console.log(
+      `x: ${playerPos.x.toFixed(4)}, y: ${playerPos.y.toFixed(4)}, z: ${playerPos.z.toFixed(4)}`,
+    );
+
+    await mod.Wait(5);
+  }
 }
 
 export function OnPlayerUndeploy(eventPlayer: mod.Player): void {
@@ -356,6 +438,60 @@ export function OnPlayerInteract(
     PlayerInteractPointManager.ClearPlayerInteractPoint(pid);
   }
 }
+
+/*
+export function OnPlayerEnterAreaTrigger(
+  player: mod.Player,
+  areaTrigger: mod.AreaTrigger,
+): void {
+  const ps = Player.Get(player);
+  if (!ps) return;
+
+  const playerTeamId = Teams.GetId(mod.GetTeam(player));
+
+  let teamHeadquarters:
+    | (typeof TEAM_HEADQUARTERS)[typeof Teams.Team1Id]
+    | (typeof TEAM_HEADQUARTERS)[typeof Teams.Team2Id];
+
+  if (playerTeamId === Teams.Team1Id) {
+    teamHeadquarters = TEAM_HEADQUARTERS[Teams.Team1Id];
+  } else if (playerTeamId === Teams.Team2Id) {
+    teamHeadquarters = TEAM_HEADQUARTERS[Teams.Team2Id];
+  } else {
+    return;
+  }
+
+  const areaTriggerId = mod.GetObjId(areaTrigger);
+
+  if (areaTriggerId !== teamHeadquarters.areaTriggerGodotObjId) {
+    return;
+  }
+
+  Logger.NewEvent(
+    "OnPlayerEnterAreaTrigger",
+    `Player ${mod.GetObjId(player)} entered HQ area trigger for team ${playerTeamId}. Healing and Ressplying player`,
+  );
+
+  mod.Heal(player, 100);
+  mod.Resupply(player, mod.ResupplyTypes.AmmoBox);
+
+  const playerVehicle = mod.GetVehicleFromPlayer(player);
+
+  Logger.NewEvent(
+    "OnPlayerEnterAreaTrigger",
+    `Player ${mod.GetObjId(player)} is in vehicle: ${
+      playerVehicle != null ? "yes" : "no"
+    }`,
+  );
+
+  if (playerVehicle !== null) {
+    Logger.NewEvent(
+      "OnPlayerEnterAreaTrigger",
+      `Healing vehicle ${mod.GetObjId(playerVehicle)} for player ${mod.GetObjId(player)}`,
+    );
+    mod.Heal(playerVehicle as mod.Vehicle, 500);
+  }
+}*/
 
 export function OnPlayerEnterCapturePoint(
   eventPlayer: mod.Player,
@@ -447,6 +583,12 @@ export function OnPortalGadgetFireStart(eventPlayer: mod.Player): void {
 
   const ps = Player.Get(eventPlayer);
   if (!ps || !ps.GetIsCommander()) return;
+
+  const playerPos = PlayerStates.GetEyePosition(eventPlayer);
+
+  console.log(
+    `PORTAL GADGET FIRE AT EYE POS: ${playerPos.x.toFixed(4)}, ${playerPos.y.toFixed(4)}, ${playerPos.z.toFixed(4)}`,
+  );
 
   if (ps.GetIsCommanderMenuDisabled()) {
     return;

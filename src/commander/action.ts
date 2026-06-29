@@ -7,6 +7,8 @@ import { PlayerStates } from "../player/player-helpers";
 import { CommanderTargetUI, CommanderActionMenuUI } from "../ui/ui-commander";
 import { UITheme } from "../ui/ui-theme";
 import { CommanderPlayerSFX, CommanderSFXManager } from "./sound";
+import { IsCommanderTargetInsideBoundary } from "./boundaries";
+import { DEBUG_CONFIG } from "../main";
 
 export enum CommanderActionKind {
   Weapon = "weapon",
@@ -327,6 +329,10 @@ export class CommanderActionCharges {
     const action = CommanderActionRegistry.Get(actionId);
     if (action === null) return 0;
 
+    if (DEBUG_CONFIG.commanderSpawnMode === "ground") {
+      return action.config.maxCharges;
+    }
+
     return CommanderActionCharges.GetOrCreateState(
       playerId,
       actionId,
@@ -343,12 +349,15 @@ export class CommanderActionCharges {
     playerId: number,
     actionId: CommanderActionId,
   ): boolean {
+    if (DEBUG_CONFIG.commanderSpawnMode === "ground") return true;
     return CommanderActionCharges.GetCharges(playerId, actionId) > 0;
   }
 
   public static Spend(playerId: number, actionId: CommanderActionId): boolean {
     const action = CommanderActionRegistry.Get(actionId);
     if (action === null) return false;
+
+    if (DEBUG_CONFIG.commanderSpawnMode === "ground") return true;
 
     const state = CommanderActionCharges.GetOrCreateState(
       playerId,
@@ -401,6 +410,7 @@ export class CommanderActionCharges {
 
   public static UpdateUI(playerId: number): void {
     CommanderActionCharges.uiUpdateByPlayerId.get(playerId)?.();
+    CommanderActionMenuUI.RefreshForPlayerId(playerId);
   }
 }
 
@@ -415,10 +425,15 @@ export class CommanderTargeting {
     {
       ctx: CommanderActionContext;
       phase: "camera_look" | "vertical_ground";
+      requestId: number;
     }
   >();
 
   private static readonly pendingMenuOpenByPlayerId = new Set<number>();
+
+  private static readonly raycastTimeoutSeconds = 1;
+  private static readonly failedStatusSeconds = 2;
+  private static raycastRequestId = 0;
 
   public static GetOrCreateTargetState(teamId: number): CommanderTargetState {
     let state = CommanderTargeting.targetStateByTeamId.get(teamId);
@@ -576,9 +591,12 @@ export class CommanderTargeting {
       groundRayEnd = lookRay.end;
     }
 
+    const requestId = ++CommanderTargeting.raycastRequestId;
+
     CommanderTargeting.pendingRaycastByPlayerId.set(playerId, {
       ctx,
       phase: fromPlayer ? "vertical_ground" : "camera_look",
+      requestId,
     });
 
     const state = CommanderTargeting.GetOrCreateTargetState(ctx.teamId);
@@ -588,6 +606,8 @@ export class CommanderTargeting {
       CommanderTargetStatus.Acquiring,
     );
 
+    void CommanderTargeting.StartRaycastTimeout(playerId, ctx, requestId);
+
     mod.RayCast(
       ctx.commander,
       V3.ToVector(rayStart),
@@ -595,6 +615,59 @@ export class CommanderTargeting {
     );
 
     return true;
+  }
+
+  private static async StartRaycastTimeout(
+    playerId: number,
+    ctx: CommanderActionContext,
+    requestId: number,
+  ): Promise<void> {
+    await mod.Wait(CommanderTargeting.raycastTimeoutSeconds);
+
+    const pending = CommanderTargeting.pendingRaycastByPlayerId.get(playerId);
+    if (pending === undefined) return;
+    if (pending.requestId !== requestId) return;
+
+    CommanderTargeting.pendingRaycastByPlayerId.delete(playerId);
+    CommanderTargeting.pendingMenuOpenByPlayerId.delete(playerId);
+
+    CommanderTargeting.FailTargeting(
+      ctx,
+      `Raycast timed out for player ${playerId}`,
+      true,
+    );
+  }
+
+  private static FailTargeting(
+    ctx: CommanderActionContext,
+    reason: string,
+    playBlockedSound: boolean,
+  ): void {
+    if (playBlockedSound) {
+      CommanderSFXManager.PlayForPlayer(
+        ctx.commander,
+        CommanderPlayerSFX.ActionBlocked,
+      );
+    }
+
+    const state = CommanderTargeting.GetOrCreateTargetState(ctx.teamId);
+    CommanderTargeting.SetTargetStatus(
+      state,
+      ctx,
+      CommanderTargetStatus.Failed,
+    );
+
+    Logger.NewEvent("CommanderTargeting.FailTargeting", reason);
+
+    void mod.Wait(CommanderTargeting.failedStatusSeconds).then(() => {
+      if (
+        CommanderTargeting.GetTargetStatus(ctx) !== CommanderTargetStatus.Failed
+      ) {
+        return;
+      }
+
+      CommanderTargeting.ClearTarget(ctx);
+    });
   }
 
   public static GetTargetPosition(ctx: CommanderActionContext): V3 | null {
@@ -638,6 +711,7 @@ export class CommanderTargeting {
 
     state.worldIconId = WorldIcons.New(V3.ToVector(targetPos), {
       icon: mod.WorldIconImages.Cross,
+      iconVisible: true,
       color: UITheme.colors.BF.RED_BRIGHT,
       playerReceiver: ctx.commander,
     });
@@ -663,10 +737,29 @@ export class CommanderTargeting {
 
     const ctx = pending.ctx;
     const hitPos = Vector.ToV3(eventPoint);
+    const isMenuTarget =
+      CommanderTargeting.pendingMenuOpenByPlayerId.has(playerId);
+
+    if (isMenuTarget && !IsCommanderTargetInsideBoundary(hitPos)) {
+      CommanderTargeting.pendingMenuOpenByPlayerId.delete(playerId);
+
+      CommanderTargeting.FailTargeting(
+        ctx,
+        `Menu target outside commander boundary for player ${playerId}. x: ${Math.round(hitPos.x)}, z: ${Math.round(hitPos.z)}`,
+        true,
+      );
+
+      CommanderSFXManager.PlayForPlayer(
+        ctx.commander,
+        CommanderPlayerSFX.ActionBlocked,
+      );
+
+      return;
+    }
 
     CommanderTargeting.SetTargetPosition(ctx, hitPos);
 
-    if (!CommanderTargeting.pendingMenuOpenByPlayerId.has(playerId)) return;
+    if (!isMenuTarget) return;
 
     CommanderTargeting.pendingMenuOpenByPlayerId.delete(playerId);
 
@@ -683,33 +776,10 @@ export class CommanderTargeting {
     CommanderTargeting.pendingRaycastByPlayerId.delete(playerId);
     CommanderTargeting.pendingMenuOpenByPlayerId.delete(playerId);
 
-    const ctx = pending.ctx;
-
-    CommanderSFXManager.PlayForPlayer(
-      eventPlayer,
-      CommanderPlayerSFX.ActionBlocked,
-    );
-
-    const state = CommanderTargeting.GetOrCreateTargetState(ctx.teamId);
-    CommanderTargeting.SetTargetStatus(
-      state,
-      ctx,
-      CommanderTargetStatus.Failed,
-    );
-
-    Logger.NewEvent(
-      "CommanderTargeting.OnRayCastMissed",
+    CommanderTargeting.FailTargeting(
+      pending.ctx,
       `Raycast missed for player ${playerId}`,
+      true,
     );
-
-    void mod.Wait(2).then(() => {
-      if (
-        CommanderTargeting.GetTargetStatus(ctx) !== CommanderTargetStatus.Failed
-      ) {
-        return;
-      }
-
-      CommanderTargeting.ClearTarget(ctx);
-    });
   }
 }

@@ -5,6 +5,10 @@
         "timeLeft_x_xx": "{}:{}",
         "team1Score": "{}",
         "team2Score": "{}",
+        "endGameScoreFriendly": "{}",
+        "endGameScoreEnemy": "{}",
+        "endGameResultVictory": "VICTORY",
+        "endGameResultDefeat": "DEFEAT",
         "circle": "\u25cf",
         "flagA": "A",
         "flagB": "B",
@@ -17,10 +21,10 @@
         "defending": "Defending"
     },
     "commanderInfo": {
-        "ownTeamCommanderName": "Your Commander: {}",
-        "ownTeamNoCommander": "Your Commander Offline",
-        "enemyTeamCommanderName": "Enemy Commander: {}",
-        "enemyTeamNoCommander": "Enemy Commander Offline"
+        "ownTeamCommanderName": "Commander: {}",
+        "ownTeamNoCommander": "Commander Offline",
+        "enemyTeamCommanderName": "Commander: {}",
+        "enemyTeamNoCommander": "Commander Offline"
     },
     "commanderMenu": {
         "artillery": "ARTILLERY",
@@ -91,6 +95,16 @@
     "commanderOutpostProgressUI": {
         "establishingSignal": "ESTABLISHING SIGNAL",
         "disruptingSignal": "DISRUPTING SIGNAL"
+    },
+    "uiNotification": {
+        "matchStarted": "Match Started!",
+        "lowTickets": "Low Tickets!",
+        "friendlyAttackOrderCompleted": "Friendly Order Completed on Objective {}  |  +{} Tickets",
+        "enemyAttackOrderCompleted": "Enemy Commander Order Completed  |  Enemy Team +{} Tickets"
+    },
+    "gameStartTimer": {
+        "title": "MATCH STARTS IN",
+        "seconds": "{}",
+        "starting": "COMMAND & CONQUEST !"
     }
-
 }

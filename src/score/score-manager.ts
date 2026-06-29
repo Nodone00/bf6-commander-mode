@@ -2,8 +2,11 @@ import { CapturePointManager } from "../capturepoint/capturepoint-manager";
 import { Teams, TeamsManager } from "../teams/teams";
 import { Logger } from "../utils/debugger";
 import { RadioManager, RadioChannel, RadioBiome } from "../sound/radio-manager";
-import { ScoreUI } from "../ui/ui-score";
+import { ScoreUI, EndGameScoreUI } from "../ui/ui-score";
 import { GameTimerManager } from "../timer/time-manager";
+import { EndGameCamera } from "./endgame-camera";
+import { SFX } from "../sound/sfx-spawner";
+import { Vector } from "../utils/vector-math";
 
 export class ScoreManager {
   private static isRunning = false;
@@ -76,7 +79,19 @@ export class ScoreManager {
   }
 
   public static RemoveTickets(teamId: number, amount: number): void {
+    if (amount <= 0) return;
+    if (!ScoreManager.isRunning) return;
+
+    const previousTickets = ScoreManager.GetTickets(teamId);
+    if (previousTickets <= 0) return;
+
     TeamsManager.RemoveTickets(teamId, amount);
+
+    const currentTickets = ScoreManager.GetTickets(teamId);
+
+    if (currentTickets <= 0) {
+      void ScoreManager.OnZeroTicketsReached();
+    }
   }
 
   public static AddTickets(teamId: number, amount: number): void {
@@ -127,12 +142,10 @@ export class ScoreManager {
     );
   }
 
-  private static async OnZeroTicketsReached(
-    losingTeamId: number,
-  ): Promise<void> {
+  private static OnZeroTicketsReached(): void {
     Logger.NewEvent(
       "ScoreManager.OnZeroTicketsReached",
-      `Zero tickets reached by Team ${losingTeamId}`,
+      `Zero tickets reached by a team. Ending Game.`,
     );
 
     if (!ScoreManager.isRunning) return;
@@ -140,22 +153,25 @@ export class ScoreManager {
     this.StopLoop();
     GameTimerManager.Stop();
 
-    const winningTeamId = Teams.GetOtherTeamId(losingTeamId) ?? -1;
-    ScoreManager.SetTickets(losingTeamId, 0);
+    ScoreManager.OnGameEnding();
+  }
 
-    ScoreUI.UpdateAllTickets(
-      ScoreManager.GetTickets(Teams.Team1Id),
-      ScoreManager.GetTickets(Teams.Team2Id),
-      ScoreManager.startingTickets,
-    );
-
+  public static OnGameTimeEnded(): void {
     Logger.NewEvent(
-      "ScoreManager.OnZeroTicketsReached",
-      `Final scores - Team ${winningTeamId}: ${ScoreManager.GetTickets(winningTeamId)} / Team ${losingTeamId}: ${ScoreManager.GetTickets(losingTeamId)}`,
+      "ScoreManager.OnTimeEnded",
+      "Time limit reached. Ending game.",
     );
 
-    const track = Math.random() < 0.5 ? 2 : 9;
+    if (!ScoreManager.isRunning) return;
 
+    this.StopLoop();
+    GameTimerManager.Stop();
+
+    void ScoreManager.OnGameEnding();
+  }
+
+  private static async OnGameEnding(): Promise<void> {
+    const track = Math.random() < 0.5 ? 2 : 9;
     RadioManager.PlayStation({
       channel: RadioChannel.BFThemes,
       biome: RadioBiome.USEastCoast,
@@ -163,8 +179,96 @@ export class ScoreManager {
       tracks: [track],
     });
 
-    await mod.Wait(5);
+    ScoreUI.UpdateAllTickets(
+      ScoreManager.GetTickets(Teams.Team1Id),
+      ScoreManager.GetTickets(Teams.Team2Id),
+      ScoreManager.startingTickets,
+    );
 
-    mod.EndGameMode(mod.GetTeam(winningTeamId));
+    const isDraw =
+      ScoreManager.GetTickets(Teams.Team1Id) ===
+      ScoreManager.GetTickets(Teams.Team2Id);
+
+    const winningTeamId =
+      ScoreManager.GetTickets(Teams.Team1Id) >
+      ScoreManager.GetTickets(Teams.Team2Id)
+        ? Teams.Team1Id
+        : Teams.Team2Id;
+
+    const losingTeamId = Teams.GetOtherTeamId(winningTeamId);
+
+    if (winningTeamId === null || losingTeamId === null) {
+      Logger.NewError(
+        "ScoreManager.OnGameEnding",
+        "Could not determine winning or losing team.",
+        1001,
+      );
+      mod.EndGameMode(mod.GetTeam(0));
+      return;
+    }
+
+    const winningTeam = Teams.Get(winningTeamId);
+    const losingTeam = Teams.Get(losingTeamId);
+
+    if (winningTeam === null || losingTeam === null) {
+      Logger.NewError(
+        "ScoreManager.OnGameEnding",
+        `Could not retrieve winning or losing team object for team IDs: ${winningTeamId}, ${losingTeamId}`,
+        1002,
+      );
+      mod.EndGameMode(mod.GetTeam(0));
+      return;
+    }
+
+    await mod.Wait(2);
+
+    Logger.NewEvent(
+      "ScoreManager.OnGameEnding",
+      `Final scores = Winning Team: ${winningTeam} - Team ${winningTeamId}: ${ScoreManager.GetTickets(winningTeamId)} / Team ${losingTeamId}: ${ScoreManager.GetTickets(losingTeamId)} - Draw: ${isDraw}`,
+    );
+
+    const allPlayers = mod.AllPlayers();
+    for (let i = 0; i < mod.CountOf(allPlayers); i++) {
+      const player = mod.ValueInArray(allPlayers, i) as mod.Player;
+      if (!mod.IsPlayerValid(player)) continue;
+      mod.SetPlayerIncomingDamageFactor(player, 0);
+      mod.SetPlayerMaxHealth(player, 500);
+      mod.Heal(player, 500);
+    }
+
+    SFX.SpawnAndPlay(
+      mod.RuntimeSpawn_Common
+        .SFX_UI_Gamemode_Shared_LeadChange_Positive_OneShot2D,
+      Vector.Zero(),
+      {
+        volume: 0.8,
+        receiverTeam: winningTeam,
+      },
+    );
+
+    SFX.SpawnAndPlay(
+      mod.RuntimeSpawn_Common
+        .SFX_UI_Gamemode_Shared_LeadChange_Negative_OneShot2D,
+      Vector.Zero(),
+      {
+        volume: 0.8,
+        receiverTeam: losingTeam,
+      },
+    );
+
+    EndGameCamera.EnableForAll();
+    EndGameScoreUI.Init(winningTeamId);
+
+    await mod.Wait(16);
+
+    ScoreManager.InitGameEnd(isDraw, winningTeam);
+  }
+
+  private static InitGameEnd(isDraw: boolean, winningTeam: mod.Team): void {
+    if (isDraw) {
+      mod.EndGameMode(mod.GetTeam(0));
+    } else {
+      mod.EndGameMode(winningTeam);
+    }
   }
 }

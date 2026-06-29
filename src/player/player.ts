@@ -6,12 +6,15 @@ import { CapturePointManager } from "../capturepoint/capturepoint-manager";
 import {
   CommanderTargetUI,
   CommanderActionMenuUI,
-  CommanderInfoUI,
   CommanderViewUI,
 } from "../ui/ui-commander";
+import { CommanderInfoUI } from "../ui/ui-score";
 import { Logger } from "../utils/debugger";
 import { PlayerStates } from "./player-helpers";
-import { CommanderManager } from "../commander/commander-manager";
+import {
+  CommanderManager,
+  CommanderStatus,
+} from "../commander/commander-manager";
 import { DEBUG_CONFIG } from "../main";
 import { CommanderCameraManager } from "../commander/camera";
 import { CommanderTargeting } from "../commander/action";
@@ -20,6 +23,10 @@ import { CommanderOutpost } from "../commander/outposts";
 export interface PlayerCaptureState {
   isOnPoint: boolean;
   currentPointId: number | null;
+}
+
+interface PlayerInputState {
+  restricted: boolean;
 }
 
 interface CommanderPlayerState {
@@ -52,6 +59,10 @@ export class Player {
 
   private commanderState: CommanderPlayerState | null = null;
   private commanderAmbiantSFX: CommanderAmbientSFXState[] | null = null;
+
+  private inputState: PlayerInputState = {
+    restricted: false,
+  };
 
   private captureSFXRunId = 0;
   private capturingFriendlySFX: mod.SFX | null = null;
@@ -149,6 +160,29 @@ export class Player {
     }
   }
 
+  public async SetPreMatchInputRestrictions(
+    restrictionsEnabled: boolean,
+  ): Promise<void> {
+    await mod.Wait(0.5); // Wait to ensure player is fully deployed
+
+    if (!PlayerStates.IsDeployed(this.playerObject)) {
+      return;
+    }
+
+    this.inputState.restricted = restrictionsEnabled;
+
+    mod.EnableAllInputRestrictions(this.playerObject, restrictionsEnabled);
+    mod.EnableInputRestriction(
+      this.playerObject,
+      mod.RestrictedInputs.FireWeapon,
+      restrictionsEnabled,
+    );
+  }
+
+  public GetPlayerInputState(): PlayerInputState {
+    return this.inputState;
+  }
+
   // Commander
 
   public SetIsCommander(isCommander: boolean): void {
@@ -163,7 +197,10 @@ export class Player {
       }
       if (DEBUG_CONFIG.commanderSpawnMode === "camera") {
         CommanderManager.InitializeCommanderCore(this.playerObject);
+      } else if (DEBUG_CONFIG.commanderSpawnMode === "ground") {
+        CommanderManager.InitializeGroundCommanderCore(this.playerObject);
       }
+      return;
       return;
     }
 
@@ -223,8 +260,9 @@ export class Player {
         this.StartCommanderAmbiantSFX();
       } else if (DEBUG_CONFIG.commanderSpawnMode === "ground") {
         CommanderTargetUI.ShowOrCreate(this.playerObject, true);
+        CommanderManager.InitializeGroundCommanderCore(this.playerObject);
       }
-    } else {
+    } else if (!isCommander) {
       CommanderManager.ClearCommanderForTeamId(
         teamIdToUpdate ?? mod.GetObjId(mod.GetTeam(this.playerObject)),
       );
@@ -255,6 +293,11 @@ export class Player {
       mod.SetCameraTypeForPlayer(this.playerObject, mod.Cameras.FirstPerson);
 
       CommanderOutpost.SetOfflineForTeamId(teamId);
+      CommanderManager.SetStatusForTeamId(
+        null,
+        teamId,
+        CommanderStatus.Offline,
+      );
 
       this.StopCommanderAmbiantSFX();
     }

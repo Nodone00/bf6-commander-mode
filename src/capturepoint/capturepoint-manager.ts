@@ -9,6 +9,7 @@ import {
 } from "../ui/ui-components";
 import { CommanderManager } from "../commander/commander-manager";
 import { Vector } from "../utils/vector-math";
+import { CommanderSFXManager, CommanderTeamSFX } from "../commander/sound";
 
 export class CapturePointManager {
   public static readonly points: CapturePoint[] = [];
@@ -101,6 +102,10 @@ export class CapturePointManager {
 
   public static GetEnabledPointsById(): ReadonlyMap<number, CapturePoint> {
     return CapturePointManager.enabledPointsById;
+  }
+
+  public static GetAllPointLetters(): string[] {
+    return CapturePointManager.points.map((p) => p.letter);
   }
 
   public static GetEnabledPoint(): CapturePoint | null {
@@ -375,6 +380,11 @@ export class CapturePointManager {
     if (!Teams.IsPlayableTeamId(capturedByTeamId)) return;
 
     VOEvents.OnPointCaptured(capturedByTeamId, enabledPoint.voFlag);
+    CommanderSFXManager.PlayWorldForTeam(
+      capturedByTeamId,
+      CommanderTeamSFX.CapturePointSecured,
+      0.7,
+    );
 
     CapturePointManager.UpdateObjectiveFlagState(enabledPoint);
     CapturePointManager.FlashObjectiveFlags(enabledPoint);
@@ -382,6 +392,7 @@ export class CapturePointManager {
     CapturePointManager.RenderCaptureAreaFlagsForPoint(enabledPoint);
 
     CommanderManager.CheckAttackOrderCompletedForTeamId(
+      enabledPoint.GetLetter(),
       capturedByTeamId,
       enabledPoint.position,
     );

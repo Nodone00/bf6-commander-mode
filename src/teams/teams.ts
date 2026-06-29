@@ -107,7 +107,7 @@ export class TeamsManager {
     const state = TeamsManager.Get(teamOrId);
     if (state === null) return;
 
-    state.tickets -= amount;
+    state.tickets = Math.max(0, state.tickets - amount);
     state.previousUpdatedTickets = state.tickets;
   }
 

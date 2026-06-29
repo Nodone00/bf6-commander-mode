@@ -40,6 +40,7 @@ export namespace UITheme {
     smaller: 18,
     smallest: 16,
     large: 48,
+    largest: 72,
   };
 
   let isSetup = false;

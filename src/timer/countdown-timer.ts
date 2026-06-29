@@ -50,7 +50,7 @@ export class GameCountdownTimer {
   public stop(): void {
     if (!this.running && !this.completed) return;
 
-    mod.PauseGameModeTime(false);
+    //mod.PauseGameModeTime(false);
 
     this.running = false;
     this.completed = false;

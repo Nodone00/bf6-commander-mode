@@ -18,7 +18,7 @@
         "attackOrder": "Commander Attack Order Issued",
         "defendOrder": "Commander Defend Order Issued",
         "attackOrderInProgress": "Commander Attack Order In Progress!",
-        "attackOrderCompleted": "Team {} Completed a Commander! +{} Tickets"
+        "attackOrderCompleted": "Team {} Completed a Commander Order! +{} Tickets"
     },
     "commanderOutpostWorldicons": {
         "Offline": "Commander Outpost Offline",

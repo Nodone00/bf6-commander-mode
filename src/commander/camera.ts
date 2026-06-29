@@ -3,7 +3,11 @@ import { Player } from "../player/player";
 import { PlayerStates } from "../player/player-helpers";
 import { Logger } from "../utils/debugger";
 import { Teams } from "../teams/teams";
-import { TEAM_FIXED_CAMERAS, TEAM_HEADQUARTERS } from "../main";
+import {
+  TEAM_COMMANDER_OUTPOSTS,
+  TEAM_FIXED_CAMERAS,
+  TEAM_HEADQUARTERS,
+} from "../main";
 import { CommanderManager, CommanderStatus } from "./commander-manager";
 import { CommanderPlayerSFX, CommanderSFX, CommanderSFXManager } from "./sound";
 import { CommanderActionMenuUI, CommanderTargetUI } from "../ui/ui-commander";
@@ -452,15 +456,17 @@ export class CommanderCameraSession {
     try {
       const teamId = Teams.GetId(mod.GetTeam(this.player));
 
-      const teamHQ =
+      const baseOutpost = TEAM_COMMANDER_OUTPOSTS[Teams.Team1Id];
+      const baseY = Vector.ToV3(baseOutpost.interactPointPosition).y;
+
+      const teamOutpost =
         teamId === Teams.Team2Id
-          ? TEAM_HEADQUARTERS[Teams.Team2Id]
-          : TEAM_HEADQUARTERS[Teams.Team1Id];
+          ? TEAM_COMMANDER_OUTPOSTS[Teams.Team2Id]
+          : TEAM_COMMANDER_OUTPOSTS[Teams.Team1Id];
 
-      const hqLookTarget = teamHQ.position;
-      const baseY = hqLookTarget.y;
+      const outpostLookTarget = Vector.ToV3(teamOutpost.interactPointPosition);
 
-      this.zoomLookTarget = hqLookTarget;
+      this.zoomLookTarget = outpostLookTarget;
 
       const lockedPitch = CommanderCameraSession.lockedPitch;
       const lockedYaw = 0;
@@ -494,7 +500,7 @@ export class CommanderCameraSession {
 
       const camInitialStartPos =
         CommanderCameraSession.GetCameraPositionLookingAt(
-          hqLookTarget,
+          outpostLookTarget,
           currentHeight + startHeightOffset,
           lockedYaw,
           lockedPitch,
@@ -502,7 +508,7 @@ export class CommanderCameraSession {
 
       const camFinalStartPos =
         CommanderCameraSession.GetCameraPositionLookingAt(
-          hqLookTarget,
+          outpostLookTarget,
           currentHeight,
           lockedYaw,
           lockedPitch,

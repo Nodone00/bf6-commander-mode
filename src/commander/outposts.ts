@@ -36,6 +36,9 @@ export class CommanderOutpost {
     OutpostStateTransitions.None;
   private stateTransitionProgress: number = 0;
 
+  private activeInteractionPlayerId: number | null = null;
+  private activeInteractionRunId = 0;
+
   private interactPointObj: mod.InteractPoint | null = null;
   private interactPointObjId: number | null = null;
 
@@ -330,6 +333,86 @@ export class CommanderOutpost {
     }
   }
 
+  private TryBeginInteraction(
+    player: mod.Player,
+    transition: OutpostStateTransitions,
+  ): number | null {
+    if (!this.interactPointObj) {
+      return null;
+    }
+
+    const playerId = Player.GetId(player);
+    if (playerId === null) {
+      return null;
+    }
+
+    if (!PlayerStates.IsPlayerAlive(player)) {
+      return null;
+    }
+
+    if (this.activeInteractionPlayerId !== null) {
+      return null;
+    }
+
+    if (this.stateTransition !== OutpostStateTransitions.None) {
+      return null;
+    }
+
+    this.activeInteractionPlayerId = playerId;
+    this.activeInteractionRunId += 1;
+
+    this.SetStateTransition(transition);
+    this.stateTransitionProgress =
+      CommanderOutpost.stateTransitionDefaultProgress;
+
+    mod.EnableInteractPoint(this.interactPointObj, false);
+    mod.EnableUIInputMode(true, player);
+
+    return this.activeInteractionRunId;
+  }
+
+  private IsCurrentInteraction(
+    player: mod.Player,
+    runId: number,
+    transition: OutpostStateTransitions,
+  ): boolean {
+    const playerId = Player.GetId(player);
+
+    return (
+      playerId !== null &&
+      this.activeInteractionPlayerId === playerId &&
+      this.activeInteractionRunId === runId &&
+      this.stateTransition === transition
+    );
+  }
+
+  private EndInteraction(player: mod.Player, runId: number): void {
+    const playerId = Player.GetId(player);
+
+    if (playerId !== null) {
+      OutpostInteractionProgressUI.DestroyByPlayerId(playerId);
+      mod.EnableUIInputMode(false, player);
+    }
+
+    const ownsInteraction =
+      this.activeInteractionPlayerId !== null &&
+      this.activeInteractionRunId === runId;
+
+    if (!ownsInteraction) {
+      return;
+    }
+
+    this.activeInteractionPlayerId = null;
+
+    if (this.stateTransition !== OutpostStateTransitions.None) {
+      this.SetStateTransition(OutpostStateTransitions.None);
+    }
+
+    if (this.interactPointObj) {
+      mod.EnableInteractPoint(this.interactPointObj, true);
+    }
+  }
+
   public static async OnPlayerInteractWithFriendlyOutpost(
     player: mod.Player,
     outpost: CommanderOutpost,
@@ -358,11 +441,14 @@ export class CommanderOutpost {
       initialState === OutpostStates.Offline ||
       initialState === OutpostStates.Compromised
     ) {
-      outpost.SetStateTransition(OutpostStateTransitions.EstablishingSignal);
-      outpost.stateTransitionProgress = this.stateTransitionDefaultProgress;
+      const interactionRunId = outpost.TryBeginInteraction(
+        player,
+        OutpostStateTransitions.EstablishingSignal,
+      );
 
-      mod.EnableInteractPoint(outpost.interactPointObj, false);
-      mod.EnableUIInputMode(true, player);
+      if (interactionRunId === null) {
+        return;
+      }
 
       let loadingSFX: mod.SFX | null = null;
 
@@ -383,8 +469,11 @@ export class CommanderOutpost {
         );
 
         while (
-          outpost.GetCurrentStateTransition() ===
-          OutpostStateTransitions.EstablishingSignal
+          outpost.IsCurrentInteraction(
+            player,
+            interactionRunId,
+            OutpostStateTransitions.EstablishingSignal,
+          )
         ) {
           await mod.Wait(1);
 
@@ -417,13 +506,7 @@ export class CommanderOutpost {
           mod.StopSound(loadingSFX);
         }
 
-        const pid = Player.GetId(player);
-        if (pid !== null) {
-          OutpostInteractionProgressUI.DestroyByPlayerId(pid);
-          mod.EnableUIInputMode(false, player);
-        }
-
-        mod.EnableInteractPoint(outpost.interactPointObj, true);
+        outpost.EndInteraction(player, interactionRunId);
       }
     }
   }
@@ -491,8 +574,6 @@ export class CommanderOutpost {
       return;
     }
 
-    const playerTeamId = Teams.GetId(mod.GetTeam(player));
-
     const initialState = outpost.GetCurrentState();
     const initialStateTransition = outpost.GetCurrentStateTransition();
 
@@ -508,11 +589,14 @@ export class CommanderOutpost {
     }
 
     if (initialState === OutpostStates.Online) {
-      outpost.SetStateTransition(OutpostStateTransitions.DisruptingSignal);
-      outpost.stateTransitionProgress = this.stateTransitionDefaultProgress;
+      const interactionRunId = outpost.TryBeginInteraction(
+        player,
+        OutpostStateTransitions.DisruptingSignal,
+      );
 
-      mod.EnableInteractPoint(outpost.interactPointObj, false);
-      mod.EnableUIInputMode(true, player);
+      if (interactionRunId === null) {
+        return;
+      }
 
       let loadingSFX: mod.SFX | null = null;
       let alarmSFX: mod.SFX | null = null;
@@ -543,8 +627,11 @@ export class CommanderOutpost {
         );
 
         while (
-          outpost.GetCurrentStateTransition() ===
-          OutpostStateTransitions.DisruptingSignal
+          outpost.IsCurrentInteraction(
+            player,
+            interactionRunId,
+            OutpostStateTransitions.DisruptingSignal,
+          )
         ) {
           await mod.Wait(1);
 
@@ -580,14 +667,7 @@ export class CommanderOutpost {
           mod.StopSound(alarmSFX);
         }
 
-        const pid = Player.GetId(player);
-
-        if (pid !== null) {
-          OutpostInteractionProgressUI.DestroyByPlayerId(pid);
-          mod.EnableUIInputMode(false, player);
-        }
-
-        mod.EnableInteractPoint(outpost.interactPointObj, true);
+        outpost.EndInteraction(player, interactionRunId);
       }
     }
   }
@@ -614,6 +694,15 @@ export class CommanderOutpost {
         2,
       );
     }
+
+    CommanderSFXManager.PlayForTeam(
+      outpost.teamId,
+      CommanderSFX.CommanderOutpostLost,
+      1,
+      outpost.interactPointPosition,
+      100,
+      2,
+    );
 
     CommanderManager.BeginSignalDisruptionForTeam(
       outpost.teamId,

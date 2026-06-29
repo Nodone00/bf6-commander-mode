@@ -2,7 +2,7 @@ Objective A: 101
 Objective B: 102
 Objective C: 103
 Objective D: 104
-Objective E: 105
+//Objective E: 105
 
 CommanderOutPostInteractPointTeam1: 151
 CommanderOutPostInteractPointTeam2: 152
@@ -10,5 +10,9 @@ CommanderOutPostInteractPointTeam2: 152
 HQTeam1: 201
 HQTeam2: 202
 
+Team1HQAreaTrigger: 211
+Team2HQAreaTrigger: 212
+
 Team1CommanderFixedCamera: 301
 Team2CommanderFixedCamera: 302
+EndGameFixedCamera: 303
