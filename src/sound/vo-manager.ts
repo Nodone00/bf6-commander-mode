@@ -3,6 +3,7 @@ import { Logger } from "../utils/debugger";
 
 export class VOManager {
   private static readonly teamVO: Record<number, mod.VO | null> = {};
+  private static globalVO: mod.VO | null = null;
 
   public static Init(): void {
     VOManager.SpawnModulesForTeams([Teams.Team1Id, Teams.Team2Id]);
@@ -27,6 +28,23 @@ export class VOManager {
     return vo;
   }
 
+  public static SpawnModuleGlobal(): mod.VO {
+    const vo = mod.SpawnObject(
+      mod.RuntimeSpawn_Common.SFX_VOModule_OneShot2D,
+      mod.CreateVector(0, 0, 0),
+      mod.CreateVector(0, 0, 0),
+    ) as mod.VO;
+
+    VOManager.globalVO = vo;
+
+    Logger.NewEvent(
+      "VOManager.SpawnModuleGlobal",
+      `Spawned global VO module, objId: ${mod.GetObjId(vo)}`,
+    );
+
+    return vo;
+  }
+
   public static SpawnModulesForTeams(teamIds: number[]): void {
     for (const teamId of teamIds) {
       VOManager.SpawnModuleForTeam(teamId);
@@ -35,6 +53,10 @@ export class VOManager {
 
   public static GetForTeam(teamId: number): mod.VO | null {
     return VOManager.teamVO[teamId] ?? null;
+  }
+
+  public static GetGlobal(): mod.VO | null {
+    return VOManager.globalVO;
   }
 
   public static EnsureForTeam(teamId: number): mod.VO {
@@ -57,10 +79,25 @@ export class VOManager {
     );
   }
 
+  public static UnspawnModuleGlobal(): void {
+    const vo = VOManager.globalVO;
+    if (vo === null) return;
+
+    mod.UnspawnObject(vo);
+    VOManager.globalVO = null;
+
+    Logger.NewEvent(
+      "VOManager.UnspawnModuleGlobal",
+      `Unspawned global VO module, objId: ${mod.GetObjId(vo)}`,
+    );
+  }
+
   public static UnspawnAll(): void {
     for (const teamIdString of Object.keys(VOManager.teamVO)) {
       VOManager.UnspawnModuleForTeam(Number(teamIdString));
     }
+
+    VOManager.UnspawnModuleGlobal();
   }
 
   public static PlayForTeam(
@@ -74,6 +111,14 @@ export class VOManager {
     const vo = VOManager.EnsureForTeam(teamId);
 
     mod.PlayVO(vo, event, flag, team);
+  }
+
+  public static PlayGlobal(
+    event: mod.VoiceOverEvents2D,
+    flag: mod.VoiceOverFlags = mod.VoiceOverFlags.Alpha,
+  ): void {
+    const vo = VOManager.globalVO ?? VOManager.SpawnModuleGlobal();
+    mod.PlayVO(vo, event, flag);
   }
 }
 
@@ -112,5 +157,27 @@ export class VOEvents {
       mod.VoiceOverEvents2D.ObjectiveLost,
       flag,
     );
+  }
+
+  public static OnGameStart(): void {
+    VOManager.PlayGlobal(mod.VoiceOverEvents2D.RoundStartGeneric);
+  }
+
+  public static On120SecondsLeft(
+    flag: mod.VoiceOverFlags = mod.VoiceOverFlags.Alpha,
+  ): void {
+    VOManager.PlayGlobal(mod.VoiceOverEvents2D.Time120Left, flag);
+  }
+
+  public static On60SecondsLeft(
+    flag: mod.VoiceOverFlags = mod.VoiceOverFlags.Alpha,
+  ): void {
+    VOManager.PlayGlobal(mod.VoiceOverEvents2D.Time60Left, flag);
+  }
+
+  public static On30SecondsLeft(
+    flag: mod.VoiceOverFlags = mod.VoiceOverFlags.Alpha,
+  ): void {
+    VOManager.PlayGlobal(mod.VoiceOverEvents2D.Time30Left, flag);
   }
 }

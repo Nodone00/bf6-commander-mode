@@ -13,6 +13,7 @@ import { V3, Vector } from "../utils/vector-math";
 import { Teams } from "../teams/teams";
 import { Logger } from "../utils/debugger";
 import { PlayerStates } from "../player/player-helpers";
+import { VehicleManager } from "../vehicle/vehicle";
 
 export class MissileStrikeAction extends CommanderAction {
   public constructor() {

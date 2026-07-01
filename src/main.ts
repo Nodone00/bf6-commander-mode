@@ -104,7 +104,7 @@ const CAPTURE_POINTS: CapturePointRuntimeConfig[] = [
     name: "Alpha",
     letter: "A",
     voFlag: mod.VoiceOverFlags.Alpha,
-    position: V3.Create(0, 0, 0), // Set in CapturePointManager.Init()
+    approxPosition: V3.Create(-124.9661, 756.8430, 1009.9119),
     captureTime: 20,
     neutralizationTime: 12,
     ticketsBleedPerSecond: 2,
@@ -114,7 +114,7 @@ const CAPTURE_POINTS: CapturePointRuntimeConfig[] = [
     name: "Bravo",
     letter: "B",
     voFlag: mod.VoiceOverFlags.Bravo,
-    position: V3.Create(0, 0, 0), // Set in CapturePointManager.Init()
+    approxPosition: V3.Create(-131.4582, 739.5833, 877.0350),
     captureTime: 20,
     neutralizationTime: 12,
     ticketsBleedPerSecond: 2,
@@ -124,7 +124,7 @@ const CAPTURE_POINTS: CapturePointRuntimeConfig[] = [
     name: "Charlie",
     letter: "C",
     voFlag: mod.VoiceOverFlags.Charlie,
-    position: V3.Create(0, 0, 0), // Set in CapturePointManager.Init()
+    approxPosition: V3.Create(-131.9953, 729.1379, 684.7285),
     captureTime: 20,
     neutralizationTime: 12,
     ticketsBleedPerSecond: 2,
@@ -134,7 +134,7 @@ const CAPTURE_POINTS: CapturePointRuntimeConfig[] = [
     name: "Delta",
     letter: "D",
     voFlag: mod.VoiceOverFlags.Delta,
-    position: V3.Create(0, 0, 0), // Set in CapturePointManager.Init()
+    approxPosition: V3.Create(-115.0479, 705.2788, 562.3452),
     captureTime: 20,
     neutralizationTime: 12,
     ticketsBleedPerSecond: 2,
@@ -144,7 +144,7 @@ const CAPTURE_POINTS: CapturePointRuntimeConfig[] = [
     name: "Echo",
     letter: "E",
     voFlag: mod.VoiceOverFlags.Echo,
-    position: V3.Create(0, 0, 0), // Set in CapturePointManager.Init()
+    approxPosition: V3.Create(0, 0, 0),
     captureTime: 20,
     neutralizationTime: 12,
     ticketsBleedPerSecond: 2,
@@ -163,7 +163,7 @@ export const END_GAME_CAMERA_CONFIG = {
 
 export const GAMEMODE_DEFAULTS = {
   preMatchCountdownSeconds: 20,
-  matchTimeLimitMinutes: 40,
+  matchTimeLimitMinutes: 30,
   startingTickets: 4000,
   scoreUpdateRateSeconds: 5,
   ticketsBleedPerPlayerDeploy: 1,
@@ -236,22 +236,12 @@ export async function OnGameModeStarted(): Promise<void> {
   VOManager.Init();
   RadioManager.LoadPackage();
 
-  //MusicManager.LoadPackage(mod.MusicPackages.Core);
-  //MusicManager.SetGlobalParam(mod.MusicParams.Core_Amplitude, 0.5);
+  MusicManager.LoadPackage(mod.MusicPackages.Core);
 
   GAMEMODE_STATES.initialized = true;
   GAMEMODE_STATES.matchStarted = false;
 
   PreGameTimerManager.Init(GAMEMODE_DEFAULTS.preMatchCountdownSeconds, () => {
-    SFX.SpawnAndPlay(
-      mod.RuntimeSpawn_Common
-        .SFX_UI_Gamemode_Shared_Intro_FinalImpact_OneShot2D,
-      Vector.Zero(),
-      {
-        volume: 0.8,
-      },
-    );
-
     ScoreManager.Init(
       GAMEMODE_DEFAULTS.scoreUpdateRateSeconds,
       GAMEMODE_DEFAULTS.startingTickets,
@@ -366,8 +356,8 @@ export async function OnPlayerDeployed(player: mod.Player): Promise<void> {
   const ps = Player.GetOrCreate(player);
   if (!ps) return;
 
-  /*mod.SetPlayerIncomingDamageFactor(player, 0);
-  PosLoop(player);*/
+  mod.SetPlayerIncomingDamageFactor(player, 0);
+  PosLoop(player);
 
   if (!GAMEMODE_STATES.matchStarted) {
     ps.SetPreMatchInputRestrictions(true);
@@ -378,8 +368,17 @@ export async function OnPlayerDeployed(player: mod.Player): Promise<void> {
   const playerTeamId = Teams.GetId(mod.GetTeam(player));
 
   if (!PlayerStates.IsPlayerAI(player)) {
-    PlayerInteractPointManager.SpawnPlayerInteractPoint(player);
-    mod.SetPlayerIncomingDamageFactor(player, 0); //TODO REMOVE; DEBUG ONLY
+    void PlayerInteractPointManager.SpawnPlayerInteractPoint(player).catch(
+      (error: unknown) => {
+        void Logger.NewError(
+          "OnPlayerDeployed",
+          `Failed to spawn player interact point: ${String(error)}`,
+          20,
+        );
+      },
+    );
+
+    mod.SetPlayerIncomingDamageFactor(player, 0); // TODO REMOVE; DEBUG ONLY
   }
 
   ScoreManager.RemoveTickets(

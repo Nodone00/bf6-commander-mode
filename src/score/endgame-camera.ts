@@ -2,6 +2,9 @@ import { Num, V3 } from "../utils/vector-math";
 import { END_GAME_CAMERA_CONFIG } from "../main";
 import { Logger } from "../utils/debugger";
 import { CapturePointManager } from "../capturepoint/capturepoint-manager";
+import { CommanderManager } from "../commander/commander-manager";
+import { Teams } from "../teams/teams";
+import { Player } from "../player/player";
 
 export class EndGameCamera {
   private static camera: mod.FixedCamera | null = null;
@@ -49,11 +52,16 @@ export class EndGameCamera {
       return;
     }
 
-    const capturePointPosition = capturePoint.position;
+    const capturePointPosition = capturePoint.approxPosition;
     const endGamePosition = V3.Add(capturePointPosition, config.cameraOffset);
 
     const yaw = V3.YawTowards(endGamePosition, capturePointPosition);
     const pitch = V3.PitchTowards(endGamePosition, capturePointPosition);
+
+    Logger.NewEvent(
+      "EndGameCamera.Init",
+      `Initializing end game camera to look at CAPTURE POINT "${capturePoint.name}" (letter: ${capturePoint.letter}) at POSITION x${capturePoint.approxPosition.x.toFixed(3)}, y${capturePoint.approxPosition.y.toFixed(3)}, z${capturePoint.approxPosition.z.toFixed(3)} with CAMERA OFFSET x${config.cameraOffset.x.toFixed(3)}, y${config.cameraOffset.y.toFixed(3)}, z${config.cameraOffset.z.toFixed(3)}; YAW: ${yaw}, PITCH: ${pitch}`,
+    );
 
     EndGameCamera.camera = cameraObj;
 
@@ -81,6 +89,21 @@ export class EndGameCamera {
   }
 
   public static EnableForAll(): void {
+    const team1CommanderId = CommanderManager.GetCommanderPlayerIdForTeamId(
+      Teams.Team1Id,
+    );
+    const team2CommanderId = CommanderManager.GetCommanderPlayerIdForTeamId(
+      Teams.Team2Id,
+    );
+
+    if (team1CommanderId !== null) {
+      Player.Get(team1CommanderId)?.DestroyCommanderUI();
+    }
+
+    if (team2CommanderId !== null) {
+      Player.Get(team2CommanderId)?.DestroyCommanderUI();
+    }
+
     if (EndGameCamera.camera) {
       mod.SetCameraTypeForAll(
         mod.Cameras.Fixed,

@@ -10,14 +10,14 @@ export class GameStartTimerUI {
 
   private static readonly layout = {
     rootX: 0,
-    rootY: -200,
+    rootY: -240,
     rootWidth: 4000,
     rootHeight: 160,
 
     titleY: 25,
     titleHeight: 36,
 
-    secondsStartY: 54,
+    secondsStartY: 50,
     secondsEndY: 55,
     secondsHeight: 90,
   };
@@ -159,6 +159,16 @@ export class GameStartTimerUI {
     this.secondsText.setMessage(
       GameStartTimerUI.GetSecondsMessage(wholeSecond),
     );
+
+    if (secondsLeft <= 0) {
+      this.secondsText.setPosition({
+        x: 0,
+        y:
+          GameStartTimerUI.layout.rootHeight / 2 -
+          GameStartTimerUI.layout.secondsHeight / 2,
+      });
+      return;
+    }
 
     void this.animateSecondText(++this.animationRunId);
   }

@@ -1,5 +1,7 @@
 import { ScoreManager } from "../score/score-manager";
+import { MusicManager } from "../sound/music-manager";
 import { SFX } from "../sound/sfx-spawner";
+import { VOEvents } from "../sound/vo-manager";
 import { GameStartTimerUI } from "../ui/ui-gamestart-timer";
 import { ScoreUI } from "../ui/ui-score";
 import { Vector } from "../utils/vector-math";
@@ -83,15 +85,29 @@ export class PreGameTimerManager {
 
     if (wholeSecond === PreGameTimerManager.lastPublishedSecond) return;
 
-    if (wholeSecond <= 5) {
+    if (wholeSecond <= 5 && wholeSecond > 0) {
       SFX.SpawnAndPlay(
         mod.RuntimeSpawn_Common
           .SFX_UI_Gamemode_Shared_Intro_Countdown_OneShot2D,
         Vector.Zero(),
         {
-          volume: 0.8,
+          volume: 0.4,
         },
       );
+    } else if (wholeSecond === 0) {
+      SFX.SpawnAndPlay(
+        mod.RuntimeSpawn_Common
+          .SFX_UI_Gamemode_Shared_Intro_FinalImpact_OneShot2D,
+        Vector.Zero(),
+        {
+          volume: 0.6,
+        },
+      );
+
+      void (async () => {
+        await mod.Wait(1);
+        VOEvents.OnGameStart();
+      })();
     }
 
     PreGameTimerManager.lastPublishedSecond = wholeSecond;
@@ -129,6 +145,16 @@ export class GameTimerManager {
       updateRateSeconds: 0.5,
       onSecond: (secondsLeft: number) => {
         ScoreUI.UpdateAllTimeLeft(secondsLeft);
+
+        if (secondsLeft === 121) {
+          VOEvents.On120SecondsLeft();
+        } else if (secondsLeft === 61) {
+          VOEvents.On60SecondsLeft();
+        } else if (secondsLeft === 31) {
+          VOEvents.On30SecondsLeft();
+          MusicManager.SetGlobalParam(mod.MusicParams.Core_Amplitude, 1.2);
+          MusicManager.Play(mod.MusicEvents.Core_Overtime_Loop);
+        }
       },
       onComplete: () => {
         ScoreManager.OnGameTimeEnded();

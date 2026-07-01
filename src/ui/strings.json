@@ -9,6 +9,7 @@
         "endGameScoreEnemy": "{}",
         "endGameResultVictory": "VICTORY",
         "endGameResultDefeat": "DEFEAT",
+        "endGameResultDraw": "DRAW",
         "circle": "\u25cf",
         "flagA": "A",
         "flagB": "B",
@@ -25,6 +26,10 @@
         "ownTeamNoCommander": "Commander Offline",
         "enemyTeamCommanderName": "Commander: {}",
         "enemyTeamNoCommander": "Commander Offline"
+    },
+    "commanderControls": {
+        "line1": "OPEN MAP TO SHOW HUD    |    UNDEPLOY TO DESERT COMMANDER OUTPOST",
+        "line2": "(LEFT CLICK/FIRE) : ACQUIRE TARGET    |    (RIGHT CLICK/AIM) : ZOOM IN    |    (T/LASER) : ZOOM OUT"
     },
     "commanderMenu": {
         "artillery": "ARTILLERY",

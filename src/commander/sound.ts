@@ -41,7 +41,13 @@ export const CommanderSFX = {
     mod.RuntimeSpawn_Common
       .SFX_Gadgets_Defibrillator_Equipped_Charged_OneShot2D,
 
-  EidosEnable: mod.RuntimeSpawn_Common.SFX_Gadgets_EIDOS_Enable_OneShot3D,
+  //set
+  CameraEnabled: mod.RuntimeSpawn_Common.SFX_Gadgets_EIDOS_Enable_OneShot3D,
+
+  //set
+  SignalLostLoop:
+    mod.RuntimeSpawn_Common
+      .SFX_Levels_Brooklyn_Spots_PoliceChatter_SimpleLoop3D,
 
   //set
   CommanderLoadIntoPosition:
@@ -144,6 +150,14 @@ export const CommanderSFX = {
 
   //set
   EnemyHit: mod.RuntimeSpawn_Common.SFX_Soldier_Damage_Throwable_OneShot2D,
+
+  //set
+  CameraZoomSet:
+    mod.RuntimeSpawn_Common.SFX_UI_Map_MapMovement_ZoomIn_OneShot2D,
+
+  //set
+  ActionSelected:
+    mod.RuntimeSpawn_Common.SFX_UI_MenuNavigation_Home_PlayItemScroll_OneShot2D,
 } as const;
 
 export const CommanderTeamSFX = {
@@ -163,6 +177,10 @@ export const CommanderPlayerSFX = {
   CommanderInPosition: CommanderSFX.CommanderInPosition,
   WeaponReady: CommanderSFX.WeaponReady,
   EnemyHit: CommanderSFX.EnemyHit,
+  CameraEnabled: CommanderSFX.CameraEnabled,
+  SignalLostLoop: CommanderSFX.SignalLostLoop,
+  CameraZoomSet: CommanderSFX.CameraZoomSet,
+  ActionSelected: CommanderSFX.ActionSelected,
 } as const;
 
 export const CommanderWorldSFX = {

@@ -7,6 +7,7 @@ import {
   CommanderTargetUI,
   CommanderActionMenuUI,
   CommanderViewUI,
+  CommanderControlsUI,
 } from "../ui/ui-commander";
 import { CommanderInfoUI } from "../ui/ui-score";
 import { Logger } from "../utils/debugger";
@@ -143,6 +144,7 @@ export class Player {
     CommanderManager.ClearCommanderByPlayerId(playerId);
     CommanderActionMenuUI.DestroyByPlayerId(playerId);
     CommanderViewUI.DestroyByPlayerId(playerId);
+    CommanderControlsUI.DestroyByPlayerId(playerId);
     CommanderTargetUI.DestroyByPlayerId(playerId);
     CommanderInfoUI.UpdateForAllTeams();
 
@@ -256,6 +258,7 @@ export class Player {
       if (DEBUG_CONFIG.commanderSpawnMode === "camera") {
         CommanderViewUI.ShowOrCreate(this.playerObject);
         CommanderViewUI.ShowSignalNotice(this.playerObject, false);
+        CommanderControlsUI.ShowOrCreate(this.playerObject);
         CommanderTargetUI.ShowOrCreate(this.playerObject);
         this.StartCommanderAmbiantSFX();
       } else if (DEBUG_CONFIG.commanderSpawnMode === "ground") {
@@ -287,6 +290,7 @@ export class Player {
 
       CommanderActionMenuUI.DestroyByPlayerId(this.playerId);
       CommanderViewUI.DestroyByPlayerId(this.playerId);
+      CommanderControlsUI.DestroyByPlayerId(this.playerId);
       CommanderTargetUI.DestroyByPlayerId(this.playerId);
 
       mod.EnableUIInputMode(false, this.playerObject);
@@ -358,8 +362,16 @@ export class Player {
 
     CommanderActionMenuUI.DestroyByPlayerId(this.playerId);
     CommanderViewUI.DestroyByPlayerId(this.playerId);
+    CommanderControlsUI.DestroyByPlayerId(this.playerId);
     CommanderTargetUI.DestroyByPlayerId(this.playerId);
     CommanderInfoUI.UpdateForAllTeams();
+  }
+
+  public DestroyCommanderUI(): void {
+    CommanderActionMenuUI.DestroyByPlayerId(this.playerId);
+    CommanderViewUI.DestroyByPlayerId(this.playerId);
+    CommanderControlsUI.DestroyByPlayerId(this.playerId);
+    CommanderTargetUI.DestroyByPlayerId(this.playerId);
   }
 
   // Capture Point
@@ -660,7 +672,22 @@ export namespace PlayerInteractPointManager {
     const playerId = Player.GetId(player);
     if (playerId === null) return null;
 
-    await mod.Wait(0.5);
+    let spawnPos: V3 | null = null;
+
+    for (let i = 0; i < 10; i++) {
+      await mod.Wait(0.2);
+
+      if (!mod.IsPlayerValid(player)) return null;
+      if (!PlayerStates.IsDeployed(player)) continue;
+
+      const eyePos = PlayerStates.GetEyePosition(player);
+      if (V3.IsZero(eyePos)) continue;
+
+      spawnPos = eyePos;
+      break;
+    }
+
+    if (spawnPos === null) return null;
 
     const oldInteractPoint = interactPointsByPlayerId.get(playerId);
     if (oldInteractPoint) {
@@ -669,7 +696,7 @@ export namespace PlayerInteractPointManager {
 
     const interactPoint = mod.SpawnObject(
       mod.RuntimeSpawn_Common.InteractPoint,
-      V3.ToVector(PlayerStates.GetEyePosition(player)),
+      V3.ToVector(spawnPos),
       Vector.Zero(),
     ) as mod.InteractPoint;
 
@@ -677,7 +704,7 @@ export namespace PlayerInteractPointManager {
 
     interactPointsByPlayerId.set(playerId, interactPoint);
 
-    InteractPointDeleteLoop(playerId, mod.GetObjId(interactPoint));
+    void InteractPointDeleteLoop(playerId, mod.GetObjId(interactPoint));
 
     return interactPoint;
   }
@@ -686,7 +713,7 @@ export namespace PlayerInteractPointManager {
     playerId: number,
     interactPointId: number,
   ): Promise<void> {
-    await mod.Wait(20);
+    await mod.Wait(30);
 
     const currentInteractPoint = interactPointsByPlayerId.get(playerId);
     if (!currentInteractPoint) return;

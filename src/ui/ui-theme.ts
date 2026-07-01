@@ -58,7 +58,7 @@ export namespace UITheme {
     colors.BF.GREY_MID = HexToVector("#36393c");
     colors.BF.GREY_DARK = HexToVector("#081111");
 
-    colors.BF.BLUE_BRIGHT = HexToVector("#66a6e2");
+    colors.BF.BLUE_BRIGHT = HexToVector("#50a2f0");
     colors.BF.BLUE_DARK = HexToVector("#132f3f");
 
     colors.BF.RED_BRIGHT = HexToVector("#e97657");

@@ -293,19 +293,20 @@ export class CommanderActionMenuUI {
   ): CommanderActionMenuUI | null {
     const playerId = Player.GetId(receiver);
     if (playerId === null) return null;
+    mod.EnableUIInputMode(true, receiver);
+
+    mod.EnableUIInputMode(true, receiver);
+    CommanderSFXManager.PlayForPlayer(
+      receiver,
+      CommanderPlayerSFX.OpenCommanderMenu,
+    );
 
     const existing = CommanderActionMenuUI.instanceByPlayerId[playerId] ?? null;
     if (existing) {
-      mod.EnableUIInputMode(true, receiver);
-      CommanderSFXManager.PlayForPlayer(
-        receiver,
-        CommanderPlayerSFX.OpenCommanderMenu,
-      );
       existing.show();
       return existing;
     }
 
-    mod.EnableUIInputMode(true, receiver);
     return new CommanderActionMenuUI(receiver, definitions);
   }
 
@@ -314,20 +315,6 @@ export class CommanderActionMenuUI {
     if (playerId === null) return null;
 
     return CommanderActionMenuUI.instanceByPlayerId[playerId] ?? null;
-  }
-
-  public static Show(receiver: mod.Player): void {
-    const menu =
-      CommanderActionMenuUI.Get(receiver) ??
-      CommanderActionMenuUI.ShowOrCreate(receiver);
-
-    if (!menu) return;
-    mod.EnableUIInputMode(true, receiver);
-    CommanderSFXManager.PlayForPlayer(
-      receiver,
-      CommanderPlayerSFX.OpenCommanderMenu,
-    );
-    menu.show();
   }
 
   public static async Hide(
@@ -945,8 +932,6 @@ export class CommanderViewUI {
   private readonly playerId: number;
 
   public constructor(receiver: mod.Player) {
-    UITheme.Init();
-
     const playerId = Player.GetId(receiver);
     if (playerId === null) {
       throw new Error("CommanderViewUI constructor received invalid player");
@@ -1327,6 +1312,181 @@ export class CommanderViewUI {
 
   public getPlayerId(): number {
     return this.playerId;
+  }
+}
+
+export class CommanderControlsUI {
+  private static readonly COLORS = UITheme.colors;
+
+  private static instanceByPlayerId: Record<
+    number,
+    CommanderControlsUI | null
+  > = {};
+
+  public readonly root: UI.Container;
+
+  private readonly layout = {
+    x: 0,
+    y: 30,
+    width: 700,
+    height: 80,
+  };
+
+  private readonly receiver: mod.Player;
+  private readonly playerId: number;
+
+  public constructor(receiver: mod.Player) {
+    const playerId = Player.GetId(receiver);
+    if (playerId === null) {
+      throw new Error(
+        "CommanderControlsUI constructor received invalid player",
+      );
+    }
+
+    this.receiver = receiver;
+    this.playerId = playerId;
+
+    this.root = new UI.Container(
+      {
+        x: this.layout.x,
+        y: this.layout.y,
+        width: this.layout.width,
+        height: this.layout.height,
+        anchor: mod.UIAnchor.BottomCenter,
+        bgFill: mod.UIBgFill.Blur,
+        bgAlpha: 1,
+        depth: mod.UIDepth.AboveGameUI,
+      },
+      receiver,
+    );
+
+    // black bg
+    new UI.Container(
+      {
+        parent: this.root,
+        x: 0,
+        y: 0,
+        width: this.layout.width,
+        height: this.layout.height,
+        anchor: mod.UIAnchor.TopLeft,
+        bgFill: mod.UIBgFill.Solid,
+        bgColor: CommanderControlsUI.COLORS.BLACK,
+        bgAlpha: 0.9,
+        visible: true,
+        depth: mod.UIDepth.AboveGameUI,
+      },
+      receiver,
+    );
+
+    new UI.Text(
+      {
+        parent: this.root,
+        x: 0,
+        y: 0,
+        width: this.layout.width,
+        height: this.layout.height / 2,
+        anchor: mod.UIAnchor.TopCenter,
+        textSize: UITheme.fontSize.smallest,
+        textColor: CommanderControlsUI.COLORS.WHITE,
+        textAlpha: 0.6,
+        textAnchor: mod.UIAnchor.BottomCenter,
+        message: mod.Message(mod.stringkeys.commanderControls.line1),
+      },
+      receiver,
+    );
+
+    new UI.Text(
+      {
+        parent: this.root,
+        x: 0,
+        y: this.layout.height / 2,
+        width: this.layout.width,
+        height: this.layout.height / 2,
+        anchor: mod.UIAnchor.TopCenter,
+        textSize: UITheme.fontSize.smallest,
+        textColor: CommanderControlsUI.COLORS.WHITE,
+        textAlpha: 0.6,
+        textAnchor: mod.UIAnchor.TopCenter,
+        message: mod.Message(mod.stringkeys.commanderControls.line2),
+      },
+      receiver,
+    );
+
+    CommanderControlsUI.instanceByPlayerId[this.playerId] = this;
+  }
+
+  public static ShowOrCreate(receiver: mod.Player): CommanderControlsUI | null {
+    const playerId = Player.GetId(receiver);
+    if (playerId === null) return null;
+
+    const existing = CommanderControlsUI.instanceByPlayerId[playerId] ?? null;
+    if (existing) {
+      existing.show();
+      return existing;
+    }
+    return new CommanderControlsUI(receiver);
+  }
+
+  public static Get(receiver: mod.Player): CommanderControlsUI | null {
+    const playerId = Player.GetId(receiver);
+    if (playerId === null) return null;
+
+    return CommanderControlsUI.instanceByPlayerId[playerId] ?? null;
+  }
+
+  public static GetByPlayerId(playerId: number): CommanderControlsUI | null {
+    return CommanderControlsUI.instanceByPlayerId[playerId] ?? null;
+  }
+
+  public static Show(receiver: mod.Player): void {
+    CommanderControlsUI.ShowOrCreate(receiver)?.show();
+  }
+
+  public static Hide(receiver: mod.Player): void {
+    CommanderControlsUI.Get(receiver)?.hide();
+  }
+
+  public static Toggle(receiver: mod.Player): void {
+    const instance = CommanderControlsUI.ShowOrCreate(receiver);
+    if (!instance) return;
+
+    instance.toggle();
+  }
+
+  public static Destroy(receiver: mod.Player): void {
+    const playerId = Player.GetId(receiver);
+    if (playerId === null) return;
+
+    CommanderControlsUI.DestroyByPlayerId(playerId);
+  }
+
+  public static DestroyByPlayerId(playerId: number): void {
+    const instance = CommanderControlsUI.instanceByPlayerId[playerId] ?? null;
+    if (!instance) return;
+
+    instance.destroy();
+    CommanderControlsUI.instanceByPlayerId[playerId] = null;
+  }
+
+  public show(): void {
+    this.root.show();
+  }
+
+  public hide(): void {
+    this.root.hide();
+  }
+
+  public toggle(): void {
+    if (this.root.visible) {
+      this.hide();
+      return;
+    }
+    this.show();
+  }
+
+  public destroy(): void {
+    this.root.destroy();
+    CommanderControlsUI.instanceByPlayerId[this.playerId] = null;
   }
 }
 

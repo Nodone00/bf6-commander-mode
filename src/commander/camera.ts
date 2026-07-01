@@ -307,6 +307,11 @@ export class CommanderCameraSession {
     this.baseSpeed = CommanderCameraSession.zoomSpeedsByLevel[zoomLevel];
 
     CommanderTargetUI.Get(this.player)?.setUIZoomMode(zoomLevel);
+
+    CommanderSFXManager.PlayForPlayer(
+      this.player,
+      CommanderPlayerSFX.CameraZoomSet,
+    );
   }
 
   private GetTargetHeight(baseY: number): number {
@@ -349,14 +354,6 @@ export class CommanderCameraSession {
         verticalScale,
         horizontalForward.z * horizontalScale,
       ),
-    );
-  }
-
-  private static LerpV3(a: V3, b: V3, t: number): V3 {
-    return V3.Create(
-      Num.Lerp(a.x, b.x, t),
-      Num.Lerp(a.y, b.y, t),
-      Num.Lerp(a.z, b.z, t),
     );
   }
 
@@ -606,9 +603,20 @@ export class CommanderCameraSession {
 
       CommanderTargetUI.Get(this.player)?.setUIZoomMode(CameraZoomLevel.Normal);
 
+      const cameraPosition = this.GetCameraPosition() ?? V3.Zero();
+
       CommanderSFXManager.PlayForPlayer(
         this.player,
         CommanderPlayerSFX.CommanderInPosition,
+        1,
+        V3.ToVector(cameraPosition),
+      );
+
+      CommanderSFXManager.PlayForPlayer(
+        this.player,
+        CommanderPlayerSFX.CameraEnabled,
+        1,
+        V3.ToVector(cameraPosition),
       );
 
       let smoothedForward = 0;

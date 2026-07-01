@@ -351,6 +351,10 @@ export class ScoreUI {
 
   public UpdateTimeLeft(secondsLeft: number): void {
     this.timeLeftText?.setMessage(ScoreUI.GetTimerMessage(secondsLeft));
+
+    if (secondsLeft === 59) {
+      this.timeLeftText?.setTextColor(UITheme.colors.BF.RED_BRIGHT);
+    }
   }
 
   private static GetTimerMessage(secondsLeft: number): mod.Message {
@@ -449,6 +453,36 @@ export class EndGameScoreUI {
       team,
     );
 
+    const scoreTextCenterOffset =
+      this.rootLayout.scoreTextWidth / 2 + this.rootLayout.scoreTextPadding;
+
+    this.friendlyScoreFinalX = -scoreTextCenterOffset;
+    this.enemyScoreFinalX = scoreTextCenterOffset;
+
+    const isDraw = friendlyScore === enemyScore;
+
+    let resultMessage: mod.Message;
+    let resultColor: mod.Vector;
+    let resultOutlineColor: mod.Vector;
+
+    if (isDraw) {
+      resultMessage = mod.Message(mod.stringkeys.score.endGameResultDraw);
+      resultColor = UITheme.colors.BF.GREY_MID_LIGHT;
+      resultOutlineColor = UITheme.colors.BF.GREY_DARK;
+    } else {
+      resultMessage = winner
+        ? mod.Message(mod.stringkeys.score.endGameResultVictory)
+        : mod.Message(mod.stringkeys.score.endGameResultDefeat);
+
+      resultColor = winner
+        ? UITheme.colors.BF.BLUE_BRIGHT
+        : UITheme.colors.BF.RED_BRIGHT;
+
+      resultOutlineColor = winner
+        ? UITheme.colors.BF.BLUE_DARK
+        : UITheme.colors.BF.RED_DARK;
+    }
+
     //rootBg
     new UI.Container(
       {
@@ -459,32 +493,17 @@ export class EndGameScoreUI {
         height: this.rootLayout.height,
         anchor: mod.UIAnchor.TopCenter,
         bgFill: mod.UIBgFill.Solid,
-        bgColor: UITheme.colors.BLACK,
-        bgAlpha: 0.3,
+        bgColor: resultOutlineColor,
+        bgAlpha: 0.6,
         depth: mod.UIDepth.AboveGameUI,
-        showOutline: false,
         visible: true,
+        showOutline: true,
+        outlineThickness: mod.UIBgFill.OutlineThin,
+        outlineColor: resultOutlineColor,
+        outlineAlpha: 0.65,
       },
       team,
     );
-
-    const scoreTextCenterOffset =
-      this.rootLayout.scoreTextWidth / 2 + this.rootLayout.scoreTextPadding;
-
-    this.friendlyScoreFinalX = -scoreTextCenterOffset;
-    this.enemyScoreFinalX = scoreTextCenterOffset;
-
-    const resultMessage = winner
-      ? mod.Message(mod.stringkeys.score.endGameResultVictory)
-      : mod.Message(mod.stringkeys.score.endGameResultDefeat);
-
-    const resultColor = winner
-      ? UITheme.colors.BF.BLUE_BRIGHT
-      : UITheme.colors.BF.RED_BRIGHT;
-
-    const resultOutlineColor = winner
-      ? UITheme.colors.BF.BLUE_DARK
-      : UITheme.colors.BF.RED_DARK;
 
     this.createOutlinedResultText(
       this.root,

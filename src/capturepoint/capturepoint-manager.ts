@@ -37,6 +37,10 @@ export class CapturePointManager {
   private static readonly captureAreaOwnerByPointId = new Map<number, number>();
 
   private static readonly dimmingPointIds = new Set<number>();
+  private static dimmingPulseLoopRunning = false;
+  private static dimmingPulseLoopVersion = 0;
+  private static dimmingPulseCurrentlyDimmed = false;
+  private static readonly dimmingPulseHalfCycleSeconds = 1.5;
 
   public static capturePointConfigs: CapturePointRuntimeConfig[];
   private static captureAreaProgressUpdateRate: number;
@@ -64,7 +68,12 @@ export class CapturePointManager {
     CapturePointManager.playerPointIdByPlayerId.clear();
     CapturePointManager.playerTeamIdByPlayerId.clear();
     CapturePointManager.captureAreaFlagByPlayerId.clear();
+
     CapturePointManager.dimmingPointIds.clear();
+
+    CapturePointManager.dimmingPulseLoopVersion++;
+    CapturePointManager.dimmingPulseLoopRunning = false;
+    CapturePointManager.dimmingPulseCurrentlyDimmed = false;
 
     CapturePointManager.captureAreaProgressLoopVersion++;
     CapturePointManager.captureAreaProgressLoopRunning = false;
@@ -76,9 +85,7 @@ export class CapturePointManager {
         CapturePointManager.capturePointConfigs[i],
       );
 
-      point.position = Vector.ToV3(
-        mod.GetObjectPosition(mod.GetCapturePoint(point.godotObjId)),
-      );
+      point.approxPosition = capturePointConfigs[i].approxPosition;
 
       CapturePointManager.points.push(point);
       CapturePointManager.pointsById.set(point.godotObjId, point);
@@ -361,7 +368,7 @@ export class CapturePointManager {
 
     CommanderManager.CheckAttackOrderInProgressForTeamId(
       capturingTeamId,
-      enabledPoint.position,
+      enabledPoint.approxPosition,
     );
   }
 
@@ -394,7 +401,7 @@ export class CapturePointManager {
     CommanderManager.CheckAttackOrderCompletedForTeamId(
       enabledPoint.GetLetter(),
       capturedByTeamId,
-      enabledPoint.position,
+      enabledPoint.approxPosition,
     );
 
     Logger.NewEvent(
@@ -467,12 +474,113 @@ export class CapturePointManager {
     if (shouldDim) {
       CapturePointManager.dimmingPointIds.add(point.godotObjId);
       CapturePointManager.SetCaptureAreaStateLabelsForPoint(point, true);
-      CapturePointManager.StartPointDimLoop(point);
+
+      if (CapturePointManager.dimmingPulseCurrentlyDimmed) {
+        CapturePointManager.DimPointFlags(point);
+      }
+
+      CapturePointManager.StartDimmingPulseLoop();
       return;
     }
 
+    CapturePointManager.StopPointDimming(point);
+  }
+
+  private static StopPointDimming(point: CapturePoint): void {
     CapturePointManager.dimmingPointIds.delete(point.godotObjId);
+    CapturePointManager.UndimPointFlags(point);
     CapturePointManager.SetCaptureAreaStateLabelsForPoint(point, false);
+  }
+
+  private static StartDimmingPulseLoop(): void {
+    if (CapturePointManager.dimmingPulseLoopRunning) return;
+
+    CapturePointManager.dimmingPulseLoopRunning = true;
+
+    const loopVersion = ++CapturePointManager.dimmingPulseLoopVersion;
+
+    (async () => {
+      while (
+        CapturePointManager.dimmingPulseLoopVersion === loopVersion &&
+        CapturePointManager.dimmingPointIds.size > 0
+      ) {
+        CapturePointManager.RefreshDimmingPointSet();
+
+        if (CapturePointManager.dimmingPointIds.size === 0) {
+          break;
+        }
+
+        CapturePointManager.dimmingPulseCurrentlyDimmed = true;
+        CapturePointManager.PulseDimmingPointFlags(true);
+
+        await mod.Wait(CapturePointManager.dimmingPulseHalfCycleSeconds);
+
+        if (CapturePointManager.dimmingPulseLoopVersion !== loopVersion) {
+          return;
+        }
+
+        CapturePointManager.RefreshDimmingPointSet();
+
+        if (CapturePointManager.dimmingPointIds.size === 0) {
+          break;
+        }
+
+        CapturePointManager.dimmingPulseCurrentlyDimmed = false;
+        CapturePointManager.PulseDimmingPointFlags(false);
+
+        await mod.Wait(CapturePointManager.dimmingPulseHalfCycleSeconds);
+      }
+
+      if (CapturePointManager.dimmingPulseLoopVersion === loopVersion) {
+        CapturePointManager.dimmingPulseCurrentlyDimmed = false;
+        CapturePointManager.dimmingPulseLoopRunning = false;
+      }
+    })();
+  }
+
+  private static RefreshDimmingPointSet(): void {
+    const pointIds = Array.from(CapturePointManager.dimmingPointIds);
+
+    for (let i = 0; i < pointIds.length; i++) {
+      const pointId = pointIds[i];
+      const point = CapturePointManager.pointsById.get(pointId);
+
+      if (point === undefined) {
+        CapturePointManager.dimmingPointIds.delete(pointId);
+        continue;
+      }
+
+      if (CapturePointManager.ShouldDimPointFromPopulation(point)) {
+        continue;
+      }
+
+      CapturePointManager.StopPointDimming(point);
+    }
+  }
+
+  private static PulseDimmingPointFlags(dim: boolean): void {
+    const pointIds = Array.from(CapturePointManager.dimmingPointIds);
+
+    for (let i = 0; i < pointIds.length; i++) {
+      const point = CapturePointManager.pointsById.get(pointIds[i]);
+      if (point === undefined) continue;
+
+      if (dim) {
+        CapturePointManager.DimPointFlags(point);
+      } else {
+        CapturePointManager.UndimPointFlags(point);
+      }
+    }
+  }
+
+  private static DimPointFlags(point: CapturePoint): void {
+    const flags = UIComponents_Score.ObjectiveFlag.GetObjectiveFlagsByLetter(
+      point.letter,
+    );
+
+    for (let i = 0; i < flags.length; i++) {
+      void flags[i].dimOutline();
+    }
   }
 
   private static ShouldDimPointFromPopulation(point: CapturePoint): boolean {
@@ -493,46 +601,6 @@ export class CapturePointManager {
     }
 
     return team1Count > 0 || team2Count > 0;
-  }
-
-  private static StartPointDimLoop(point: CapturePoint): void {
-    (async () => {
-      while (CapturePointManager.dimmingPointIds.has(point.godotObjId)) {
-        if (!CapturePointManager.ShouldDimPointFromPopulation(point)) {
-          CapturePointManager.dimmingPointIds.delete(point.godotObjId);
-          break;
-        }
-
-        const flags =
-          UIComponents_Score.ObjectiveFlag.GetObjectiveFlagsByLetter(
-            point.letter,
-          );
-
-        for (let i = 0; i < flags.length; i++) {
-          void flags[i].dimOutline();
-        }
-
-        await mod.Wait(1.5);
-
-        if (!CapturePointManager.dimmingPointIds.has(point.godotObjId)) {
-          break;
-        }
-
-        if (!CapturePointManager.ShouldDimPointFromPopulation(point)) {
-          CapturePointManager.dimmingPointIds.delete(point.godotObjId);
-          break;
-        }
-
-        for (let i = 0; i < flags.length; i++) {
-          void flags[i].undimOutline();
-        }
-
-        await mod.Wait(1.5);
-      }
-
-      CapturePointManager.UndimPointFlags(point);
-      CapturePointManager.SetCaptureAreaStateLabelsForPoint(point, false);
-    })();
   }
 
   private static UndimPointFlags(point: CapturePoint): void {

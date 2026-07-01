@@ -17,7 +17,12 @@ import {
   CommanderTargeting,
   CommanderTargetStatus,
 } from "./action";
-import { CommanderSFXManager, CommanderSFX, CommanderTeamSFX } from "./sound";
+import {
+  CommanderSFXManager,
+  CommanderSFX,
+  CommanderTeamSFX,
+  CommanderPlayerSFX,
+} from "./sound";
 import {
   CommanderControlRoom,
   CommanderControlRoomsManager,
@@ -523,6 +528,15 @@ export class CommanderManager {
 
     Player.Get(player)?.StopCommanderAmbiantSFX();
 
+    CommanderSFXManager.PlayForPlayer(
+      player,
+      CommanderPlayerSFX.SignalLostLoop,
+      0.5,
+      V3.ToVector(cameraSession?.GetCameraPosition() ?? V3.Zero()),
+      200,
+      30,
+    );
+
     await mod.Wait(durationSeconds);
 
     if (CommanderManager.signalLostRunIdByTeamId.get(teamId) !== runId) {
@@ -543,6 +557,13 @@ export class CommanderManager {
       mod.GetObjId(updatedCommanderPlayer.playerObject) !== commanderPlayerId
     ) {
       commanderChanged = true;
+    }
+
+    if (mod.IsPlayerValid(player)) {
+      CommanderSFXManager.StopForPlayer(
+        player,
+        CommanderPlayerSFX.SignalLostLoop,
+      );
     }
 
     if (commanderChanged) {
@@ -577,11 +598,20 @@ export class CommanderManager {
     CommanderViewUI.HideSignalNotice(updatedCommanderPlayer.playerObject, true);
     mod.EnableUIInputMode(false, updatedCommanderPlayer.playerObject);
 
+    const cameraPosition = cameraSession?.GetCameraPosition() ?? V3.Zero();
+
     CommanderSFXManager.PlayForPlayer(
       updatedCommanderPlayer.playerObject,
       CommanderSFX.CommanderInPosition,
       1,
-      V3.ToVector(cameraSession?.GetCameraPosition() ?? V3.Zero()),
+      V3.ToVector(cameraPosition),
+    );
+
+    CommanderSFXManager.PlayForPlayer(
+      updatedCommanderPlayer.playerObject,
+      CommanderPlayerSFX.CameraEnabled,
+      1,
+      V3.ToVector(cameraPosition),
     );
 
     Player.Get(updatedCommanderPlayer.playerObject)?.StartCommanderAmbiantSFX();
@@ -773,6 +803,10 @@ export class CommanderManager {
   ): void {
     const order = CommanderManager.GetCurrentAttackOrderForTeamId(teamId);
     if (order === null) {
+      return;
+    }
+
+    if (!order.inProgressAnnounced) {
       return;
     }
 

@@ -133,6 +133,11 @@ export abstract class CommanderAction {
 
     if (!CommanderActionCharges.Spend(playerId, this.config.id)) return false;
 
+    CommanderSFXManager.PlayForPlayer(
+      ctx.commander,
+      CommanderPlayerSFX.ActionSelected,
+    );
+
     const executionCtx: CommanderActionExecutionContext = {
       ...ctx,
       targetPos,
