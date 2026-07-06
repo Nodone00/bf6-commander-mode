@@ -1,7 +1,7 @@
 import { Logger } from "../utils/debugger";
 
 export namespace DebugConfig {
-  export const VERSION = "1.0.1"; // Required format: MAJOR.MINOR.PATCH
+  export const VERSION = "1.0.2"; // Required format: MAJOR.MINOR.PATCH
 
   export const DEFAULTS = {
     debugMode: Logger.DebugLevel.Error,

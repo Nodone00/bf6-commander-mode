@@ -34,7 +34,7 @@
     "commanderMenu": {
         "artillery": "ARTILLERY",
         "airstrikePrecisionStrike": "PRECISION AIRSTRIKE",
-        "supportSmoke": "SMOKE",
+        "supportSmoke": "SCREENING BARRAGE",
         "supportUAV": "UAV",
         "supportInfantryScan": "INFANTRY MAP SCAN",
         "supportSupply": "SUPPLY DROP",

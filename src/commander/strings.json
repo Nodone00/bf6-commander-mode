@@ -9,7 +9,7 @@
     "commanderActionLog": {
         "precisionAirstrike": "Friendly Precision Airstrike Called In",
         "artillery": "Friendly Artillery Called In",
-        "smokeBarrage": "Friendly Smoke Called In",
+        "smokeBarrage": "Friendly Screening Barrage Called In",
         "supplyCrate": "Friendly Supply Crate Deployed",
         "vehicleTank": "Friendly Tank Deployed",
         "vehicleTransport": "Friendly Transport Vehicle Deployed",
