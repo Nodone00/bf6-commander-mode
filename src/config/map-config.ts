@@ -66,7 +66,7 @@ export namespace MapConfig {
       teamId: 1,
       vehicleCategory: mod.VehicleCategories.Air_Heli,
       id: 2011,
-      firstSpawnTimeSeconds: 2,
+      firstSpawnTimeSeconds: 120,
       respawnTimeSeconds: 30,
     },
     {
@@ -74,7 +74,7 @@ export namespace MapConfig {
       teamId: 1,
       vehicleCategory: mod.VehicleCategories.Air_Plane,
       id: 2012,
-      firstSpawnTimeSeconds: 120,
+      firstSpawnTimeSeconds: 150,
       respawnTimeSeconds: 30,
     },
     {
@@ -82,7 +82,7 @@ export namespace MapConfig {
       teamId: 2,
       vehicleCategory: mod.VehicleCategories.Air_Heli,
       id: 2021,
-      firstSpawnTimeSeconds: 2,
+      firstSpawnTimeSeconds: 120,
       respawnTimeSeconds: 30,
     },
     {
@@ -90,7 +90,7 @@ export namespace MapConfig {
       teamId: 2,
       vehicleCategory: mod.VehicleCategories.Air_Plane,
       id: 2022,
-      firstSpawnTimeSeconds: 120,
+      firstSpawnTimeSeconds: 150,
       respawnTimeSeconds: 30,
     },
   ];

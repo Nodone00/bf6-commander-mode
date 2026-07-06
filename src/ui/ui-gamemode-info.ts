@@ -14,7 +14,7 @@ export class GameModeInfoUI {
       textSize: UITheme.fontSize.smallest,
       textColor: UITheme.colors.WHITE,
       textAlpha: 1,
-      textAnchor: mod.UIAnchor.CenterLeft,
+      textAnchor: mod.UIAnchor.Center,
       bgFill: mod.UIBgFill.Solid,
       bgColor: UITheme.colors.BLACK,
       bgAlpha: 0.3,

@@ -5,8 +5,8 @@ export namespace DebugConfig {
 
   export const DEFAULTS = {
     debugMode: Logger.DebugLevel.Error,
-    portalPerformanceEnabled: true,
-    playerDeployInteractPointEnabled: true,
+    portalPerformanceEnabled: false,
+    playerDeployInteractPointEnabled: false,
     posLoopEnabled: false,
     commanderSpawnMode: "camera" as "camera" | "ground",
     generalHudEnabled: true,
