@@ -1,6 +1,6 @@
 import { V3, Vector } from "../utils/vector-math";
 import { SFX } from "../sound/sfx-spawner";
-import { Teams, TeamsManager } from "../teams/teams";
+import { Teams } from "../teams/teams";
 import { CapturePoint } from "../capturepoint/capturepoint";
 import { CapturePointManager } from "../capturepoint/capturepoint-manager";
 import {
@@ -11,15 +11,22 @@ import {
 } from "../ui/ui-commander";
 import { CommanderInfoUI } from "../ui/ui-score";
 import { Logger } from "../utils/debugger";
-import { PlayerStates } from "./player-helpers";
+import { PlayerStateChecks } from "./player-helpers";
 import {
   CommanderManager,
   CommanderStatus,
 } from "../commander/commander-manager";
-import { DEBUG_CONFIG } from "../main";
+import { DebugConfig } from "../config/debug-config";
 import { CommanderCameraManager } from "../commander/camera";
 import { CommanderTargeting } from "../commander/action";
 import { CommanderOutpost } from "../commander/outposts";
+import { Scoreboard } from "../ui/ui-scoreboard";
+
+enum CaptureSFXType {
+  Friendly,
+  Enemy,
+  None,
+}
 
 export interface PlayerCaptureState {
   isOnPoint: boolean;
@@ -42,10 +49,12 @@ interface CommanderAmbientSFXState {
   sfx: mod.SFX;
 }
 
-enum CaptureSFXType {
-  Friendly,
-  Enemy,
-  None,
+export interface PlayerScoreValues {
+  kills: number;
+  assists: number;
+  deaths: number;
+  ordersFollowed: number;
+  score: number;
 }
 
 export class Player {
@@ -72,6 +81,14 @@ export class Player {
 
   private capturingSFXVolume = 0.3;
 
+  private scoreValues: PlayerScoreValues = {
+    kills: 0,
+    assists: 0,
+    deaths: 0,
+    ordersFollowed: 0,
+    score: 0,
+  };
+
   public constructor(playerObject: mod.Player, playerId: number) {
     this.playerId = playerId;
     this.playerObject = playerObject;
@@ -80,6 +97,13 @@ export class Player {
       controlRoomPosition: null,
       commanderMenuLocked: false,
       commanderMenuDisabled: false,
+    };
+    this.scoreValues = {
+      kills: 0,
+      assists: 0,
+      deaths: 0,
+      ordersFollowed: 0,
+      score: 0,
     };
   }
 
@@ -132,7 +156,10 @@ export class Player {
   public static RemoveById(playerId: number): void {
     const existing = Player.registry[playerId];
 
+    CommanderCameraManager.StopForPlayerId(playerId);
+
     if (existing) {
+      existing.StopCommanderAmbiantSFX();
       existing.DestroySFX();
       CapturePointManager.DestroyCaptureAreaFlagForPlayerId(playerId);
 
@@ -141,6 +168,7 @@ export class Player {
       }
     }
 
+    CommanderTargeting.ClearPendingForPlayerId(playerId);
     CommanderManager.ClearCommanderByPlayerId(playerId);
     CommanderActionMenuUI.DestroyByPlayerId(playerId);
     CommanderViewUI.DestroyByPlayerId(playerId);
@@ -155,7 +183,7 @@ export class Player {
   public OnDeath(): void {
     this.ResetCaptureState();
     this.StopCapturingSFX();
-    CapturePointManager.DestroyCaptureAreaFlagForPlayerId(this.playerId);
+    CapturePointManager.ClearCaptureAreaForPlayerId(this.playerId);
 
     if (this.GetIsCommander()) {
       this.SetIsCommander(false);
@@ -167,7 +195,7 @@ export class Player {
   ): Promise<void> {
     await mod.Wait(0.5); // Wait to ensure player is fully deployed
 
-    if (!PlayerStates.IsDeployed(this.playerObject)) {
+    if (!PlayerStateChecks.IsDeployed(this.playerObject)) {
       return;
     }
 
@@ -191,18 +219,17 @@ export class Player {
     const playerIsAlreadyCommander = this.GetIsCommander();
 
     if (isCommander && playerIsAlreadyCommander) {
-      PlayerStates.GivePortalGadget(this.playerObject);
+      PlayerStateChecks.GivePortalGadget(this.playerObject);
       CommanderViewUI.ShowOrCreate(this.playerObject);
       if (this.commanderState) {
         this.commanderState.commanderMenuDisabled = false;
         this.commanderState.commanderMenuLocked = false;
       }
-      if (DEBUG_CONFIG.commanderSpawnMode === "camera") {
+      if (DebugConfig.DEFAULTS.commanderSpawnMode === "camera") {
         CommanderManager.InitializeCommanderCore(this.playerObject);
-      } else if (DEBUG_CONFIG.commanderSpawnMode === "ground") {
+      } else if (DebugConfig.DEFAULTS.commanderSpawnMode === "ground") {
         CommanderManager.InitializeGroundCommanderCore(this.playerObject);
       }
-      return;
       return;
     }
 
@@ -215,7 +242,7 @@ export class Player {
       Logger.NewError(
         "Player.SetIsCommander",
         `Cannot set player ${this.playerId} as commander because their team already has a commander.`,
-        3,
+        15,
       );
       return;
     }
@@ -239,7 +266,7 @@ export class Player {
           : null;
 
     if (isCommander) {
-      if (DEBUG_CONFIG.commanderSpawnMode === "camera") {
+      if (DebugConfig.DEFAULTS.commanderSpawnMode === "camera") {
         CommanderCameraManager.StartForPlayer(this.playerObject);
 
         void (async () => {
@@ -253,15 +280,15 @@ export class Player {
         this.playerObject,
       );
 
-      PlayerStates.GivePortalGadget(this.playerObject);
+      PlayerStateChecks.GivePortalGadget(this.playerObject);
 
-      if (DEBUG_CONFIG.commanderSpawnMode === "camera") {
+      if (DebugConfig.DEFAULTS.commanderSpawnMode === "camera") {
         CommanderViewUI.ShowOrCreate(this.playerObject);
         CommanderViewUI.ShowSignalNotice(this.playerObject, false);
         CommanderControlsUI.ShowOrCreate(this.playerObject);
         CommanderTargetUI.ShowOrCreate(this.playerObject);
         this.StartCommanderAmbiantSFX();
-      } else if (DEBUG_CONFIG.commanderSpawnMode === "ground") {
+      } else if (DebugConfig.DEFAULTS.commanderSpawnMode === "ground") {
         CommanderTargetUI.ShowOrCreate(this.playerObject, true);
         CommanderManager.InitializeGroundCommanderCore(this.playerObject);
       }
@@ -286,7 +313,7 @@ export class Player {
       CommanderCameraManager.StopForPlayer(this.playerObject);
       mod.EnableUIInputMode(false, this.playerObject);
 
-      PlayerStates.RemovePortalGadget(this.playerObject);
+      PlayerStateChecks.RemovePortalGadget(this.playerObject);
 
       CommanderActionMenuUI.DestroyByPlayerId(this.playerId);
       CommanderViewUI.DestroyByPlayerId(this.playerId);
@@ -307,8 +334,9 @@ export class Player {
     }
 
     CommanderInfoUI.UpdateForAllTeams();
+    //Scoreboard.UpdateHeader();
 
-    if (isCommander && DEBUG_CONFIG.commanderSpawnMode === "camera") {
+    if (isCommander && DebugConfig.DEFAULTS.commanderSpawnMode === "camera") {
       CommanderManager.InitializeCommanderCore(this.playerObject);
     }
     return;
@@ -661,6 +689,66 @@ export class Player {
 
     this.activeCaptureSFXType = CaptureSFXType.None;
   }
+
+  // Score
+
+  public GetScoreValues(): PlayerScoreValues {
+    return this.scoreValues;
+  }
+
+  public ResetScoreValues(): void {
+    this.scoreValues = {
+      kills: 0,
+      assists: 0,
+      deaths: 0,
+      ordersFollowed: 0,
+      score: 0,
+    };
+    Scoreboard.UpdatePlayer(this.playerObject);
+  }
+
+  public static ResetAllPlayersScoreValues(): void {
+    for (const playerId in Player.registry) {
+      const player = Player.registry[playerId];
+      player.ResetScoreValues();
+    }
+    Scoreboard.UpdateAllPlayers();
+  }
+
+  public AddKill(updateScoreboard: boolean = true): void {
+    this.scoreValues.kills += 1;
+    if (updateScoreboard) {
+      Scoreboard.UpdatePlayer(this.playerObject);
+    }
+  }
+
+  public AddAssist(updateScoreboard: boolean = true): void {
+    this.scoreValues.assists += 1;
+    if (updateScoreboard) {
+      Scoreboard.UpdatePlayer(this.playerObject);
+    }
+  }
+
+  public AddDeath(updateScoreboard: boolean = true): void {
+    this.scoreValues.deaths += 1;
+    if (updateScoreboard) {
+      Scoreboard.UpdatePlayer(this.playerObject);
+    }
+  }
+
+  public AddScore(amount: number, updateScoreboard: boolean = true): void {
+    this.scoreValues.score += amount;
+    if (updateScoreboard) {
+      Scoreboard.UpdatePlayer(this.playerObject);
+    }
+  }
+
+  public AddOrdersFollowed(updateScoreboard: boolean = true): void {
+    this.scoreValues.ordersFollowed += 1;
+    if (updateScoreboard) {
+      Scoreboard.UpdatePlayer(this.playerObject);
+    }
+  }
 }
 
 export namespace PlayerInteractPointManager {
@@ -678,9 +766,9 @@ export namespace PlayerInteractPointManager {
       await mod.Wait(0.2);
 
       if (!mod.IsPlayerValid(player)) return null;
-      if (!PlayerStates.IsDeployed(player)) continue;
+      if (!PlayerStateChecks.IsDeployed(player)) continue;
 
-      const eyePos = PlayerStates.GetEyePosition(player);
+      const eyePos = PlayerStateChecks.GetEyePosition(player);
       if (V3.IsZero(eyePos)) continue;
 
       spawnPos = eyePos;
@@ -713,7 +801,7 @@ export namespace PlayerInteractPointManager {
     playerId: number,
     interactPointId: number,
   ): Promise<void> {
-    await mod.Wait(30);
+    await mod.Wait(50);
 
     const currentInteractPoint = interactPointsByPlayerId.get(playerId);
     if (!currentInteractPoint) return;

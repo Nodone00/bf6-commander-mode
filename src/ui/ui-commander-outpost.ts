@@ -2,10 +2,7 @@ import { UI } from "./ui";
 import { UITheme } from "./ui-theme";
 import { Player } from "../player/player";
 import { Logger } from "../utils/debugger";
-import {
-  CommanderOutpost,
-  OutpostStateTransitions,
-} from "../commander/outposts";
+import { OutpostStateTransitions } from "../commander/outposts";
 
 export class OutpostInteractionProgressUI {
   private static readonly COLORS = UITheme.colors;
@@ -58,7 +55,7 @@ export class OutpostInteractionProgressUI {
       Logger.NewError(
         "OutpostInteractionProgressUI",
         "Failed to get player ID from receiver",
-        3,
+        21,
       );
       throw new Error("Failed to get player ID from receiver");
     }

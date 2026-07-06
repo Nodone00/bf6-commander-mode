@@ -29,12 +29,12 @@
     },
     "commanderControls": {
         "line1": "OPEN MAP TO SHOW HUD    |    UNDEPLOY TO DESERT COMMANDER OUTPOST",
-        "line2": "(LEFT CLICK/FIRE) : ACQUIRE TARGET    |    (RIGHT CLICK/AIM) : ZOOM IN    |    (T/LASER) : ZOOM OUT"
+        "line2": "(LEFT CLICK/FIRE): ACQUIRE TARGET    |    (RIGHT CLICK/AIM): ZOOM IN    |    (T/LASER): ZOOM OUT"
     },
     "commanderMenu": {
         "artillery": "ARTILLERY",
         "airstrikePrecisionStrike": "PRECISION AIRSTRIKE",
-        "supportSmoke": "SMOKE BARRAGE",
+        "supportSmoke": "SMOKE",
         "supportUAV": "UAV",
         "supportInfantryScan": "INFANTRY MAP SCAN",
         "supportSupply": "SUPPLY DROP",
@@ -111,5 +111,15 @@
         "title": "MATCH STARTS IN",
         "seconds": "{}",
         "starting": "COMMAND & CONQUEST !"
-    }
+    },
+    "scoreboard": {
+        "headerTeam1": "PAX",
+        "headerTeam2": "NATO",
+        "columnKills": "K",
+        "columnAssists": "A",
+        "columnDeaths": "D",
+        "columnOrdersFollowed": "ORDERS FOLLOWED",
+        "columnScore": "SCORE"
+    },
+    "gamemodeInfo": "COMMANDER MODE v{}.{}.{}  |  BY NODONE"
 }

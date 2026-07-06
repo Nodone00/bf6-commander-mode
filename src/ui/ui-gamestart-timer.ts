@@ -37,8 +37,6 @@ export class GameStartTimerUI {
   private lastRenderedSecond = -1;
 
   private constructor() {
-    UITheme.Init();
-
     this.root = new UI.Container({
       x: GameStartTimerUI.layout.rootX,
       y: GameStartTimerUI.layout.rootY,

@@ -1,5 +1,5 @@
-import { GAMEMODE_DEFAULTS, TEAM_FIXED_CAMERAS } from "../main";
-import { TEAM_HEADQUARTERS } from "../main";
+import { MapConfig } from "../config/map-config";
+import { GamemodeConfig } from "../config/gamemode-config";
 import { Vector } from "../utils/vector-math";
 
 export interface TeamState {
@@ -57,14 +57,14 @@ export class TeamsManager {
       capturePointsOwned: 0,
     });
 
-    TEAM_HEADQUARTERS[Teams.Team1Id].position = Vector.ToV3(
+    MapConfig.TEAM_HEADQUARTERS[Teams.Team1Id].position = Vector.ToV3(
       mod.GetObjectPosition(
-        mod.GetHQ(TEAM_HEADQUARTERS[Teams.Team1Id].godotObjId),
+        mod.GetHQ(MapConfig.TEAM_HEADQUARTERS[Teams.Team1Id].godotObjId),
       ),
     );
-    TEAM_HEADQUARTERS[Teams.Team2Id].position = Vector.ToV3(
+    MapConfig.TEAM_HEADQUARTERS[Teams.Team2Id].position = Vector.ToV3(
       mod.GetObjectPosition(
-        mod.GetHQ(TEAM_HEADQUARTERS[Teams.Team2Id].godotObjId),
+        mod.GetHQ(MapConfig.TEAM_HEADQUARTERS[Teams.Team2Id].godotObjId),
       ),
     );
   }
@@ -122,8 +122,14 @@ export class TeamsManager {
   }
 
   public static ResetTickets(): void {
-    TeamsManager.SetTickets(Teams.Team1Id, GAMEMODE_DEFAULTS.startingTickets);
-    TeamsManager.SetTickets(Teams.Team2Id, GAMEMODE_DEFAULTS.startingTickets);
+    TeamsManager.SetTickets(
+      Teams.Team1Id,
+      GamemodeConfig.VALUES.tickets.startingAmount,
+    );
+    TeamsManager.SetTickets(
+      Teams.Team2Id,
+      GamemodeConfig.VALUES.tickets.startingAmount,
+    );
   }
 
   public static GetCapturePointsOwned(teamOrId: mod.Team | number): number {

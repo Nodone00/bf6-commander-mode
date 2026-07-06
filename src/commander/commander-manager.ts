@@ -2,7 +2,7 @@ import { DistanceType, V3 } from "../utils/vector-math";
 import { Teams } from "../teams/teams";
 import { Player } from "../player/player";
 import { Logger } from "../utils/debugger";
-import { PlayerStates } from "../player/player-helpers";
+import { PlayerStateChecks } from "../player/player-helpers";
 import { CameraZoomLevel, CommanderCameraManager } from "./camera";
 import {
   CommanderActionMenuUI,
@@ -31,12 +31,12 @@ import { OutpostStates, CommanderOutpost } from "./outposts";
 import { WorldIcons } from "../ui/worldicons";
 import { UITheme } from "../ui/ui-theme";
 import { ScoreManager } from "../score/score-manager";
-import { MusicManager } from "../sound/music-manager";
 import {
   UINotification,
   UINotificationType,
   UINotificationNeutrality,
 } from "../ui/ui-notification";
+import { GamemodeConfig } from "../config/gamemode-config";
 
 export enum CommanderStatus {
   Initializing = "Initializing...",
@@ -172,14 +172,21 @@ export class CommanderManager {
       Logger.NewError(
         "CommanderManager.InitializeCommanderCore",
         `No control room found for team id ${playerTeamId}`,
-        4,
+        3,
       );
       return;
     }
 
-    while (!PlayerStates.IsDeployed(commanderPlayer)) {
-      await mod.Wait(1);
-    }
+    const commanderPlayerId = ps.playerId;
+
+    const deployed = await CommanderManager.WaitForCommanderDeployed(
+      commanderPlayer,
+      commanderPlayerId,
+      playerTeamId,
+      30,
+    );
+
+    if (!deployed) return;
 
     mod.EnableInputRestriction(
       commanderPlayer,
@@ -259,22 +266,20 @@ export class CommanderManager {
       true,
     );
 
-    while (!PlayerStates.IsDeployed(commanderPlayer)) {
-      await mod.Wait(1);
-    }
-
     mod.Teleport(commanderPlayer, V3.ToVector(teamControlRoom.spawnPos), 0);
     ps.SetCommanderControlRoomPosition(teamControlRoom.spawnPos);
 
-    WaterCheck(teamControlRoom);
+    void WaterCheck(teamControlRoom);
 
     async function WaterCheck(
       teamControlRoom: CommanderControlRoom,
       ps = Player.Get(commanderPlayer),
     ): Promise<void> {
+      if (ps === null) return;
+
       await mod.Wait(1);
 
-      if (PlayerStates.IsPlayerInWater(commanderPlayer)) {
+      if (PlayerStateChecks.IsPlayerInWater(commanderPlayer)) {
         teamControlRoom.Unspawn();
         const newControlRoom = new CommanderControlRoom({
           teamId: teamControlRoom.teamId,
@@ -284,11 +289,22 @@ export class CommanderManager {
 
         await mod.Wait(0.1);
 
+        const commanderPlayerId = ps.playerId;
+
+        const deployed = await CommanderManager.WaitForCommanderDeployed(
+          commanderPlayer,
+          commanderPlayerId,
+          playerTeamId,
+          30,
+        );
+
+        if (!deployed) return;
+
         if (ps === null || !mod.IsPlayerValid(commanderPlayer)) {
           Logger.NewError(
             "CommanderManager.Set.WaterCheck",
             "Player state is null or player is invalid at water check",
-            5,
+            4,
           );
           return;
         }
@@ -297,6 +313,38 @@ export class CommanderManager {
         ps.SetCommanderControlRoomPosition(newControlRoom.spawnPos);
       }
     }
+  }
+
+  private static async WaitForCommanderDeployed(
+    commanderPlayer: mod.Player,
+    commanderPlayerId: number,
+    teamId: number,
+    timeoutSeconds: number,
+  ): Promise<boolean> {
+    let waitedSeconds = 0;
+
+    while (waitedSeconds < timeoutSeconds) {
+      if (!mod.IsPlayerValid(commanderPlayer)) return false;
+
+      const ps = Player.Get(commanderPlayer);
+      if (ps === null || !ps.GetIsCommander()) return false;
+
+      if (Teams.GetId(mod.GetTeam(commanderPlayer)) !== teamId) return false;
+
+      if (
+        CommanderManager.GetCommanderPlayerIdForTeamId(teamId) !==
+        commanderPlayerId
+      ) {
+        return false;
+      }
+
+      if (PlayerStateChecks.IsDeployed(commanderPlayer)) return true;
+
+      await mod.Wait(1);
+      waitedSeconds += 1;
+    }
+
+    return false;
   }
 
   public static InitializeGroundCommanderCore(
@@ -517,6 +565,12 @@ export class CommanderManager {
 
     const player = commanderPlayer.playerObject;
 
+    CommanderSFXManager.PlayForPlayer(
+      player,
+      CommanderPlayerSFX.CloseCommanderMenu,
+    );
+    CommanderActionMenuUI.Hide(player, true);
+
     mod.EnableUIInputMode(true, player);
 
     const cameraSession = CommanderCameraManager.GetSessionForPlayer(player);
@@ -543,6 +597,14 @@ export class CommanderManager {
       return;
     }
 
+    const outpostState =
+      CommanderOutpost.GetByTeamId(teamId)?.GetCurrentState();
+
+    const returnStatus =
+      outpostState === OutpostStates.Compromised
+        ? CommanderStatus.OnlineDisrupted
+        : CommanderStatus.Online;
+
     const updatedCommanderPlayer =
       CommanderManager.GetCommanderPlayerForTeamId(teamId);
     let commanderChanged = false;
@@ -567,18 +629,14 @@ export class CommanderManager {
     }
 
     if (commanderChanged) {
-      CommanderManager.SetStatusForTeamId(
-        null,
-        teamId,
-        CommanderStatus.OnlineDisrupted,
-      );
+      CommanderManager.SetStatusForTeamId(null, teamId, returnStatus);
       return;
     }
 
     CommanderManager.SetStatusForTeamId(
       updatedCommanderPlayer?.playerObject ?? null,
       teamId,
-      CommanderStatus.OnlineDisrupted,
+      returnStatus,
     );
 
     if (
@@ -772,7 +830,8 @@ export class CommanderManager {
     if (order === null) return;
     if (order.inProgressAnnounced) return;
 
-    const maxXZDistance = 50;
+    const maxXZDistance =
+      GamemodeConfig.VALUES.commanderOrder.targetRadiusMeters;
 
     const isWithinDistance = V3.IsWithinDistance(
       position,
@@ -800,18 +859,20 @@ export class CommanderManager {
     objectiveLetter: string,
     teamId: number,
     position: V3,
-  ): void {
+  ): boolean {
     const order = CommanderManager.GetCurrentAttackOrderForTeamId(teamId);
     if (order === null) {
-      return;
+      return false;
     }
 
     if (!order.inProgressAnnounced) {
-      return;
+      return false;
     }
 
-    const ticketsAward = 50;
-    const maxXZDistance = 50;
+    const ticketsAward =
+      GamemodeConfig.VALUES.commanderOrder.completedAttackOrderTicketsAward;
+    const maxXZDistance =
+      GamemodeConfig.VALUES.commanderOrder.targetRadiusMeters;
 
     const isWithinDistance = V3.IsWithinDistance(
       position,
@@ -826,7 +887,7 @@ export class CommanderManager {
     );
 
     if (!isWithinDistance) {
-      return;
+      return false;
     }
 
     UINotification.New(
@@ -860,6 +921,8 @@ export class CommanderManager {
       CommanderTeamSFX.OrderCompleted,
       0.7,
     );
+
+    return true;
   }
 
   private static GetOrderKey(teamId: number, type: CommanderOrderType): string {

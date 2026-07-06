@@ -35,7 +35,9 @@ export namespace Logger {
     const tagE = "\n***** BF6 COMMANDER MODE ERROR END *****";
 
     console.log(
-      tagS + `ERROR <${caller}> ${message} | Called ${callerTrace}` + tagE,
+      tagS +
+        `ERROR ${errorNumber} <${caller}> ${message} | Called ${callerTrace}` +
+        tagE,
     );
 
     for (let i = 0; i < 10; i++) {
@@ -44,6 +46,10 @@ export namespace Logger {
       );
       await mod.Wait(0.5);
     }
+
+    mod.SendErrorReport(
+      mod.Message(mod.stringkeys.errorLogger.error, errorNumber),
+    );
 
     mod.SendPortalLogToAdmin();
   }

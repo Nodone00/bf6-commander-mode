@@ -1,16 +1,13 @@
 import { Num, V3, Vector } from "../utils/vector-math";
 import { Player } from "../player/player";
-import { PlayerStates } from "../player/player-helpers";
+import { PlayerStateChecks } from "../player/player-helpers";
 import { Logger } from "../utils/debugger";
 import { Teams } from "../teams/teams";
-import {
-  TEAM_COMMANDER_OUTPOSTS,
-  TEAM_FIXED_CAMERAS,
-  TEAM_HEADQUARTERS,
-} from "../main";
+import { MapConfig } from "../config/map-config";
 import { CommanderManager, CommanderStatus } from "./commander-manager";
-import { CommanderPlayerSFX, CommanderSFX, CommanderSFXManager } from "./sound";
-import { CommanderActionMenuUI, CommanderTargetUI } from "../ui/ui-commander";
+import { CommanderPlayerSFX, CommanderSFXManager } from "./sound";
+import { CommanderTargetUI } from "../ui/ui-commander";
+import { GamemodeConfig } from "../config/gamemode-config";
 
 export class CommanderCameraManager {
   private static readonly rigs: CommanderCameraRig[] = [];
@@ -19,16 +16,35 @@ export class CommanderCameraManager {
     CommanderCameraSession
   >();
 
-  public static Init(cameraObjects: mod.FixedCamera[]): void {
+  public static Init(cameraObjectIds: number[]): void {
     CommanderCameraManager.rigs.length = 0;
     CommanderCameraManager.sessionsByPlayerId.clear();
 
-    for (let i = 0; i < cameraObjects.length; i++) {
+    for (let i = 0; i < cameraObjectIds.length; i++) {
+      const cameraObjectId = cameraObjectIds[i];
+      const cameraObject = mod.GetFixedCamera(cameraObjectId);
+      if (!mod.IsValid(cameraObject)) {
+        Logger.NewError(
+          "CommanderCameraManager.Init",
+          `Failed to get fixed camera for Godot object ID ${cameraObjectId}. Ensure one FixedCamera per team is placed in Godot and their Ids are correctly set in MapConfig.TEAM_FIXED_CAMERAS.`,
+          2.2,
+        );
+        continue;
+      }
+
+      if (
+        CommanderCameraManager.rigs.some((rig) => rig.id === cameraObjectId)
+      ) {
+        Logger.NewError(
+          "CommanderCameraManager.Init",
+          `Duplicate fixed camera Godot object ID ${cameraObjectId} found in MapConfig.TEAM_FIXED_CAMERAS. Ensure each team has a unique FixedCamera.`,
+          2.21,
+        );
+        continue;
+      }
+
       CommanderCameraManager.rigs.push(
-        new CommanderCameraRig(
-          mod.GetObjId(cameraObjects[i]),
-          cameraObjects[i],
-        ),
+        new CommanderCameraRig(mod.GetObjId(cameraObject), cameraObject),
       );
     }
   }
@@ -48,7 +64,7 @@ export class CommanderCameraManager {
     const rig = CommanderCameraManager.GetRigForTeam(teamId);
     if (rig === null) return;
 
-    const session = new CommanderCameraSession(player, rig, () => {
+    const session = new CommanderCameraSession(player, playerId, rig, () => {
       CommanderCameraManager.sessionsByPlayerId.delete(playerId);
       rig.Release();
     });
@@ -69,6 +85,13 @@ export class CommanderCameraManager {
     session.Stop();
   }
 
+  public static StopForPlayerId(playerId: number): void {
+    const session = CommanderCameraManager.sessionsByPlayerId.get(playerId);
+    if (session === undefined) return;
+
+    session.Stop();
+  }
+
   public static StopAll(): void {
     for (const session of CommanderCameraManager.sessionsByPlayerId.values()) {
       session.Stop();
@@ -83,7 +106,9 @@ export class CommanderCameraManager {
 
   private static GetRigForTeam(teamId: number): CommanderCameraRig | null {
     const fixedCameraConfig =
-      TEAM_FIXED_CAMERAS[teamId as keyof typeof TEAM_FIXED_CAMERAS];
+      MapConfig.TEAM_FIXED_CAMERAS[
+        teamId as keyof typeof MapConfig.TEAM_FIXED_CAMERAS
+      ];
 
     if (!fixedCameraConfig) {
       return null;
@@ -128,14 +153,10 @@ export class CommanderCameraManager {
     player: mod.Player,
     distance: number,
   ): V3 | null {
-    const cameraPosition =
-      CommanderCameraManager.GetCameraPositionForPlayer(player);
-
-    if (cameraPosition === null) return null;
-
     const session = CommanderCameraManager.GetSessionForPlayer(player);
     if (session === null) return null;
 
+    const cameraPosition = session.GetCameraPosition();
     const forward = V3.ForwardFromYaw(session.GetCameraYaw());
 
     return V3.Add(cameraPosition, V3.Scale(forward, distance));
@@ -208,8 +229,10 @@ export class CommanderCameraSession {
 
   private cameraInitialized = false;
 
-  private static deltaTime = 0.0333; // 30 Hz
-  private baseSpeed = 30;
+  private static deltaTime =
+    GamemodeConfig.VALUES.commanderCamera.updateRateSeconds;
+  private baseSpeed =
+    GamemodeConfig.VALUES.commanderCamera.moveSpeedByZoomLevel.none;
 
   private currentPosition: V3 = V3.Zero();
   private currentYaw = 0;
@@ -219,9 +242,11 @@ export class CommanderCameraSession {
   //private lastRenderedPitch = 0;
   private lastRenderedYaw = 0;
 
-  private static readonly viewRotationEnabled = false;
+  private static readonly viewRotationEnabled =
+    GamemodeConfig.VALUES.commanderCamera.viewRotation.enabled;
 
-  private static readonly viewRotationDurationSeconds = 0.2;
+  private static readonly viewRotationDurationSeconds =
+    GamemodeConfig.VALUES.commanderCamera.viewRotation.durationSeconds;
 
   private viewRotationActive = false;
   private viewRotationElapsedSeconds = 0;
@@ -229,26 +254,39 @@ export class CommanderCameraSession {
   private viewRotationStartYaw = 0;
   private viewRotationTargetYaw = 0;
 
-  public static readonly lockedPitch = Num.DegToRad(70);
+  public static readonly lockedPitch = Num.DegToRad(
+    GamemodeConfig.VALUES.commanderCamera.lockedPitchDegrees,
+  );
 
   private static readonly zoomHeightsByLevel: Record<CameraZoomLevel, number> =
     {
-      [CameraZoomLevel.None]: 200,
-      [CameraZoomLevel.Initializing]: 200,
-      [CameraZoomLevel.Close]: 120,
-      [CameraZoomLevel.Normal]: 200,
-      [CameraZoomLevel.Far]: 600,
+      [CameraZoomLevel.None]:
+        GamemodeConfig.VALUES.commanderCamera.zoomHeights.none,
+      [CameraZoomLevel.Initializing]:
+        GamemodeConfig.VALUES.commanderCamera.zoomHeights.initializing,
+      [CameraZoomLevel.Close]:
+        GamemodeConfig.VALUES.commanderCamera.zoomHeights.close,
+      [CameraZoomLevel.Normal]:
+        GamemodeConfig.VALUES.commanderCamera.zoomHeights.normal,
+      [CameraZoomLevel.Far]:
+        GamemodeConfig.VALUES.commanderCamera.zoomHeights.far,
     };
 
   private static readonly zoomSpeedsByLevel: Record<CameraZoomLevel, number> = {
-    [CameraZoomLevel.None]: 30,
-    [CameraZoomLevel.Initializing]: 30,
-    [CameraZoomLevel.Close]: 20,
-    [CameraZoomLevel.Normal]: 30,
-    [CameraZoomLevel.Far]: 80,
+    [CameraZoomLevel.None]:
+      GamemodeConfig.VALUES.commanderCamera.moveSpeedByZoomLevel.none,
+    [CameraZoomLevel.Initializing]:
+      GamemodeConfig.VALUES.commanderCamera.moveSpeedByZoomLevel.initializing,
+    [CameraZoomLevel.Close]:
+      GamemodeConfig.VALUES.commanderCamera.moveSpeedByZoomLevel.close,
+    [CameraZoomLevel.Normal]:
+      GamemodeConfig.VALUES.commanderCamera.moveSpeedByZoomLevel.normal,
+    [CameraZoomLevel.Far]:
+      GamemodeConfig.VALUES.commanderCamera.moveSpeedByZoomLevel.far,
   };
 
-  private static readonly zoomTransitionDurationSeconds = 0.75;
+  private static readonly zoomTransitionDurationSeconds =
+    GamemodeConfig.VALUES.commanderCamera.zoomTransitionDurationSeconds;
 
   private zoomStartHeight = 0;
   private zoomTargetHeight = 0;
@@ -262,6 +300,7 @@ export class CommanderCameraSession {
 
   public constructor(
     private readonly player: mod.Player,
+    private readonly playerId: number,
     private readonly rig: CommanderCameraRig,
     private readonly onStopped: () => void,
   ) {}
@@ -330,6 +369,15 @@ export class CommanderCameraSession {
     this.loopVersion++;
   }
 
+  private CanContinue(version: number): boolean {
+    return (
+      this.running &&
+      this.loopVersion === version &&
+      mod.IsPlayerValid(this.player) &&
+      Player.Get(this.player) !== null
+    );
+  }
+
   public GetCameraPosition(): V3 {
     return this.currentPosition;
   }
@@ -375,10 +423,10 @@ export class CommanderCameraSession {
     const teamId = Teams.GetId(mod.GetTeam(this.player));
 
     if (teamId === Teams.Team2Id) {
-      return TEAM_HEADQUARTERS[Teams.Team2Id].position.y;
+      return MapConfig.TEAM_HEADQUARTERS[Teams.Team2Id].position.y;
     }
 
-    return TEAM_HEADQUARTERS[Teams.Team1Id].position.y;
+    return MapConfig.TEAM_HEADQUARTERS[Teams.Team1Id].position.y;
   }
 
   private GetLookTargetOnBasePlane(): V3 {
@@ -453,13 +501,13 @@ export class CommanderCameraSession {
     try {
       const teamId = Teams.GetId(mod.GetTeam(this.player));
 
-      const baseOutpost = TEAM_COMMANDER_OUTPOSTS[Teams.Team1Id];
+      const baseOutpost = MapConfig.TEAM_COMMANDER_OUTPOSTS[Teams.Team1Id];
       const baseY = Vector.ToV3(baseOutpost.interactPointPosition).y;
 
       const teamOutpost =
         teamId === Teams.Team2Id
-          ? TEAM_COMMANDER_OUTPOSTS[Teams.Team2Id]
-          : TEAM_COMMANDER_OUTPOSTS[Teams.Team1Id];
+          ? MapConfig.TEAM_COMMANDER_OUTPOSTS[Teams.Team2Id]
+          : MapConfig.TEAM_COMMANDER_OUTPOSTS[Teams.Team1Id];
 
       const outpostLookTarget = Vector.ToV3(teamOutpost.interactPointPosition);
 
@@ -477,7 +525,7 @@ export class CommanderCameraSession {
       this.zoomElapsedSeconds = 0;
       this.zoomTransitionActive = false;
 
-      const playerStateSnapshot = PlayerStates.GetStateSnapshot(
+      const PlayerStateChecksnapshot = PlayerStateChecks.GetStateSnapshot(
         this.player,
         {
           position: true,
@@ -487,7 +535,7 @@ export class CommanderCameraSession {
         },
       );
 
-      if (!playerStateSnapshot || !playerStateSnapshot.V3Position) {
+      if (!PlayerStateChecksnapshot || !PlayerStateChecksnapshot.V3Position) {
         Logger.NewEvent(
           "CommanderCameraSession.RunLoop_FixedDown",
           `Failed to get initial player state snapshot for player ${Player.GetId(this.player)}`,
@@ -524,10 +572,14 @@ export class CommanderCameraSession {
 
       await mod.Wait(0.1);
 
-      mod.SetCameraTypeForPlayer(this.player, mod.Cameras.Fixed, this.rig.id);
-      //mod.UndeployPlayer(player);
+      if (!this.CanContinue(version)) {
+        return;
+      }
 
-      const initializeDurationSeconds = 10;
+      mod.SetCameraTypeForPlayer(this.player, mod.Cameras.Fixed, this.rig.id);
+
+      const initializeDurationSeconds =
+        GamemodeConfig.VALUES.commanderCamera.initializationDurationSeconds;
       let initializeElapsedSeconds = 0;
       let cameraInitialized = false;
 
@@ -541,12 +593,12 @@ export class CommanderCameraSession {
         CameraZoomLevel.Initializing,
       );
 
-      while (
-        !cameraInitialized &&
-        this.running &&
-        this.loopVersion === version
-      ) {
+      while (!cameraInitialized && this.CanContinue(version)) {
         await mod.Wait(CommanderCameraSession.deltaTime);
+
+        if (!this.CanContinue(version)) {
+          return;
+        }
 
         initializeElapsedSeconds += CommanderCameraSession.deltaTime;
 
@@ -580,7 +632,7 @@ export class CommanderCameraSession {
         }
       }
 
-      if (!mod.IsPlayerValid(this.player)) {
+      if (!cameraInitialized || !this.CanContinue(version)) {
         return;
       }
 
@@ -626,18 +678,23 @@ export class CommanderCameraSession {
       //this.lastRenderedPitch = this.lockedPitch;
       this.lastRenderedYaw = this.currentYaw;
 
-      const teleportIntervalIterations = 100;
+      const teleportIntervalIterations =
+        GamemodeConfig.VALUES.commanderCamera.playerTeleportIntervalIterations;
       let iterationsUntilTeleport = teleportIntervalIterations;
 
-      while (this.running && this.loopVersion === version) {
+      while (this.CanContinue(version)) {
         await mod.Wait(CommanderCameraSession.deltaTime);
+
+        if (!this.CanContinue(version)) {
+          break;
+        }
 
         const ps = Player.Get(this.player);
         if (!ps) {
           break;
         }
 
-        const snapshot = PlayerStates.GetStateSnapshot(
+        const snapshot = PlayerStateChecks.GetStateSnapshot(
           this.player,
           {
             linearVelocity: true,
@@ -866,7 +923,10 @@ export class CommanderCameraSession {
       this.running = false;
       this.cameraInitialized = false;
 
-      CommanderTargetUI.Get(this.player)?.setUIZoomMode(this.zoomLevel);
+      if (mod.IsPlayerValid(this.player)) {
+        CommanderTargetUI.Get(this.player)?.setUIZoomMode(this.zoomLevel);
+      }
+
       this.onStopped();
     }
   }
@@ -882,7 +942,7 @@ export class CommanderCameraSession {
     const dy = pos.y - this.lastRenderedPosition.y;
     const dz = pos.z - this.lastRenderedPosition.z;
 
-    if (dx * dx + dy * dy + dz * dz > 0.0001) return true;
+    if (dx * dx + dy * dy + dz * dz > 0.001) return true;
     //if (Math.abs(pitch - this.lastRenderedPitch) > 0.0001) return true;
     if (Math.abs(yaw - this.lastRenderedYaw) > 0.0001) return true;
 

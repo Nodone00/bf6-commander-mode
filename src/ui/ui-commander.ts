@@ -1,7 +1,7 @@
 import { UI } from "./ui";
 import { UITheme } from "./ui-theme";
 import { Player } from "../player/player";
-import { Teams, TeamsManager } from "../teams/teams";
+import { Teams } from "../teams/teams";
 import { Logger } from "../utils/debugger";
 import {
   CommanderTargetStatus,
@@ -11,17 +11,10 @@ import {
   CommanderActionRegistry,
   CommanderTargeting,
 } from "../commander/action";
-import {
-  CommanderPlayerSFX,
-  CommanderSFX,
-  CommanderSFXManager,
-} from "../commander/sound";
-import {
-  CommanderManager,
-  CommanderStatus,
-} from "../commander/commander-manager";
+import { CommanderPlayerSFX, CommanderSFXManager } from "../commander/sound";
+import { CommanderStatus } from "../commander/commander-manager";
 import { CameraZoomLevel } from "../commander/camera";
-import { DEBUG_CONFIG } from "../main";
+import { DebugConfig } from "../config/debug-config";
 import { CommanderOrders } from "../commander/orders";
 import { CommanderOrderType } from "../commander/commander-manager";
 
@@ -364,7 +357,7 @@ export class CommanderActionMenuUI {
       Logger.NewError(
         "CommanderActionMenuUI.UseAction",
         `Invalid action ID: ${actionId}`,
-        3,
+        22,
       );
       return;
     }
@@ -381,7 +374,7 @@ export class CommanderActionMenuUI {
 
     void CommanderActionMenuUI.Hide(player);
 
-    if (DEBUG_CONFIG.commanderSpawnMode === "camera") {
+    if (DebugConfig.DEFAULTS.commanderSpawnMode === "camera") {
       CommanderTargetUI.ShowOrCreate(player);
     }
 
@@ -390,7 +383,7 @@ export class CommanderActionMenuUI {
     const didUse = await action.use(ctx);
     if (!didUse) return;
 
-    if (DEBUG_CONFIG.commanderSpawnMode !== "ground") {
+    if (DebugConfig.DEFAULTS.commanderSpawnMode !== "ground") {
       CommanderTargetUI.StartCooldown(player, actionId);
     }
   }
@@ -2726,7 +2719,7 @@ export class CommanderTargetUI {
 
     switch (zoomLevel) {
       case CameraZoomLevel.None:
-        if (DEBUG_CONFIG.commanderSpawnMode === "ground") {
+        if (DebugConfig.DEFAULTS.commanderSpawnMode === "ground") {
           ps.SetCommanderMenuDisabled(false);
         } else {
           ps.SetCommanderMenuDisabled(true);

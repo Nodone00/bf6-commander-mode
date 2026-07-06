@@ -1,10 +1,10 @@
-import { PlayerStates } from "../player/player-helpers";
+import { PlayerStateChecks } from "../player/player-helpers";
 import { Teams } from "../teams/teams";
 import { UITheme } from "../ui/ui-theme";
 import { WorldIcons } from "../ui/worldicons";
 import { Logger } from "../utils/debugger";
 import { V3, Vector } from "../utils/vector-math";
-import { VehicleManager } from "../vehicle/vehicle";
+import { VehicleManager } from "../vehicle/vehicles-manager";
 import { VFX } from "../vfx/vfx-spawner";
 import {
   CommanderAction,
@@ -13,6 +13,8 @@ import {
   CommanderActionKind,
   CommanderActionRegistry,
 } from "./action";
+import { GamemodeConfig } from "../config/gamemode-config";
+import { VOEvents } from "../sound/vo-manager";
 
 export class SupplyDropAction extends CommanderAction {
   public constructor() {
@@ -20,10 +22,15 @@ export class SupplyDropAction extends CommanderAction {
       id: CommanderActionId.SupplyDrop,
       name: "Supply Drop",
       kind: CommanderActionKind.Supply,
-      startupCooldownSeconds: 10,
-      cooldownSeconds: 45,
-      castTimeSeconds: 1,
-      maxCharges: 1,
+      startupCooldownSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.supplyDrop
+          .startupCooldownSeconds,
+      cooldownSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.supplyDrop.cooldownSeconds,
+      castTimeSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.supplyDrop.castTimeSeconds,
+      maxCharges:
+        GamemodeConfig.VALUES.commanderAbilities.supplyDrop.maxCharges,
     });
   }
 
@@ -45,9 +52,11 @@ export class SupplyDropAction extends CommanderAction {
       Vector.Zero(),
     );
 
-    const durationSeconds = 30;
-    const radius = 5;
-    const healPerTick = 10;
+    const durationSeconds =
+      GamemodeConfig.VALUES.commanderAbilities.supplyDrop.durationSeconds;
+    const radius = GamemodeConfig.VALUES.commanderAbilities.supplyDrop.radius;
+    const healPerTick =
+      GamemodeConfig.VALUES.commanderAbilities.supplyDrop.healPerTick;
 
     const ammoWorldIcon = WorldIcons.New(V3.ToVector(targetPos), {
       text: mod.Message(mod.stringkeys.commanderActionWorldicons.supplyCrate),
@@ -99,10 +108,13 @@ export class UAVAction extends CommanderAction {
       id: CommanderActionId.UAV,
       name: "UAV",
       kind: CommanderActionKind.Supply,
-      cooldownSeconds: 60, // 90
-      startupCooldownSeconds: 10,
-      castTimeSeconds: 1,
-      maxCharges: 1,
+      cooldownSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.uav.cooldownSeconds,
+      startupCooldownSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.uav.startupCooldownSeconds,
+      castTimeSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.uav.castTimeSeconds,
+      maxCharges: GamemodeConfig.VALUES.commanderAbilities.uav.maxCharges,
     });
   }
 
@@ -118,12 +130,19 @@ export class UAVAction extends CommanderAction {
   protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
     const targetPos = ctx.targetPos;
 
-    const durationSeconds = 15;
-    const maxSpotDurationSeconds = 2;
-    const spotUpdateRateSeconds = 4;
-    const radius = 30;
+    const durationSeconds =
+      GamemodeConfig.VALUES.commanderAbilities.uav.durationSeconds;
+    const maxSpotDurationSeconds =
+      GamemodeConfig.VALUES.commanderAbilities.uav.maxSpotDurationSeconds;
+    const spotUpdateRateSeconds =
+      GamemodeConfig.VALUES.commanderAbilities.uav.spotUpdateRateSeconds;
+    const radius = GamemodeConfig.VALUES.commanderAbilities.uav.radius;
 
-    const iconSpawnPos = V3.Create(targetPos.x, targetPos.y + 25, targetPos.z);
+    const iconSpawnPos = V3.Create(
+      targetPos.x,
+      targetPos.y + GamemodeConfig.VALUES.commanderAbilities.uav.iconYOffset,
+      targetPos.z,
+    );
 
     VFX.Spawn(
       mod.RuntimeSpawn_Common.FX_AmbWar_UAV_Circling,
@@ -211,10 +230,15 @@ export class InfantryScan extends CommanderAction {
       id: CommanderActionId.InfantryScan,
       name: "Infantry Scan",
       kind: CommanderActionKind.Supply,
-      cooldownSeconds: 60,
-      startupCooldownSeconds: 30,
-      castTimeSeconds: 1,
-      maxCharges: 1,
+      cooldownSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.infantryScan.cooldownSeconds,
+      startupCooldownSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.infantryScan
+          .startupCooldownSeconds,
+      castTimeSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.infantryScan.castTimeSeconds,
+      maxCharges:
+        GamemodeConfig.VALUES.commanderAbilities.infantryScan.maxCharges,
     });
   }
 
@@ -228,7 +252,8 @@ export class InfantryScan extends CommanderAction {
   }
 
   protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
-    const spotDurationSeconds = 2;
+    const spotDurationSeconds =
+      GamemodeConfig.VALUES.commanderAbilities.infantryScan.spotDurationSeconds;
 
     ForEachEnemyPlayer(ctx.teamId, (player) => {
       mod.SpotTarget(
@@ -247,10 +272,17 @@ export class VehicleDropTankAction extends CommanderAction {
       id: CommanderActionId.VehicleDropTank,
       name: "Vehicle Drop (Tank)",
       kind: CommanderActionKind.Supply,
-      cooldownSeconds: 300,
-      startupCooldownSeconds: 180,
-      castTimeSeconds: 1,
-      maxCharges: 1,
+      cooldownSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.vehicleDropTank
+          .cooldownSeconds,
+      startupCooldownSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.vehicleDropTank
+          .startupCooldownSeconds,
+      castTimeSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.vehicleDropTank
+          .castTimeSeconds,
+      maxCharges:
+        GamemodeConfig.VALUES.commanderAbilities.vehicleDropTank.maxCharges,
     });
   }
 
@@ -266,8 +298,11 @@ export class VehicleDropTankAction extends CommanderAction {
   protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
     const targetPos = ctx.targetPos;
 
-    const rangeIndicatorDurationSeconds = 5;
-    const spawnPosYOffset = 10;
+    const rangeIndicatorDurationSeconds =
+      GamemodeConfig.VALUES.commanderAbilities.vehicleDropTank
+        .rangeIndicatorDurationSeconds;
+    const spawnPosYOffset =
+      GamemodeConfig.VALUES.commanderAbilities.vehicleDropTank.spawnPosYOffset;
 
     const vehicles = [
       mod.VehicleList.Abrams,
@@ -301,6 +336,8 @@ export class VehicleDropTankAction extends CommanderAction {
         duration: rangeIndicatorDurationSeconds,
       },
     );
+
+    VOEvents.TankSpawned(ctx.teamId);
 
     await mod.Wait(rangeIndicatorDurationSeconds);
 
@@ -368,10 +405,18 @@ export class VehicleDropHeavyTransportAction extends CommanderAction {
       id: CommanderActionId.VehicleDropHeavyTransport,
       name: "Vehicle Drop (Heavy Transport)",
       kind: CommanderActionKind.Supply,
-      cooldownSeconds: 120,
-      startupCooldownSeconds: 30,
-      castTimeSeconds: 1,
-      maxCharges: 1,
+      cooldownSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.vehicleDropHeavyTransport
+          .cooldownSeconds,
+      startupCooldownSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.vehicleDropHeavyTransport
+          .startupCooldownSeconds,
+      castTimeSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.vehicleDropHeavyTransport
+          .castTimeSeconds,
+      maxCharges:
+        GamemodeConfig.VALUES.commanderAbilities.vehicleDropHeavyTransport
+          .maxCharges,
     });
   }
 
@@ -387,8 +432,12 @@ export class VehicleDropHeavyTransportAction extends CommanderAction {
   protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
     const targetPos = ctx.targetPos;
 
-    const rangeIndicatorDurationSeconds = 5;
-    const spawnPosYOffset = 10;
+    const rangeIndicatorDurationSeconds =
+      GamemodeConfig.VALUES.commanderAbilities.vehicleDropHeavyTransport
+        .rangeIndicatorDurationSeconds;
+    const spawnPosYOffset =
+      GamemodeConfig.VALUES.commanderAbilities.vehicleDropHeavyTransport
+        .spawnPosYOffset;
 
     const vehicles = [mod.VehicleList.Marauder, mod.VehicleList.Marauder_Pax];
     const randomVehicle = vehicles[Math.floor(Math.random() * vehicles.length)];
@@ -558,7 +607,7 @@ function ForEachTeamPlayerInRadius(
     if (!mod.IsPlayerValid(player)) continue;
     if (Teams.GetId(mod.GetTeam(player)) !== teamId) continue;
 
-    const playerSnapshot = PlayerStates.GetStateSnapshot(
+    const playerSnapshot = PlayerStateChecks.GetStateSnapshot(
       player,
       { isAlive: true, isManDown: true, position: true },
       { requireDeployed: true },
@@ -590,7 +639,7 @@ function ForEachEnemyPlayerInRadius(
     if (!mod.IsPlayerValid(player)) continue;
     if (Teams.GetId(mod.GetTeam(player)) === teamId) continue;
 
-    const playerSnapshot = PlayerStates.GetStateSnapshot(
+    const playerSnapshot = PlayerStateChecks.GetStateSnapshot(
       player,
       { isAlive: true, isManDown: true, position: true },
       { requireDeployed: true },
@@ -625,7 +674,7 @@ function ForEachEnemyPlayer(
     if (!mod.IsPlayerValid(player)) continue;
     if (Teams.GetId(mod.GetTeam(player)) === teamId) continue;
 
-    const playerSnapshot = PlayerStates.GetStateSnapshot(
+    const playerSnapshot = PlayerStateChecks.GetStateSnapshot(
       player,
       { isAlive: true, isManDown: true },
       { requireDeployed: true },

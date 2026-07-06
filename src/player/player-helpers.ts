@@ -1,10 +1,9 @@
 import { V3, Vector } from "../utils/vector-math";
 import { Player } from "../player/player";
-import { VFX } from "../vfx/vfx-spawner";
-import { DEBUG_CONFIG } from "../main";
+import { DebugConfig } from "../config/debug-config";
 
-export namespace PlayerStates {
-  export type PlayerStateSnapshotRequest = {
+export namespace PlayerStateChecks {
+  export type PlayerStateChecksnapshotRequest = {
     isAI?: true;
     isAlive?: true;
     isDead?: true;
@@ -26,17 +25,17 @@ export namespace PlayerStates {
     linearVelocity?: true;
   };
 
-  export type PlayerStateSnapshotOptions = {
+  export type PlayerStateChecksnapshotOptions = {
     requireDeployed?: boolean;
   };
 
-  type PlayerStateSnapshotBase = {
+  type PlayerStateCheckSnapshotBase = {
     player: mod.Player;
     playerId: number;
   };
 
-  type RequestedSnapshot<T extends PlayerStateSnapshotRequest> =
-    PlayerStateSnapshotBase &
+  type RequestedSnapshot<T extends PlayerStateChecksnapshotRequest> =
+    PlayerStateCheckSnapshotBase &
       (T["isAI"] extends true ? { isAI: boolean } : unknown) &
       (T["isAlive"] extends true ? { isAlive: boolean } : unknown) &
       (T["isDead"] extends true ? { isDead: boolean } : unknown) &
@@ -82,15 +81,15 @@ export namespace PlayerStates {
    * @param request specifies which states to include in the snapshot. Includes: isAI, isAlive, isDead, isManDown, isDeployed, isInWater, isJumping, isCrouching, isSprinting, isProne, isFiring, isAiming, isInteracting, position, eyePosition, facingDirection, linearVelocity
    * @param options specify additional options for the snapshot. Options include: requireDeployed (if true, will return null if the player is not deployed)
    */
-  export function GetStateSnapshot<T extends PlayerStateSnapshotRequest>(
+  export function GetStateSnapshot<T extends PlayerStateChecksnapshotRequest>(
     player: mod.Player,
     request: T,
-    options: PlayerStateSnapshotOptions = {},
+    options: PlayerStateChecksnapshotOptions = {},
   ): RequestedSnapshot<T> | null {
     const playerId = Player.GetId(player);
     if (playerId === null) return null;
 
-    const snapshot: PlayerStateSnapshotBase & Record<string, unknown> = {
+    const snapshot: PlayerStateCheckSnapshotBase & Record<string, unknown> = {
       player,
       playerId,
     };
@@ -108,7 +107,12 @@ export namespace PlayerStates {
       );
     }
 
-    if (request.isAlive === true || needsDeployedCheck) {
+    const needsAliveCheck =
+      request.isAlive === true ||
+      request.isManDown === true ||
+      needsDeployedCheck;
+
+    if (needsAliveCheck) {
       isAlive = mod.GetSoldierState(player, mod.SoldierStateBool.IsAlive);
 
       if (request.isAlive === true) {
@@ -117,7 +121,7 @@ export namespace PlayerStates {
     }
 
     if (
-      snapshot.isAlive &&
+      isAlive === true &&
       (request.isManDown === true || needsDeployedCheck)
     ) {
       isManDown = mod.GetSoldierState(player, mod.SoldierStateBool.IsManDown);
@@ -126,7 +130,11 @@ export namespace PlayerStates {
         snapshot.isManDown = isManDown;
       }
     } else if (request.isManDown === true || needsDeployedCheck) {
-      snapshot.isManDown = false;
+      isManDown = false;
+
+      if (request.isManDown === true) {
+        snapshot.isManDown = false;
+      }
     }
 
     if (needsDeployedCheck) {
@@ -382,7 +390,7 @@ export namespace PlayerStates {
   }
 
   export function RemoveAllEquipment(player: mod.Player): void {
-    if (!PlayerStates.IsDeployed(player)) return;
+    if (!PlayerStateChecks.IsDeployed(player)) return;
 
     mod.RemoveEquipment(player, mod.InventorySlots.PrimaryWeapon);
     mod.RemoveEquipment(player, mod.InventorySlots.SecondaryWeapon);
@@ -395,10 +403,13 @@ export namespace PlayerStates {
   }
 
   export async function GivePortalGadget(player: mod.Player): Promise<void> {
-    if (!PlayerStates.IsDeployed(player)) return;
+    if (!PlayerStateChecks.IsDeployed(player)) return;
 
-    if (DEBUG_CONFIG.commanderSpawnMode === "camera") {
-      PlayerStates.RemoveAllEquipment(player);
+    const playerId = Player.GetId(player);
+    if (playerId === null) return;
+
+    if (DebugConfig.DEFAULTS.commanderSpawnMode === "camera") {
+      PlayerStateChecks.RemoveAllEquipment(player);
     }
 
     mod.AddEquipment(
@@ -407,20 +418,21 @@ export namespace PlayerStates {
       mod.InventorySlots.GadgetOne,
     );
 
-    /*mod.AddEquipment(
-      player,
-      mod.Gadgets.Mask_NVG,
-      mod.InventorySlots.ClassGadget,
-    );*/
-
     await mod.Wait(0.1);
 
-    // mod.EnableScreenEffect(player, mod.ScreenEffects.Night, true);
+    if (
+      !mod.IsPlayerValid(player) ||
+      Player.GetId(player) !== playerId ||
+      !PlayerStateChecks.IsDeployed(player)
+    ) {
+      return;
+    }
+
     mod.ForceSwitchInventory(player, mod.InventorySlots.GadgetOne);
   }
 
   export function RemovePortalGadget(player: mod.Player): void {
-    if (!PlayerStates.IsDeployed(player)) return;
+    if (!PlayerStateChecks.IsDeployed(player)) return;
     mod.RemoveEquipment(player, mod.Gadgets.Misc_PortalGadget);
     mod.RemoveEquipment(player, mod.Gadgets.Mask_NVG);
     mod.EnableScreenEffect(player, mod.ScreenEffects.Night, false);

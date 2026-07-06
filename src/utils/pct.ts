@@ -1681,6 +1681,8 @@ export namespace PCT {
    * Private State
    *************************/
 
+  let _isInitialized: boolean = false;
+
   let _fixedCameraId: number;
   let _directorPasscode: string;
   //let _showPlayerNametags: boolean; // mod.AddUIIcon appears to be bugged
@@ -1824,12 +1826,12 @@ export namespace PCT {
    * @param showPlayerNametags - DISABLED as mod.AddUIIcon appears to be bugged *** Whether to show player nametags. Team 3 of 1 player is required for nametags to show.
    * @param defaultConfig - Optional default configuration for the PCT module.
    */
-  export function Initialize(
+  export async function Initialize(
     fixedCameraId: number,
     directorPasscode: string,
     //showPlayerNametags: boolean,
     defaultConfig?: Partial<Config>,
-  ): void {
+  ): Promise<void> {
     if (_config) {
       return;
     }
@@ -1840,11 +1842,21 @@ export namespace PCT {
       defaultConfig,
     );
 
-    SpawnDirectorControlRoom();
+    await SpawnDirectorControlRoom();
+
+    SetIsInitialized(true);
   }
 
   export function IsPlayerDirector(player: mod.Player): boolean {
     return Player.GetIsDirector(player);
+  }
+
+  export function SetIsInitialized(value: boolean): void {
+    _isInitialized = value;
+  }
+
+  export function GetIsInitialized(): boolean {
+    return _isInitialized;
   }
 
   /************************
@@ -7900,10 +7912,13 @@ export namespace PCT {
     eventUIWidget: mod.UIWidget,
     eventUIButtonEvent: mod.UIButtonEvent,
   ): Promise<void> {
+    if (!PCT.GetIsInitialized()) return;
+
     await PCT_UI.OnButtonClick(player, eventUIWidget, eventUIButtonEvent);
   }
 
   export async function PCTOnPlayerDeployed(player: mod.Player): Promise<void> {
+    if (!PCT.GetIsInitialized()) return;
     if (!mod.IsPlayerValid(player)) return;
 
     const dirPlayer = Player.GetDirectorPlayerObject();
@@ -7977,6 +7992,7 @@ export namespace PCT {
   }
 
   export function OnPlayerUndeploy(player: mod.Player): void {
+    if (!PCT.GetIsInitialized()) return;
     if (!mod.IsPlayerValid(player)) return;
 
     // mod.AddUIIcon appears to be bugged
@@ -7989,6 +8005,8 @@ export namespace PCT {
     player: mod.Player,
     interactPoint: mod.InteractPoint,
   ): Promise<void> {
+    if (!PCT.GetIsInitialized()) return;
+
     const ipId = mod.GetObjId(interactPoint);
     const ps = Player.Get(player);
 
@@ -8023,6 +8041,8 @@ export namespace PCT {
   }
 
   export async function PCTOnPlayerLeaveGame(pid: number): Promise<void> {
+    if (!PCT.GetIsInitialized()) return;
+
     const ps = Player.GetById(pid);
     if (!ps) return;
 
@@ -8085,26 +8105,36 @@ export namespace PCT {
     eventPoint: mod.Vector,
     eventNormal: mod.Vector,
   ): void {
+    if (!PCT.GetIsInitialized()) return;
+
     FreeCamCollision.OnHit(eventPlayer, eventPoint, eventNormal);
   }
 
   export function PCTOnRayCastMissed(eventPlayer: mod.Player): void {
+    if (!PCT.GetIsInitialized()) return;
+
     FreeCamCollision.OnMissed(eventPlayer);
   }
 
   export function PCTOnPortalGadgetAimStart(player: mod.Player): void {
+    if (!PCT.GetIsInitialized()) return;
+
     const ps = Player.GetOrCreate(player);
     if (!ps?.directorState) return;
     ps.directorState.actionState.isAimingPortalGadget = true;
   }
 
   export function PCTOnPortalGadgetAimStop(player: mod.Player): void {
+    if (!PCT.GetIsInitialized()) return;
+
     const ps = Player.GetOrCreate(player);
     if (!ps?.directorState) return;
     ps.directorState.actionState.isAimingPortalGadget = false;
   }
 
   export function PCTOnPortalGadgetFireStart(player: mod.Player): void {
+    if (!PCT.GetIsInitialized()) return;
+
     const ps = Player.GetOrCreate(player);
     if (!ps?.directorState) return;
     ps.directorState.actionState.isFiringPortalGadget = true;
@@ -8123,6 +8153,8 @@ export namespace PCT {
   }
 
   export function PCTOnPortalGadgetFireStop(player: mod.Player): void {
+    if (!PCT.GetIsInitialized()) return;
+
     const ps = Player.GetOrCreate(player);
     if (!ps?.directorState) return;
     ps.directorState.actionState.isFiringPortalGadget = false;
@@ -8132,6 +8164,8 @@ export namespace PCT {
     player: mod.Player,
     state: boolean,
   ): void {
+    if (!PCT.GetIsInitialized()) return;
+
     const ps = Player.GetOrCreate(player);
     if (!ps?.directorState) return;
     ps.directorState.actionState.isPortalLaserActive = state;

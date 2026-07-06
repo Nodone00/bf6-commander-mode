@@ -1,4 +1,4 @@
-import { PlayerStates } from "../player/player-helpers";
+import { PlayerStateChecks } from "../player/player-helpers";
 import { Teams } from "../teams/teams";
 import { UITheme } from "../ui/ui-theme";
 import { WorldIcons } from "../ui/worldicons";
@@ -7,8 +7,9 @@ import { V3, Vector } from "../utils/vector-math";
 import { CommanderSFX, CommanderSFXManager } from "./sound";
 import { OutpostInteractionProgressUI } from "../ui/ui-commander-outpost";
 import { CommanderStatus, CommanderManager } from "./commander-manager";
-import { SetCommanderSpawnMode } from "../main";
+import { DebugConfig } from "../config/debug-config";
 import { Player } from "../player/player";
+import { GamemodeConfig } from "../config/gamemode-config";
 
 export enum OutpostStates {
   Offline,
@@ -26,10 +27,12 @@ export class CommanderOutpost {
   private static instances: { [teamId: number]: CommanderOutpost } = {};
 
   private static readonly stateTransitionDefaultProgress = 0;
-  private static readonly stateTransitionEstablishingDuration = 14;
-  private static readonly stateTransitionDisruptingDuration = 14;
-
-  private static readonly signalLostDuration = 12;
+  private static readonly stateTransitionEstablishingDuration =
+    GamemodeConfig.VALUES.commanderOutpost.signalEstablishmentDuration;
+  private static readonly stateTransitionDisruptingDuration =
+    GamemodeConfig.VALUES.commanderOutpost.signalDisruptionDuration;
+  private static readonly signalLostDuration =
+    GamemodeConfig.VALUES.commanderOutpost.signalLostDuration;
 
   private state: OutpostStates = OutpostStates.Offline;
   private stateTransition: OutpostStateTransitions =
@@ -55,7 +58,7 @@ export class CommanderOutpost {
       Logger.NewError(
         "CommanderOutpost",
         `Attempted to create multiple CommanderOutpost instances for team ${teamId}`,
-        3,
+        5,
       );
     } else {
       this.interactPointObj = mod.SpawnObject(
@@ -68,7 +71,7 @@ export class CommanderOutpost {
         Logger.NewError(
           "CommanderOutpost",
           `Failed to spawn interact point object for team ${teamId}`,
-          3,
+          6,
         );
         return;
       }
@@ -91,6 +94,11 @@ export class CommanderOutpost {
 
   private Setup() {
     if (!this.interactPointObj || !this.interactPointObjId) {
+      Logger.NewError(
+        "CommanderOutpost.Setup",
+        `Cannot setup commander outpost for team ${this.teamId}: interact point object or object id is missing`,
+        6.1,
+      );
       return;
     }
 
@@ -101,7 +109,7 @@ export class CommanderOutpost {
       Logger.NewError(
         "CommanderOutpost",
         `Could not get transform of interact point object with ID ${this.interactPointObjId} for team ${this.teamId}`,
-        3,
+        7,
       );
       return;
     }
@@ -120,7 +128,7 @@ export class CommanderOutpost {
       Logger.NewError(
         "CommanderOutpost",
         `Could not determine opposing team for team ${this.teamId} when setting up world icons`,
-        3,
+        9,
       );
       return;
     }
@@ -149,7 +157,7 @@ export class CommanderOutpost {
       Logger.NewError(
         "CommanderOutpost",
         `Could not determine opposing team for team ${this.teamId} when updating world icon`,
-        3,
+        10,
       );
       return;
     }
@@ -298,6 +306,13 @@ export class CommanderOutpost {
     player: mod.Player,
     interactPoint: mod.InteractPoint,
   ): void {
+    const ps = Player.Get(player);
+    if (!ps) return;
+
+    if (PlayerStateChecks.IsPlayerAI(player)) {
+      return;
+    }
+
     const playerTeamId = Teams.GetId(mod.GetTeam(player));
     const opposingTeamId = Teams.GetOtherTeamId(playerTeamId);
     const ownOutpost = this.instances[playerTeamId];
@@ -320,15 +335,24 @@ export class CommanderOutpost {
         "CommanderOutpost",
         `Player ${mod.GetObjId(player)} interacted with enemy outpost`,
       );
+
       const outpost = this.instances[opposingTeamId];
-      if (outpost) {
-        this.OnPlayerInteractWithEnemyOutpost(player, outpost);
+
+      if (!outpost) {
+        void Logger.NewError(
+          "CommanderOutpost.OnPlayerInteract",
+          `Player ${mod.GetObjId(player)} interacted with enemy outpost, but no outpost exists for opposing team ${opposingTeamId}.`,
+          10.1,
+        );
+        return;
       }
+
+      this.OnPlayerInteractWithEnemyOutpost(player, outpost);
     } else {
       Logger.NewError(
         "CommanderOutpost",
         `Could not determine team for player ${mod.GetObjId(player)} when they interacted with an outpost`,
-        3,
+        11,
       );
     }
   }
@@ -346,7 +370,7 @@ export class CommanderOutpost {
       return null;
     }
 
-    if (!PlayerStates.IsPlayerAlive(player)) {
+    if (!PlayerStateChecks.IsPlayerAlive(player)) {
       return null;
     }
 
@@ -386,6 +410,25 @@ export class CommanderOutpost {
     );
   }
 
+  private IsCurrentInteractionForPlayerState(
+    playerId: number,
+    playerTeamId: number,
+    player: mod.Player,
+    runId: number,
+    transition: OutpostStateTransitions,
+  ): boolean {
+    if (!mod.IsPlayerValid(player)) return false;
+    if (Player.GetId(player) !== playerId) return false;
+    if (Teams.GetId(mod.GetTeam(player)) !== playerTeamId) return false;
+    if (!PlayerStateChecks.IsPlayerAlive(player)) return false;
+
+    return (
+      this.activeInteractionPlayerId === playerId &&
+      this.activeInteractionRunId === runId &&
+      this.stateTransition === transition
+    );
+  }
+
   private EndInteraction(player: mod.Player, runId: number): void {
     const playerId = Player.GetId(player);
 
@@ -413,6 +456,44 @@ export class CommanderOutpost {
     }
   }
 
+  public static EndAllInteractions(): void {
+    for (const teamId in CommanderOutpost.instances) {
+      const outpost = CommanderOutpost.instances[Number(teamId)];
+      if (!outpost) continue;
+
+      const activePlayerId = outpost.activeInteractionPlayerId;
+      if (activePlayerId === null) continue;
+
+      const runId = outpost.activeInteractionRunId;
+
+      OutpostInteractionProgressUI.DestroyByPlayerId(activePlayerId);
+
+      const player = Player.Get(activePlayerId)?.playerObject;
+      if (player && mod.IsPlayerValid(player)) {
+        mod.EnableUIInputMode(false, player);
+      }
+
+      if (
+        outpost.activeInteractionPlayerId === activePlayerId &&
+        outpost.activeInteractionRunId === runId
+      ) {
+        outpost.activeInteractionPlayerId = null;
+        outpost.activeInteractionRunId++;
+
+        if (outpost.stateTransition !== OutpostStateTransitions.None) {
+          outpost.SetStateTransition(OutpostStateTransitions.None);
+        }
+
+        outpost.stateTransitionProgress =
+          CommanderOutpost.stateTransitionDefaultProgress;
+
+        if (outpost.interactPointObj) {
+          mod.EnableInteractPoint(outpost.interactPointObj, true);
+        }
+      }
+    }
+  }
+
   public static async OnPlayerInteractWithFriendlyOutpost(
     player: mod.Player,
     outpost: CommanderOutpost,
@@ -424,7 +505,7 @@ export class CommanderOutpost {
       Logger.NewError(
         "CommanderOutpost",
         `Interact point object is null for team ${outpost.teamId} when player ${mod.GetObjId(player)} interacted with friendly outpost`,
-        3,
+        12,
       );
       return;
     }
@@ -441,6 +522,13 @@ export class CommanderOutpost {
       initialState === OutpostStates.Offline ||
       initialState === OutpostStates.Compromised
     ) {
+      const playerId = Player.GetId(player);
+      if (playerId === null) {
+        return;
+      }
+
+      const playerTeamId = Teams.GetId(mod.GetTeam(player));
+
       const interactionRunId = outpost.TryBeginInteraction(
         player,
         OutpostStateTransitions.EstablishingSignal,
@@ -477,7 +565,15 @@ export class CommanderOutpost {
         ) {
           await mod.Wait(1);
 
-          if (!PlayerStates.IsPlayerAlive(player)) {
+          if (
+            !outpost.IsCurrentInteractionForPlayerState(
+              playerId,
+              playerTeamId,
+              player,
+              interactionRunId,
+              OutpostStateTransitions.EstablishingSignal,
+            )
+          ) {
             break;
           }
 
@@ -552,7 +648,9 @@ export class CommanderOutpost {
     if (CommanderManager.GetTeamIdHasCommander(teamId)) {
       return null;
     }
-    SetCommanderSpawnMode("camera"); // TODO: Remove
+    if (DebugConfig.DEFAULTS.commanderSpawnMode === "camera") {
+      DebugConfig.SetCommanderSpawnMode("camera");
+    }
 
     const ps = Player.Get(player);
     if (!ps) return null;
@@ -569,7 +667,7 @@ export class CommanderOutpost {
       Logger.NewError(
         "CommanderOutpost",
         `Interact point object is null for team ${outpost.teamId} when player ${mod.GetObjId(player)} interacted with enemy outpost`,
-        3,
+        13,
       );
       return;
     }
@@ -589,6 +687,13 @@ export class CommanderOutpost {
     }
 
     if (initialState === OutpostStates.Online) {
+      const playerId = Player.GetId(player);
+      if (playerId === null) {
+        return;
+      }
+
+      const playerTeamId = Teams.GetId(mod.GetTeam(player));
+
       const interactionRunId = outpost.TryBeginInteraction(
         player,
         OutpostStateTransitions.DisruptingSignal,
@@ -635,7 +740,15 @@ export class CommanderOutpost {
         ) {
           await mod.Wait(1);
 
-          if (!PlayerStates.IsPlayerAlive(player)) {
+          if (
+            !outpost.IsCurrentInteractionForPlayerState(
+              playerId,
+              playerTeamId,
+              player,
+              interactionRunId,
+              OutpostStateTransitions.DisruptingSignal,
+            )
+          ) {
             break;
           }
 
@@ -716,7 +829,7 @@ export class CommanderOutpost {
       Logger.NewError(
         "CommanderOutpost",
         `Attempted to set offline for team ${teamId}, but no outpost instance exists for that team`,
-        3,
+        14,
       );
       return;
     }

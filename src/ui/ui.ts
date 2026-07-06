@@ -197,7 +197,7 @@ export namespace UI {
       void Logger.NewError(
         getWidgetOrError.name,
         `Failed to find widget with name: ${name}`,
-        1,
+        25,
       );
       throw new Error(`UI widget not found after creation: ${name}`);
     }
@@ -1104,7 +1104,7 @@ export namespace UI {
         Logger.NewError(
           OnButtonClick.name + " (" + runButtonHandler.name + ")",
           `Button Handler failed: ${String(error)}`,
-          2,
+          26,
         );
       });
     };

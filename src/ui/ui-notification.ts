@@ -99,11 +99,6 @@ const UINotificationDefinitions: Record<
     stringkey: mod.stringkeys.uiNotification.enemyAttackOrderCompleted,
     args: [
       {
-        key: "flag",
-        fallback: "A",
-        resolve: ResolveNotificationFlagStringKey,
-      },
-      {
         key: "value1",
         fallback: 0,
       },
@@ -150,8 +145,6 @@ export class UINotification {
   private runId = 0;
 
   private constructor(receiver?: UI.Receiver) {
-    UITheme.Init();
-
     this.root = new UI.Container(
       {
         x: UINotification.layout.x,

@@ -1,5 +1,5 @@
-import { Num, V3 } from "../utils/vector-math";
-import { END_GAME_CAMERA_CONFIG } from "../main";
+import { V3 } from "../utils/vector-math";
+import { MapConfig } from "../config/map-config";
 import { Logger } from "../utils/debugger";
 import { CapturePointManager } from "../capturepoint/capturepoint-manager";
 import { CommanderManager } from "../commander/commander-manager";
@@ -9,7 +9,7 @@ import { Player } from "../player/player";
 export class EndGameCamera {
   private static camera: mod.FixedCamera | null = null;
 
-  public static Init(config: typeof END_GAME_CAMERA_CONFIG): void {
+  public static Init(config: typeof MapConfig.ENDGAME_FIXED_CAMERA): void {
     if (EndGameCamera.camera) {
       return;
     }
@@ -20,7 +20,7 @@ export class EndGameCamera {
       Logger.NewError(
         "EndGameCamera.Init",
         `Could not find fixed camera with Godot object ID: ${config.godotObjId}`,
-        1001,
+        16,
       );
       return;
     }
@@ -33,7 +33,7 @@ export class EndGameCamera {
       Logger.NewError(
         "EndGameCamera.Init",
         `Capture point letter "${config.lookAtCapturePointLetter}" is not available. Defaulting to first available capture point letter: "${defaultPointLetter}"`,
-        1002,
+        17,
       );
 
       config.lookAtCapturePointLetter = defaultPointLetter;
@@ -47,7 +47,7 @@ export class EndGameCamera {
       Logger.NewError(
         "EndGameCamera.Init",
         `Could not find capture point with letter: ${config.lookAtCapturePointLetter}`,
-        1003,
+        18,
       );
       return;
     }

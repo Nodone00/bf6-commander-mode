@@ -163,6 +163,17 @@ export class VOEvents {
     VOManager.PlayGlobal(mod.VoiceOverEvents2D.RoundStartGeneric);
   }
 
+  public static PlayTicketsLowWarning(teamId: number): void {
+    VOManager.PlayForTeam(teamId, mod.VoiceOverEvents2D.PlayerCountFriendlyLow);
+
+    const otherTeamId = Teams.GetOtherTeamId(teamId);
+    if (otherTeamId === null) return;
+    VOManager.PlayForTeam(
+      otherTeamId,
+      mod.VoiceOverEvents2D.PlayerCountEnemyLow,
+    );
+  }
+
   public static On120SecondsLeft(
     flag: mod.VoiceOverFlags = mod.VoiceOverFlags.Alpha,
   ): void {
@@ -179,5 +190,21 @@ export class VOEvents {
     flag: mod.VoiceOverFlags = mod.VoiceOverFlags.Alpha,
   ): void {
     VOManager.PlayGlobal(mod.VoiceOverEvents2D.Time30Left, flag);
+  }
+
+  public static AirplaneFirstSpawn(teamId: number): void {
+    VOManager.PlayForTeam(
+      teamId,
+      mod.VoiceOverEvents2D.GlobalAircraftAvailable,
+      mod.VoiceOverFlags.Alpha,
+    );
+  }
+
+  public static TankSpawned(teamId: number): void {
+    VOManager.PlayForTeam(
+      teamId,
+      mod.VoiceOverEvents2D.VehicleTankSpawn,
+      mod.VoiceOverFlags.Alpha,
+    );
   }
 }

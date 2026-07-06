@@ -1,3 +1,7 @@
+import { GamemodeRuntime } from "../gamemode/gamemode-runtime";
+import { Player } from "../player/player";
+import { Logger } from "../utils/debugger";
+
 export enum RadioChannel {
   HipHop = 0,
   Rock = 1,
@@ -498,5 +502,56 @@ export class RadioManager {
 
   private static Clamp(value: number, min: number, max: number): number {
     return Math.max(min, Math.min(max, value));
+  }
+
+  public static PlayPlayerJoinRadio(player: mod.Player): void {
+    (async () => {
+      while (!GamemodeRuntime.GetIsInitialized()) {
+        await mod.Wait(1);
+      }
+
+      Logger.NewEvent(
+        "OnPlayerJoinGame",
+        `Playing radio station for player ${mod.GetObjId(player)} on join`,
+      );
+
+      const track = Math.random() < 0.5 ? 2 : 9;
+
+      RadioManager.PlayStationForPlayer({
+        channel: RadioChannel.BFThemes,
+        biome: RadioBiome.USEastCoast,
+        amplitude: 3,
+        tracks: [track],
+        player: player,
+      });
+
+      await mod.Wait(40);
+
+      if (Player.GetId(player) === null) {
+        return;
+      }
+
+      const InitialRadioPlayConfig = {
+        fadeDuration: 5,
+        steps: 10,
+        waitPerStep: 5 / 10,
+        startVolume: 3,
+      };
+
+      for (let i = 0; i <= InitialRadioPlayConfig.steps; i++) {
+        if (Player.GetId(player) === null) {
+          return;
+        }
+
+        const t = i / InitialRadioPlayConfig.steps;
+        const volume = InitialRadioPlayConfig.startVolume * (1 - t);
+
+        mod.SetMusicParam(mod.MusicParams.Radio_Amplitude, volume, player);
+
+        await mod.Wait(InitialRadioPlayConfig.waitPerStep);
+      }
+
+      mod.PlayMusic(mod.MusicEvents.Radio_Stop, player);
+    })();
   }
 }

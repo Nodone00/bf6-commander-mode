@@ -4,14 +4,25 @@ Objective C: 103
 Objective D: 104
 //Objective E: 105
 
-CommanderOutPostInteractPointTeam1: 151
-CommanderOutPostInteractPointTeam2: 152
+CommanderOutPostInteractPoint-Team1: 151
+CommanderOutPostInteractPoint-Team2: 152
 
 HQTeam1: 201
 HQTeam2: 202
 
-Team1HQAreaTrigger: 211
-Team2HQAreaTrigger: 212
+Team1HQ-AreaTrigger: 211
+Team2HQ-AreaTrigger: 212
+
+HQTeam1-VehicleSpawners
+    Ah 6m: 2011
+    Jet; 2012
+
+HQTeam2-VehicleSpawners
+    Ah 6m: 2021
+    Jet: 2022
+
+CaptA-VehicleSpawners
+    Ah 6m: 3001
 
 Team1CommanderFixedCamera: 301
 Team2CommanderFixedCamera: 302

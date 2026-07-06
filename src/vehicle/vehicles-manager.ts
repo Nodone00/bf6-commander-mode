@@ -1,5 +1,9 @@
 import { V3, Vector } from "../utils/vector-math";
 import { Logger } from "../utils/debugger";
+import { MapConfig } from "../config/map-config";
+import { GamemodeRuntime } from "../gamemode/gamemode-runtime";
+import { GamemodeConfig } from "../config/gamemode-config";
+import { VOEvents } from "../sound/vo-manager";
 
 export type VehicleSpawnConfig = {
   position: V3;
@@ -134,7 +138,7 @@ export class VehicleManager {
       Logger.NewError(
         VehicleManager.CreateSpawn.name,
         `Failed to create vehicle spawn ${spawnId}`,
-        5,
+        27,
       );
       return null;
     }
@@ -271,5 +275,79 @@ export class VehicleManager {
     VehicleManager.nextSpawnId++;
 
     return spawnId;
+  }
+}
+
+export class MapVehicleSpawnersManager {
+  private static readonly vehicleSpawnersById = new Map<
+    number,
+    mod.VehicleSpawner
+  >();
+
+  public static Init(): void {
+    MapVehicleSpawnersManager.vehicleSpawnersById.clear();
+
+    for (const spawnConfig of MapConfig.VEHICLE_SPAWNERS) {
+      const vehicleSpawner = mod.GetVehicleSpawner(spawnConfig.id);
+      if (!mod.IsValid(vehicleSpawner)) {
+        Logger.NewError(
+          MapVehicleSpawnersManager.Init.name,
+          `Failed to get vehicle spawner with ID ${spawnConfig.id}`,
+          27,
+        );
+        continue;
+      }
+
+      mod.SetVehicleSpawnerRespawnTime(
+        vehicleSpawner,
+        spawnConfig.respawnTimeSeconds,
+      );
+
+      MapVehicleSpawnersManager.vehicleSpawnersById.set(
+        spawnConfig.id,
+        vehicleSpawner,
+      );
+
+      if (spawnConfig.firstSpawnTimeSeconds > 0) {
+        MapVehicleSpawnersManager.StartSpawnLoop(
+          spawnConfig.teamId,
+          vehicleSpawner,
+          spawnConfig.vehicleCategory,
+          spawnConfig.firstSpawnTimeSeconds,
+        );
+      }
+    }
+  }
+
+  private static async StartSpawnLoop(
+    teamId: number,
+    vehicleSpawner: mod.VehicleSpawner,
+    vehicleCategory: mod.VehicleCategories,
+    timer: number,
+  ): Promise<void> {
+    await mod.Wait(timer);
+
+    if (GamemodeRuntime.GetMatchEnding()) {
+      return;
+    }
+
+    if (!mod.IsValid(vehicleSpawner)) {
+      Logger.NewError(
+        MapVehicleSpawnersManager.StartSpawnLoop.name,
+        `Vehicle spawner is no longer valid`,
+        28,
+      );
+      return;
+    }
+
+    if (vehicleCategory === mod.VehicleCategories.Air_Plane) {
+      VOEvents.AirplaneFirstSpawn(teamId);
+    }
+
+    mod.ForceVehicleSpawnerSpawn(vehicleSpawner);
+
+    await mod.Wait(0.1);
+
+    mod.SetVehicleSpawnerAutoSpawn(vehicleSpawner, true);
   }
 }

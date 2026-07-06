@@ -6,10 +6,11 @@ import { Logger } from "../utils/debugger";
 import {
   UIComponents_CaptureArea,
   UIComponents_Score,
-} from "../ui/ui-components";
+} from "../ui/ui-capturepoint";
 import { CommanderManager } from "../commander/commander-manager";
-import { Vector } from "../utils/vector-math";
 import { CommanderSFXManager, CommanderTeamSFX } from "../commander/sound";
+import { PlayerStateChecks } from "../player/player-helpers";
+import { GamemodeConfig } from "../config/gamemode-config";
 
 export class CapturePointManager {
   public static readonly points: CapturePoint[] = [];
@@ -47,7 +48,6 @@ export class CapturePointManager {
 
   public static Init(
     capturePointConfigs: CapturePointRuntimeConfig[],
-    initialEnabledPointLetters: string[],
     captureAreaProgressUpdateRate: number,
   ): void {
     CapturePointManager.capturePointConfigs = capturePointConfigs;
@@ -81,21 +81,39 @@ export class CapturePointManager {
     CapturePointManager.captureAreaOwnerByPointId.clear();
 
     for (let i = 0; i < CapturePointManager.capturePointConfigs.length; i++) {
-      const point = new CapturePoint(
-        CapturePointManager.capturePointConfigs[i],
-      );
+      const config = CapturePointManager.capturePointConfigs[i];
 
-      point.approxPosition = capturePointConfigs[i].approxPosition;
+      if (CapturePointManager.pointsById.has(config.godotObjId)) {
+        void Logger.NewError(
+          "CapturePointManager.Init",
+          `Duplicate capture point Godot object ID found: ${config.godotObjId}. Check your MapConfig.CAPTURE_POINTS configuration.`,
+          29,
+        );
+        continue;
+      }
+
+      if (CapturePointManager.pointsByLetter.has(config.letter)) {
+        void Logger.NewError(
+          "CapturePointManager.Init",
+          `Duplicate capture point letter found: ${config.letter}. Check your MapConfig.CAPTURE_POINTS configuration.`,
+          30,
+        );
+        continue;
+      }
+
+      const point = new CapturePoint(config);
+
+      point.approxPosition = config.approxPosition;
 
       CapturePointManager.points.push(point);
       CapturePointManager.pointsById.set(point.godotObjId, point);
       CapturePointManager.pointsByLetter.set(point.letter, point);
-    }
 
-    CapturePointManager.SetPointsEnabledByLetter(
-      initialEnabledPointLetters,
-      true,
-    );
+      CapturePointManager.SetPointEnabledByLetter(
+        point.letter,
+        point.enabledAtGameStart,
+      );
+    }
 
     Logger.NewEvent(
       "CapturePointManager.Init",
@@ -131,73 +149,19 @@ export class CapturePointManager {
     return CapturePointManager.points;
   }
 
-  public static SetPointsEnabledByLetter(
-    letters: string[],
-    disableOthers: boolean,
-  ): void {
-    const enabledPoints: CapturePoint[] = [];
-
-    for (let i = 0; i < letters.length; i++) {
-      const point = CapturePointManager.pointsByLetter.get(letters[i]);
-
-      if (point !== undefined) {
-        enabledPoints.push(point);
-      }
-    }
-
-    CapturePointManager.SetPointsEnabled(enabledPoints, disableOthers);
-  }
-
-  private static SetPointsEnabled(
-    enabledPoints: CapturePoint[],
-    disableOthers: boolean,
-  ): void {
-    if (disableOthers) {
-      for (let i = 0; i < CapturePointManager.points.length; i++) {
-        const point = CapturePointManager.points[i];
-
-        let shouldBeEnabled = false;
-
-        for (let j = 0; j < enabledPoints.length; j++) {
-          if (enabledPoints[j].godotObjId === point.godotObjId) {
-            shouldBeEnabled = true;
-            break;
-          }
-        }
-
-        if (
-          !shouldBeEnabled &&
-          CapturePointManager.enabledPointsById.has(point.godotObjId)
-        ) {
-          CapturePointManager.enabledPointsById.delete(point.godotObjId);
-          point.Disable();
-        }
-      }
-    }
-
-    for (let i = 0; i < enabledPoints.length; i++) {
-      const point = enabledPoints[i];
-
-      if (CapturePointManager.enabledPointsById.has(point.godotObjId)) {
-        continue;
-      }
-
-      CapturePointManager.enabledPointsById.set(point.godotObjId, point);
-      point.Enable();
-    }
-
-    Logger.NewEvent(
-      "CapturePointManager.SetPointsEnabled",
-      `Point(s) enabled: ${enabledPoints.map((p) => p.name).join(", ")}`,
-    );
-  }
-
   public static SetPointEnabledByLetter(
     letter: string,
     isEnabled: boolean,
   ): void {
     const point = CapturePointManager.pointsByLetter.get(letter);
-    if (point === undefined) return;
+    if (!point) {
+      Logger.NewError(
+        "CapturePointManager.SetPointEnabledByLetter",
+        `Tried to set enabled state for unknown capture point letter "${letter}".`,
+        31,
+      );
+      return;
+    }
 
     const isCurrentlyEnabled = CapturePointManager.enabledPointsById.has(
       point.godotObjId,
@@ -390,7 +354,7 @@ export class CapturePointManager {
     CommanderSFXManager.PlayWorldForTeam(
       capturedByTeamId,
       CommanderTeamSFX.CapturePointSecured,
-      0.7,
+      0.5,
     );
 
     CapturePointManager.UpdateObjectiveFlagState(enabledPoint);
@@ -398,10 +362,17 @@ export class CapturePointManager {
     CapturePointManager.UpdatePointDimmingState(enabledPoint);
     CapturePointManager.RenderCaptureAreaFlagsForPoint(enabledPoint);
 
-    CommanderManager.CheckAttackOrderCompletedForTeamId(
-      enabledPoint.GetLetter(),
+    const attackOrderCompleted =
+      CommanderManager.CheckAttackOrderCompletedForTeamId(
+        enabledPoint.GetLetter(),
+        capturedByTeamId,
+        enabledPoint.approxPosition,
+      );
+
+    CapturePointManager.AddCaptureScoreForPlayersOnPoint(
+      enabledPoint,
       capturedByTeamId,
-      enabledPoint.approxPosition,
+      attackOrderCompleted,
     );
 
     Logger.NewEvent(
@@ -684,6 +655,10 @@ export class CapturePointManager {
     const playerId = Player.GetId(player);
     if (playerId === null) return;
 
+    if (PlayerStateChecks.IsPlayerAI(player)) {
+      return;
+    }
+
     const teamId = Teams.GetId(mod.GetTeam(player));
     if (!Teams.IsPlayableTeamId(teamId)) return;
 
@@ -845,6 +820,20 @@ export class CapturePointManager {
     flag.hide();
   }
 
+  public static ClearCaptureAreaForPlayerId(playerId: number): void {
+    CapturePointManager.HideCaptureAreaFlagForPlayer(playerId);
+
+    const removedPointId =
+      CapturePointManager.RemovePlayerFromPointPopulation(playerId);
+
+    if (removedPointId !== null) {
+      const point = CapturePointManager.pointsById.get(removedPointId);
+      if (point !== undefined) {
+        CapturePointManager.UpdatePointDimmingState(point);
+      }
+    }
+  }
+
   public static DestroyCaptureAreaFlagForPlayerId(playerId: number): void {
     const removedPointId =
       CapturePointManager.RemovePlayerFromPointPopulation(playerId);
@@ -869,5 +858,48 @@ export class CapturePointManager {
     const eventPointId = mod.GetObjId(eventCapturePoint);
 
     return CapturePointManager.enabledPointsById.get(eventPointId) ?? null;
+  }
+
+  private static AddCaptureScoreForPlayersOnPoint(
+    point: CapturePoint,
+    capturedByTeamId: number,
+    attackOrderCompleted: boolean = false,
+  ): void {
+    const playersOnPoint = mod.GetPlayersOnPoint(point.point);
+    const playerCount = mod.CountOf(playersOnPoint);
+
+    for (let i = 0; i < playerCount; i++) {
+      const player = mod.ValueInArray(playersOnPoint, i) as mod.Player;
+
+      if (!mod.IsPlayerValid(player)) continue;
+      if (!PlayerStateChecks.IsDeployed(player)) continue;
+
+      const playerTeamId = Teams.GetId(mod.GetTeam(player));
+      if (playerTeamId !== capturedByTeamId) continue;
+
+      const ps = Player.Get(player);
+      if (ps === null) continue;
+
+      let scoreToAdd = GamemodeConfig.VALUES.scoreAwards.capturePointCapture;
+
+      if (attackOrderCompleted) {
+        scoreToAdd += GamemodeConfig.VALUES.scoreAwards.attackOrderCompleted;
+        ps.AddOrdersFollowed(false);
+      }
+
+      ps.AddScore(scoreToAdd);
+    }
+
+    if (attackOrderCompleted) {
+      const commanderPlayer =
+        CommanderManager.GetCommanderPlayerForTeamId(capturedByTeamId);
+
+      if (commanderPlayer) {
+        const commanderPs = Player.Get(commanderPlayer.playerObject);
+        if (commanderPs) {
+          commanderPs.AddOrdersFollowed();
+        }
+      }
+    }
   }
 }

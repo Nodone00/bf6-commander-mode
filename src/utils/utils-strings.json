@@ -1,5 +1,10 @@
 {
     "errorLogger": {
-        "error": "Script error No. {}"
+        "error": "Commander Mode Script Error No. {}"
+    },
+    "portalPerformance" : {
+        "current": "Current Portal FT: {} ms | Server FT: {} ms",
+        "average15": "15s Avg Portal FT: {} ms | Server FT: {} ms",
+        "average60": "60s Avg Portal FT: {} ms | Server FT: {} ms"
     }
 }

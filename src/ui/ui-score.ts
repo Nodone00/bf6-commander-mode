@@ -1,5 +1,5 @@
 import { UI } from "./ui";
-import { ObjectiveFlagShapeType, UIComponents_Score } from "./ui-components";
+import { ObjectiveFlagShapeType, UIComponents_Score } from "./ui-capturepoint";
 import { UITheme } from "./ui-theme";
 import { CapturePointManager } from "../capturepoint/capturepoint-manager";
 import { Teams } from "../teams/teams";
@@ -376,6 +376,12 @@ export class ScoreUI {
 
     this.root?.destroy();
     this.root = null;
+  }
+
+  public static DestroyAll(): void {
+    while (ScoreUI.instances.length > 0) {
+      ScoreUI.instances[0].Destroy();
+    }
   }
 }
 
@@ -875,7 +881,7 @@ export class CommanderInfoUI {
       Logger.NewError(
         "CommanderInfoUI.Constructor",
         `Invalid receiver team ID: ${receiverId}`,
-        3,
+        24,
       );
       throw new Error(`Invalid receiver team ID: ${receiverId}`);
     }

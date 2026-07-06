@@ -12,8 +12,8 @@ import { VOManager } from "../sound/vo-manager";
 import { V3, Vector } from "../utils/vector-math";
 import { Teams } from "../teams/teams";
 import { Logger } from "../utils/debugger";
-import { PlayerStates } from "../player/player-helpers";
-import { VehicleManager } from "../vehicle/vehicle";
+import { PlayerStateChecks } from "../player/player-helpers";
+import { GamemodeConfig } from "../config/gamemode-config";
 
 export class MissileStrikeAction extends CommanderAction {
   public constructor() {
@@ -21,10 +21,17 @@ export class MissileStrikeAction extends CommanderAction {
       id: CommanderActionId.MissileStrike,
       name: "Missile Strike",
       kind: CommanderActionKind.Weapon,
-      cooldownSeconds: 60,
-      startupCooldownSeconds: 30,
-      castTimeSeconds: 1,
-      maxCharges: 2,
+      cooldownSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.precisionStrike
+          .cooldownSeconds,
+      startupCooldownSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.precisionStrike
+          .startupCooldownSeconds,
+      castTimeSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.precisionStrike
+          .castTimeSeconds,
+      maxCharges:
+        GamemodeConfig.VALUES.commanderAbilities.precisionStrike.maxCharges,
     });
   }
 
@@ -141,9 +148,14 @@ export class MissileStrikeAction extends CommanderAction {
       ApplyExplosionDamageToEnemies({
         source: "Missile Strike",
         explosionPos: V3.ToVector(impactPos),
-        radius: 20,
-        maxPlayerDamage: 130,
-        maxVehicleDamage: 400,
+        radius:
+          GamemodeConfig.VALUES.commanderAbilities.precisionStrike.damageRadius,
+        maxPlayerDamage:
+          GamemodeConfig.VALUES.commanderAbilities.precisionStrike
+            .maxPlayerDamage,
+        maxVehicleDamage:
+          GamemodeConfig.VALUES.commanderAbilities.precisionStrike
+            .maxVehicleDamage,
         attackerTeamId: ctx.teamId,
         damageGiver: ctx.commander,
       });
@@ -151,9 +163,14 @@ export class MissileStrikeAction extends CommanderAction {
       ApplyExplosionDamageToEnemies({
         source: "Missile Strike",
         explosionPos: V3.ToVector(impactPos),
-        radius: 20,
-        maxPlayerDamage: 130,
-        maxVehicleDamage: 400,
+        radius:
+          GamemodeConfig.VALUES.commanderAbilities.precisionStrike.damageRadius,
+        maxPlayerDamage:
+          GamemodeConfig.VALUES.commanderAbilities.precisionStrike
+            .maxPlayerDamage,
+        maxVehicleDamage:
+          GamemodeConfig.VALUES.commanderAbilities.precisionStrike
+            .maxVehicleDamage,
         attackerTeamId: ctx.teamId,
       });
     }
@@ -181,10 +198,14 @@ export class ArtilleryAction extends CommanderAction {
       id: CommanderActionId.Artillery,
       name: "Artillery Strike",
       kind: CommanderActionKind.Weapon,
-      cooldownSeconds: 60,
-      startupCooldownSeconds: 30,
-      castTimeSeconds: 1,
-      maxCharges: 1,
+      cooldownSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.artillery.cooldownSeconds,
+      startupCooldownSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.artillery
+          .startupCooldownSeconds,
+      castTimeSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.artillery.castTimeSeconds,
+      maxCharges: GamemodeConfig.VALUES.commanderAbilities.artillery.maxCharges,
     });
   }
 
@@ -200,12 +221,17 @@ export class ArtilleryAction extends CommanderAction {
   protected async execute(ctx: CommanderActionExecutionContext): Promise<void> {
     const targetPos = ctx.targetPos;
 
-    const artilleryStrikeNumbers = 12;
-    const artillerySpreadRadius = 18;
-    const artilleryCenterBias = 1.8;
+    const artilleryStrikeNumbers =
+      GamemodeConfig.VALUES.commanderAbilities.artillery.shellCount;
+    const artillerySpreadRadius =
+      GamemodeConfig.VALUES.commanderAbilities.artillery.spreadRadius;
+    const artilleryCenterBias =
+      GamemodeConfig.VALUES.commanderAbilities.artillery.centerBias;
 
-    const minDelaySeconds = 0.5;
-    const maxDelaySeconds = 1.5;
+    const minDelaySeconds =
+      GamemodeConfig.VALUES.commanderAbilities.artillery.minDelaySeconds;
+    const maxDelaySeconds =
+      GamemodeConfig.VALUES.commanderAbilities.artillery.maxDelaySeconds;
 
     const strikePositions: V3[] = [];
 
@@ -228,6 +254,13 @@ export class ArtilleryAction extends CommanderAction {
 
       await mod.Wait(0.1);
     }
+
+    const strikeRadius =
+      GamemodeConfig.VALUES.commanderAbilities.artillery.spreadRadius;
+    const maxPlayerDamage =
+      GamemodeConfig.VALUES.commanderAbilities.artillery.maxPlayerDamage;
+    const maxVehicleDamage =
+      GamemodeConfig.VALUES.commanderAbilities.artillery.maxVehicleDamage;
 
     for (const strikePos of strikePositions) {
       const flybyVolume = Math.random() * 0.4 + 0.8; // Random between 0.8 and 1.2
@@ -254,9 +287,9 @@ export class ArtilleryAction extends CommanderAction {
         ApplyExplosionDamageToEnemies({
           source: "Artillery Strike",
           explosionPos: V3.ToVector(strikePos),
-          radius: 15,
-          maxPlayerDamage: 50,
-          maxVehicleDamage: 20,
+          radius: strikeRadius,
+          maxPlayerDamage: maxPlayerDamage,
+          maxVehicleDamage: maxVehicleDamage,
           attackerTeamId: ctx.teamId,
           damageGiver: ctx.commander,
         });
@@ -264,9 +297,9 @@ export class ArtilleryAction extends CommanderAction {
         ApplyExplosionDamageToEnemies({
           source: "Artillery Strike",
           explosionPos: V3.ToVector(strikePos),
-          radius: 10,
-          maxPlayerDamage: 50,
-          maxVehicleDamage: 20,
+          radius: strikeRadius,
+          maxPlayerDamage: maxPlayerDamage,
+          maxVehicleDamage: maxVehicleDamage,
           attackerTeamId: ctx.teamId,
         });
       }
@@ -285,10 +318,15 @@ export class SmokeBarrageAction extends CommanderAction {
       id: CommanderActionId.SmokeBarrage,
       name: "Smoke Barrage",
       kind: CommanderActionKind.Weapon,
-      cooldownSeconds: 30,
-      startupCooldownSeconds: 15,
-      castTimeSeconds: 1,
-      maxCharges: 2,
+      cooldownSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.smokeBarrage.cooldownSeconds,
+      startupCooldownSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.smokeBarrage
+          .startupCooldownSeconds,
+      castTimeSeconds:
+        GamemodeConfig.VALUES.commanderAbilities.smokeBarrage.castTimeSeconds,
+      maxCharges:
+        GamemodeConfig.VALUES.commanderAbilities.smokeBarrage.maxCharges,
     });
   }
 
@@ -310,7 +348,7 @@ export class SmokeBarrageAction extends CommanderAction {
       V3.ToVector(targetPos),
       true,
       {
-        duration: 35,
+        duration: 35, // Not actual smoke duration; just to keep the FX alive long enough for the smoke to spawn
       },
     );
   }
@@ -433,7 +471,7 @@ function ApplyExplosionDamageToEnemyPlayers(
     const playerTeamId = Teams.GetId(mod.GetTeam(player));
     if (playerTeamId === options.attackerTeamId) continue;
 
-    const playerSnapshot = PlayerStates.GetStateSnapshot(
+    const playerSnapshot = PlayerStateChecks.GetStateSnapshot(
       player,
       {
         position: true,

@@ -1,297 +1,107 @@
-import { Player, PlayerInteractPointManager } from "./player/player";
-import { CapturePointManager } from "./capturepoint/capturepoint-manager";
-import { Teams, TeamsManager } from "./teams/teams";
-import { VOManager } from "./sound/vo-manager";
-import { PlayerStates } from "./player/player-helpers";
-import { ScoreManager } from "./score/score-manager";
 import { Logger } from "./utils/debugger";
-import { CapturePointRuntimeConfig } from "./capturepoint/capturepoint";
-import { RadioChannel, RadioManager, RadioBiome } from "./sound/radio-manager";
-import { ScoreUI } from "./ui/ui-score";
-import { UITheme } from "./ui/ui-theme";
-import { UIComponents_Score } from "./ui/ui-components";
-import { GameTimerManager, PreGameTimerManager } from "./timer/time-manager";
+import { DebugConfig } from "./config/debug-config";
+
+import { GamemodeConfig } from "./config/gamemode-config";
+import { PreGameTimerManager } from "./timer/time-manager";
+import { GamemodeRuntime } from "./gamemode/gamemode-runtime";
+
+import { Player, PlayerInteractPointManager } from "./player/player";
+import { PlayerStateChecks } from "./player/player-helpers";
+import { Teams } from "./teams/teams";
+
 import { UI } from "./ui/ui";
-import { V3, Vector } from "./utils/vector-math";
-import { CommanderControlRoomsManager } from "./commander/control-room";
+import { InteractPointUI } from "./ui/ui-interact-point";
+
+import { CommanderOutpost } from "./commander/outposts";
+import { CapturePointManager } from "./capturepoint/capturepoint-manager";
+import { ScoreManager } from "./score/score-manager";
+
+import { CommanderPlayerSFX, CommanderSFXManager } from "./commander/sound";
+import { RadioManager } from "./sound/radio-manager";
+
 import {
   CameraZoomLevel,
   CommanderCameraManager,
   CommanderCameraSession,
 } from "./commander/camera";
 import { CommanderTargeting } from "./commander/action";
-import { CommanderActionRegistry } from "./commander/action";
-import {
-  CommanderGroundRaycast,
-  RegisterCommanderWeapons,
-} from "./commander/weapons";
-import { RegisterCommanderSupplies } from "./commander/supplies";
-import { VehicleManager } from "./vehicle/vehicle";
-import {
-  CommanderPlayerSFX,
-  CommanderSFX,
-  CommanderSFXManager,
-} from "./commander/sound";
-import { InteractPointUI } from "./ui/ui-interact-point";
-import { VFX } from "./vfx/vfx-spawner";
-import { WorldIcons } from "./ui/worldicons";
+import { CommanderGroundRaycast } from "./commander/weapons";
+
+import { VehicleManager } from "./vehicle/vehicles-manager";
+
 import { PCT } from "./utils/pct";
-import { CommanderOutpost } from "./commander/outposts";
-import { MusicManager } from "./sound/music-manager";
-import {
-  UINotification,
-  UINotificationNeutrality,
-  UINotificationType,
-} from "./ui/ui-notification";
-import { SFX } from "./sound/sfx-spawner";
-import { EndGameCamera } from "./score/endgame-camera";
+import { Scoreboard } from "./ui/ui-scoreboard";
+import { PortalDebug } from "./utils/portal-debug";
+import { GameModeInfoUI } from "./ui/ui-gamemode-info";
 
-Logger.SetDebugLevel(Logger.DebugLevel.Event);
+//********************************
+//********************************
+// COMMANDER MODE
+// BY: NODONE
+// VERSION: 1.0.0
+//
+// THANK YOU:
+// TabbedScamper: High-Poly Portal Project + Extended Terrain (Godot plugin)
+//********************************
+//********************************
 
-export const DEBUG_CONFIG = {
-  commanderSpawnMode: "camera" as "camera" | "ground",
-  generalHudEnabled: true,
-  teleportConfig: {
-    enabled: true,
-    currentIndex: 0,
-    teleportCoords: [
-      mod.CreateVector(192.4122, 706.2247, 485.3783), //T1
-      mod.CreateVector(-446.8736, 706.251, 483.1371), //T2
-    ],
-  },
-};
-
-// HQ Configurations (position is set in Teams.Init())
-
-export const COMBAT_AREA_POINTS = {};
-
-export const TEAM_HEADQUARTERS = {
-  [Teams.Team1Id]: {
-    godotObjId: 201,
-    position: V3.Create(0, 0, 0),
-    areaTriggerGodotObjId: 211,
-  },
-  [Teams.Team2Id]: {
-    godotObjId: 202,
-    position: V3.Create(0, 0, 0),
-    areaTriggerGodotObjId: 212,
-  },
-};
-
-export const TEAM_COMMANDER_OUTPOSTS = {
-  [Teams.Team1Id]: {
-    interactPointPosition: mod.CreateVector(192.4122, 706.2247, 485.3783),
-  },
-  [Teams.Team2Id]: {
-    interactPointPosition: mod.CreateVector(-446.8736, 706.251, 483.1371),
-  },
-};
-
-export const TEAM_FIXED_CAMERAS = {
-  [Teams.Team1Id]: {
-    godotObjId: 301,
-  },
-  [Teams.Team2Id]: {
-    godotObjId: 302,
-  },
-};
-
-// Capture Point Configurations
-
-const CAPTURE_POINTS: CapturePointRuntimeConfig[] = [
-  {
-    godotObjId: 101,
-    name: "Alpha",
-    letter: "A",
-    voFlag: mod.VoiceOverFlags.Alpha,
-    approxPosition: V3.Create(-124.9661, 756.8430, 1009.9119),
-    captureTime: 20,
-    neutralizationTime: 12,
-    ticketsBleedPerSecond: 2,
-  },
-  {
-    godotObjId: 102,
-    name: "Bravo",
-    letter: "B",
-    voFlag: mod.VoiceOverFlags.Bravo,
-    approxPosition: V3.Create(-131.4582, 739.5833, 877.0350),
-    captureTime: 20,
-    neutralizationTime: 12,
-    ticketsBleedPerSecond: 2,
-  },
-  {
-    godotObjId: 103,
-    name: "Charlie",
-    letter: "C",
-    voFlag: mod.VoiceOverFlags.Charlie,
-    approxPosition: V3.Create(-131.9953, 729.1379, 684.7285),
-    captureTime: 20,
-    neutralizationTime: 12,
-    ticketsBleedPerSecond: 2,
-  },
-  {
-    godotObjId: 104,
-    name: "Delta",
-    letter: "D",
-    voFlag: mod.VoiceOverFlags.Delta,
-    approxPosition: V3.Create(-115.0479, 705.2788, 562.3452),
-    captureTime: 20,
-    neutralizationTime: 12,
-    ticketsBleedPerSecond: 2,
-  },
-  /*{
-    godotObjId: 105,
-    name: "Echo",
-    letter: "E",
-    voFlag: mod.VoiceOverFlags.Echo,
-    approxPosition: V3.Create(0, 0, 0),
-    captureTime: 20,
-    neutralizationTime: 12,
-    ticketsBleedPerSecond: 2,
-  },*/
-];
-
-// End Game Camera
-
-export const END_GAME_CAMERA_CONFIG = {
-  godotObjId: 303,
-  lookAtCapturePointLetter: "C",
-  cameraOffset: V3.Create(0, 400, -350),
-};
-
-// Gamemode Globals
-
-export const GAMEMODE_DEFAULTS = {
-  preMatchCountdownSeconds: 20,
-  matchTimeLimitMinutes: 30,
-  startingTickets: 4000,
-  scoreUpdateRateSeconds: 5,
-  ticketsBleedPerPlayerDeploy: 1,
-  captureAreaProgressUpdateRateSeconds: 1, // higher = more performance, lower = smoother capture area progress bar (0.5 is probably lowest acceptable)
-  initialActiveCapturePoints: ["A", "B", "C", "D"],
-  nightMode: false,
-};
-
-export const GAMEMODE_STATES = {
-  initialized: false,
-  matchStarted: false,
-};
-
-export const GAMEMODE_TEAM_UI = {
-  ScoreTeam1: null as ScoreUI | null,
-  ScoreTeam2: null as ScoreUI | null,
-};
-
-// Gamemode
-
-export function SetCommanderSpawnMode(mode: "camera" | "ground"): void {
-  DEBUG_CONFIG.commanderSpawnMode = mode;
-}
+// ********************************
+// GAMEMODE
+// ********************************
 
 export async function OnGameModeStarted(): Promise<void> {
   await mod.Wait(1);
 
-  PCT.Initialize(3003, "1234");
+  Scoreboard.Init();
+  GameModeInfoUI.Init();
 
-  UITheme.Init();
-  TeamsManager.Init();
+  // ***
+  // Debug and Performance Tools
+  // ***
 
-  SetCommanderSpawnMode("camera"); // TODO: Remove
+  Logger.SetDebugLevel(DebugConfig.DEFAULTS.debugMode);
 
-  mod.SetGameModeTimeLimit(
-    GAMEMODE_DEFAULTS.matchTimeLimitMinutes * 60 +
-      GAMEMODE_DEFAULTS.preMatchCountdownSeconds,
+  if (DebugConfig.DEFAULTS.portalPerformanceEnabled) {
+    PortalDebug.InitPortalPerformanceUI();
+  }
+
+  // ***
+  // Portal Camera Toolkit (PCT)
+  // ***
+
+  //PCT.Initialize(3003, "3296");
+
+  // ***
+  // BF6 Commander Mode initialization
+  // ***
+
+  console.log(`BF6 Commander Mode: Initializing...`);
+  mod.SendPortalLogToAdmin();
+
+  mod.AutoBalanceTeams();
+
+  GamemodeRuntime.Initialize();
+
+  console.log(
+    `BF6 Commander Mode: Initialized. Starting pre-match countdown timer...`,
+  );
+  mod.SendPortalLogToAdmin();
+
+  PreGameTimerManager.Init(
+    GamemodeConfig.VALUES.gameTime.preMatchCountdownSeconds,
+    GamemodeRuntime.StartMatch,
   );
 
-  CapturePointManager.Init(
-    CAPTURE_POINTS,
-    GAMEMODE_DEFAULTS.initialActiveCapturePoints,
-    GAMEMODE_DEFAULTS.captureAreaProgressUpdateRateSeconds,
-  );
-
-  CommanderControlRoomsManager.Init([
-    {
-      teamId: Teams.Team1Id,
-      basePos: TEAM_HEADQUARTERS[Teams.Team1Id].position,
-    },
-    {
-      teamId: Teams.Team2Id,
-      basePos: TEAM_HEADQUARTERS[Teams.Team2Id].position,
-    },
-  ]);
-
-  CommanderOutpost.Init(TEAM_COMMANDER_OUTPOSTS);
-
-  CommanderCameraManager.Init([
-    mod.GetFixedCamera(TEAM_FIXED_CAMERAS[Teams.Team1Id].godotObjId),
-    mod.GetFixedCamera(TEAM_FIXED_CAMERAS[Teams.Team2Id].godotObjId),
-  ]);
-
-  CommanderActionRegistry.Clear();
-  RegisterCommanderWeapons();
-  RegisterCommanderSupplies();
-
-  EndGameCamera.Init(END_GAME_CAMERA_CONFIG);
-
-  VOManager.Init();
-  RadioManager.LoadPackage();
-
-  MusicManager.LoadPackage(mod.MusicPackages.Core);
-
-  GAMEMODE_STATES.initialized = true;
-  GAMEMODE_STATES.matchStarted = false;
-
-  PreGameTimerManager.Init(GAMEMODE_DEFAULTS.preMatchCountdownSeconds, () => {
-    ScoreManager.Init(
-      GAMEMODE_DEFAULTS.scoreUpdateRateSeconds,
-      GAMEMODE_DEFAULTS.startingTickets,
-    );
-
-    UIComponents_Score.ObjectiveFlag.ResetRegistry();
-
-    GAMEMODE_TEAM_UI.ScoreTeam1 = new ScoreUI(
-      Teams.Team1Id,
-      DEBUG_CONFIG.generalHudEnabled,
-    );
-
-    GAMEMODE_TEAM_UI.ScoreTeam2 = new ScoreUI(
-      Teams.Team2Id,
-      DEBUG_CONFIG.generalHudEnabled,
-    );
-
-    UIComponents_Score.ObjectiveFlag.UpdateLayout();
-    CapturePointManager.UpdateAllObjectiveFlagStates();
-
-    GAMEMODE_STATES.matchStarted = true;
-
-    GameTimerManager.Init();
-
-    const allPlayers = mod.AllPlayers();
-    const playerCount = mod.CountOf(allPlayers);
-
-    for (let i = 0; i < playerCount; i++) {
-      const player = mod.ValueInArray(allPlayers, i);
-      const ps = Player.GetOrCreate(player);
-      if (ps) {
-        ps.SetPreMatchInputRestrictions(false);
-      }
-    }
-  });
+  console.log(`BF6 Commander Mode: Match started.`);
+  mod.SendPortalLogToAdmin();
 }
 
-export function OnGameModeEnding(): void {
-  VOManager.UnspawnAll();
-
-  //VehicleManager.Reset(); TBD
-
-  GAMEMODE_TEAM_UI.ScoreTeam1?.Destroy();
-  GAMEMODE_TEAM_UI.ScoreTeam2?.Destroy();
-}
-
-// Player
+// ********************************
+// PLAYER JOIN / LEAVE GAME
+// ********************************
 
 export async function OnPlayerJoinGame(player: mod.Player): Promise<void> {
-  const playerIsAI = PlayerStates.IsPlayerAI(player);
+  const playerIsAI = PlayerStateChecks.IsPlayerAI(player);
 
   if (!playerIsAI) {
     Logger.NewEvent(
@@ -300,53 +110,52 @@ export async function OnPlayerJoinGame(player: mod.Player): Promise<void> {
     );
   }
 
+  // ***
+  // Player state initialization
+  // ***
+
   Player.GetOrCreate(player);
 
+  // ***
+  // Screen effect and Radio SFX for human players
+  // ***
+
   if (!playerIsAI) {
-    if (GAMEMODE_DEFAULTS.nightMode) {
+    if (GamemodeConfig.VALUES.nightMode) {
       mod.EnableScreenEffect(player, mod.ScreenEffects.Night, true);
     }
 
-    (async () => {
-      while (!GAMEMODE_STATES.initialized) {
-        await mod.Wait(1);
-      }
-
-      Logger.NewEvent(
-        "OnPlayerJoinGame",
-        `Playing radio station for player ${mod.GetObjId(player)} on join`,
-      );
-
-      const track = Math.random() < 0.5 ? 2 : 9;
-
-      RadioManager.PlayStationForPlayer({
-        channel: RadioChannel.BFThemes,
-        biome: RadioBiome.USEastCoast,
-        amplitude: 3,
-        tracks: [track],
-        player: player,
-      });
-
-      await mod.Wait(20);
-
-      const fadeDuration = 5;
-      const steps = 10;
-      const waitPerStep = fadeDuration / steps;
-      const startVolume = 3;
-
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps;
-        const volume = startVolume * (1 - t);
-
-        mod.SetMusicParam(mod.MusicParams.Radio_Amplitude, volume, player);
-
-        await mod.Wait(waitPerStep);
-      }
-
-      mod.PlayMusic(mod.MusicEvents.Radio_Stop, player);
-    })();
+    RadioManager.PlayPlayerJoinRadio(player);
   }
 }
+
+export function OnPlayerLeaveGame(eventNumber: number): void {
+  Player.RemoveById(eventNumber);
+}
+
+// ********************************
+// PLAYER SWITCH TEAM
+// ********************************
+
+export function OnPlayerSwitchTeam(
+  eventPlayer: mod.Player,
+  eventTeam: mod.Team,
+): void {
+  void eventTeam;
+
+  const ps = Player.Get(eventPlayer);
+  if (!ps) return;
+
+  if (ps.GetIsCommander()) {
+    ps.SetIsCommander(false);
+  }
+
+  CapturePointManager.DestroyCaptureAreaFlagForPlayerId(ps.playerId);
+}
+
+// ********************************
+// PLAYER DEPLOY / UNDEPLOY
+// ********************************
 
 export async function OnPlayerDeployed(player: mod.Player): Promise<void> {
   PCT.PCTOnPlayerDeployed(player).catch((error: unknown) => {
@@ -356,18 +165,46 @@ export async function OnPlayerDeployed(player: mod.Player): Promise<void> {
   const ps = Player.GetOrCreate(player);
   if (!ps) return;
 
-  mod.SetPlayerIncomingDamageFactor(player, 0);
-  PosLoop(player);
+  // ***
+  // Debug/Testing only: Console log position loop
+  // ***
 
-  if (!GAMEMODE_STATES.matchStarted) {
+  if (DebugConfig.DEFAULTS.posLoopEnabled) {
+    void PortalDebug.PosLoopCheck(player);
+  }
+
+  // ***
+  // Pre-match input restrictions
+  // ***
+
+  if (
+    !GamemodeRuntime.GetHasMatchStarted() ||
+    GamemodeRuntime.GetMatchEnding()
+  ) {
     ps.SetPreMatchInputRestrictions(true);
   } else if (ps.GetPlayerInputState().restricted) {
     ps.SetPreMatchInputRestrictions(false);
   }
 
+  // ***
+  // Remove tickets on deploy
+  // ***
+
   const playerTeamId = Teams.GetId(mod.GetTeam(player));
 
-  if (!PlayerStates.IsPlayerAI(player)) {
+  ScoreManager.RemoveTickets(
+    playerTeamId,
+    GamemodeConfig.VALUES.tickets.bleedPerPlayerDeploy,
+  );
+
+  // ***
+  // Debug/Testing only: Deploy interact point for human players
+  // ***
+
+  if (
+    DebugConfig.DEFAULTS.playerDeployInteractPointEnabled &&
+    !PlayerStateChecks.IsPlayerAI(player)
+  ) {
     void PlayerInteractPointManager.SpawnPlayerInteractPoint(player).catch(
       (error: unknown) => {
         void Logger.NewError(
@@ -377,35 +214,28 @@ export async function OnPlayerDeployed(player: mod.Player): Promise<void> {
         );
       },
     );
-
-    mod.SetPlayerIncomingDamageFactor(player, 0); // TODO REMOVE; DEBUG ONLY
-  }
-
-  ScoreManager.RemoveTickets(
-    playerTeamId,
-    GAMEMODE_DEFAULTS.ticketsBleedPerPlayerDeploy,
-  );
-}
-
-// For boundary checking, debugging, and testing purposes; called in OnPlayerDeployed
-export async function PosLoop(eventPlayer: mod.Player): Promise<void> {
-  if (!mod.IsPlayerValid(eventPlayer) || PlayerStates.IsPlayerAI(eventPlayer))
-    return;
-
-  while (true) {
-    const playerPos = PlayerStates.GetPosition(eventPlayer);
-
-    console.log(
-      `x: ${playerPos.x.toFixed(4)}, y: ${playerPos.y.toFixed(4)}, z: ${playerPos.z.toFixed(4)}`,
-    );
-
-    await mod.Wait(5);
+    //mod.SetPlayerIncomingDamageFactor(player, 0);
   }
 }
 
 export function OnPlayerUndeploy(eventPlayer: mod.Player): void {
   PCT.OnPlayerUndeploy(eventPlayer);
+
+  const playerId = Player.GetId(eventPlayer);
+  if (playerId === null) return;
+
+  CapturePointManager.ClearCaptureAreaForPlayerId(playerId);
+  PlayerInteractPointManager.ClearPlayerInteractPoint(playerId);
+
+  const ps = Player.Get(eventPlayer);
+  if (ps === null) return;
+
+  ps.StopCapturingSFX();
 }
+
+// ********************************
+// PLAYER INTERACT
+// ********************************
 
 export function OnPlayerInteract(
   eventPlayer: mod.Player,
@@ -438,12 +268,68 @@ export function OnPlayerInteract(
   }
 }
 
-/*
+// ********************************
+// PLAYER DEATH / KILL / ASSIST
+// ********************************
+
+export function OnPlayerDied(
+  eventPlayer: mod.Player,
+  eventOtherPlayer: mod.Player,
+  eventDeathType: mod.DeathType,
+  eventWeaponUnlock: mod.WeaponUnlock,
+): void {
+  void eventOtherPlayer;
+  void eventDeathType;
+  void eventWeaponUnlock;
+
+  const ps = Player.Get(eventPlayer);
+  if (!ps) return;
+
+  ps.OnDeath();
+  ps.AddDeath();
+}
+
+export function OnPlayerEarnedKill(
+  eventPlayer: mod.Player,
+  eventOtherPlayer: mod.Player,
+  eventDeathType: mod.DeathType,
+  eventWeaponUnlock: mod.WeaponUnlock,
+): void {
+  if (mod.GetObjId(eventPlayer) === mod.GetObjId(eventOtherPlayer)) {
+    return;
+  }
+
+  const ps = Player.Get(eventPlayer);
+  if (!ps) return;
+
+  ps.AddKill();
+  ps.AddScore(GamemodeConfig.VALUES.scoreAwards.kill);
+}
+
+export function OnPlayerEarnedKillAssist(
+  eventPlayer: mod.Player,
+  eventOtherPlayer: mod.Player,
+): void {
+  if (mod.GetObjId(eventPlayer) === mod.GetObjId(eventOtherPlayer)) {
+    return;
+  }
+
+  const ps = Player.Get(eventPlayer);
+  if (!ps) return;
+
+  ps.AddAssist();
+  ps.AddScore(GamemodeConfig.VALUES.scoreAwards.assist);
+}
+
+// ********************************
+// PLAYER AREA TRIGGER
+// ********************************
+
 export function OnPlayerEnterAreaTrigger(
   player: mod.Player,
   areaTrigger: mod.AreaTrigger,
 ): void {
-  const ps = Player.Get(player);
+  /*const ps = Player.Get(player);
   if (!ps) return;
 
   const playerTeamId = Teams.GetId(mod.GetTeam(player));
@@ -489,8 +375,12 @@ export function OnPlayerEnterAreaTrigger(
       `Healing vehicle ${mod.GetObjId(playerVehicle)} for player ${mod.GetObjId(player)}`,
     );
     mod.Heal(playerVehicle as mod.Vehicle, 500);
-  }
-}*/
+  }*/
+}
+
+// ********************************
+// PLAYER CAPTURE POINT
+// ********************************
 
 export function OnPlayerEnterCapturePoint(
   eventPlayer: mod.Player,
@@ -514,50 +404,9 @@ export function OnPlayerExitCapturePoint(
   CapturePointManager.OnPlayerExitCapturePoint(eventPlayer, eventCapturePoint);
 }
 
-export function OnCapturePointCapturing(
-  eventCapturePoint: mod.CapturePoint,
-): void {
-  CapturePointManager.OnCapturePointCapturing(eventCapturePoint);
-}
-
-export function OnCapturePointCaptured(
-  eventCapturePoint: mod.CapturePoint,
-): void {
-  CapturePointManager.OnCapturePointCaptured(eventCapturePoint);
-}
-
-export function OnCapturePointLost(eventCapturePoint: mod.CapturePoint): void {
-  CapturePointManager.OnCapturePointLost(eventCapturePoint);
-}
-
-export function OnPlayerSwitchTeam(
-  eventPlayer: mod.Player,
-  eventTeam: mod.Team,
-): void {
-  void eventTeam;
-
-  const ps = Player.Get(eventPlayer);
-  if (!ps) return;
-
-  CapturePointManager.DestroyCaptureAreaFlagForPlayerId(ps.playerId);
-}
-
-export function OnPlayerDied(
-  eventPlayer: mod.Player,
-  eventOtherPlayer: mod.Player,
-  eventDeathType: mod.DeathType,
-  eventWeaponUnlock: mod.WeaponUnlock,
-): void {
-  void eventOtherPlayer;
-  void eventDeathType;
-  void eventWeaponUnlock;
-
-  Player.Get(eventPlayer)?.OnDeath();
-}
-
-export function OnPlayerLeaveGame(eventNumber: number): void {
-  Player.RemoveById(eventNumber);
-}
+// ********************************
+// PLAYER UI BUTTON
+// ********************************
 
 export function OnPlayerUIButtonEvent(
   player: mod.Player,
@@ -573,7 +422,9 @@ export function OnPlayerUIButtonEvent(
   UI.OnButtonClick(player, widget, event);
 }
 
-// Portal Gadget
+// ********************************
+// PLAYER PORTAL GADGET
+// ********************************
 
 export function OnPortalGadgetFireStart(eventPlayer: mod.Player): void {
   if (PCT.IsPlayerDirector(eventPlayer)) {
@@ -583,7 +434,7 @@ export function OnPortalGadgetFireStart(eventPlayer: mod.Player): void {
   const ps = Player.Get(eventPlayer);
   if (!ps || !ps.GetIsCommander()) return;
 
-  const playerPos = PlayerStates.GetEyePosition(eventPlayer);
+  const playerPos = PlayerStateChecks.GetEyePosition(eventPlayer);
 
   console.log(
     `PORTAL GADGET FIRE AT EYE POS: ${playerPos.x.toFixed(4)}, ${playerPos.y.toFixed(4)}, ${playerPos.z.toFixed(4)}`,
@@ -617,7 +468,7 @@ export function OnPortalGadgetFireStart(eventPlayer: mod.Player): void {
       commander: eventPlayer,
       teamId,
     },
-    DEBUG_CONFIG.commanderSpawnMode === "ground", // fromPlayer = true to start raycast from player position instead of camera / tied to Set in Player.SetIsCommander
+    DebugConfig.DEFAULTS.commanderSpawnMode === "ground", // fromPlayer = true to start raycast from player position instead of camera / tied to Set in Player.SetIsCommander
   );
 
   if (!didStartTargeting) {
@@ -644,15 +495,13 @@ export function OnPortalGadgetLaserToggle(
 
   const cameraSession = CommanderCameraManager.GetSessionForPlayer(eventPlayer);
   if (!cameraSession) {
-    if (DEBUG_CONFIG.teleportConfig.enabled) {
+    if (DebugConfig.DEFAULTS.teleport.enabled) {
       const teleportCoords =
-        DEBUG_CONFIG.teleportConfig.teleportCoords[
-          DEBUG_CONFIG.teleportConfig.currentIndex
-        ];
+        DebugConfig.DEFAULTS.teleport.coords[DebugConfig.STATE.teleportIndex];
       mod.Teleport(eventPlayer, teleportCoords, 0);
-      DEBUG_CONFIG.teleportConfig.currentIndex =
-        (DEBUG_CONFIG.teleportConfig.currentIndex + 1) %
-        DEBUG_CONFIG.teleportConfig.teleportCoords.length;
+      DebugConfig.STATE.teleportIndex =
+        (DebugConfig.STATE.teleportIndex + 1) %
+        DebugConfig.DEFAULTS.teleport.coords.length;
     }
     return;
   }
@@ -709,7 +558,29 @@ export function OnPortalGadgetAimStop(eventPlayer: mod.Player): void {
   }
 }
 
-// Raycast
+// ********************************
+// CAPTURE POINT
+// ********************************
+
+export function OnCapturePointCapturing(
+  eventCapturePoint: mod.CapturePoint,
+): void {
+  CapturePointManager.OnCapturePointCapturing(eventCapturePoint);
+}
+
+export function OnCapturePointCaptured(
+  eventCapturePoint: mod.CapturePoint,
+): void {
+  CapturePointManager.OnCapturePointCaptured(eventCapturePoint);
+}
+
+export function OnCapturePointLost(eventCapturePoint: mod.CapturePoint): void {
+  CapturePointManager.OnCapturePointLost(eventCapturePoint);
+}
+
+// ********************************
+// RAYCAST
+// ********************************
 
 export function OnRayCastHit(
   eventPlayer: mod.Player,
@@ -736,7 +607,9 @@ export function OnRayCastMissed(eventPlayer: mod.Player): void {
   CommanderTargeting.OnRayCastMissed(eventPlayer);
 }
 
-// Vehicles
+// ********************************
+// VEHICLE
+// ********************************
 
 export function OnVehicleSpawned(eventVehicle: mod.Vehicle): void {
   VehicleManager.OnVehicleSpawned(eventVehicle);

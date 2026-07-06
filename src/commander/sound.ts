@@ -208,6 +208,8 @@ export class CommanderSFXManager {
     Map<CommanderSFX, mod.SFX>
   >();
 
+  private static readonly timedStopVersionByKey = new Map<string, number>();
+
   public static Init(): void {
     // No preload. SFX are spawned lazily on first use.
   }
@@ -301,10 +303,11 @@ export class CommanderSFXManager {
     mod.PlaySound(sfx, volume, position, attenuationRange);
 
     if (duration > 0) {
-      (async () => {
-        await mod.Wait(duration);
-        mod.StopSound(sfx);
-      })();
+      CommanderSFXManager.ScheduleStopWorld(
+        `world_team:${teamId}:${String(sfxId)}`,
+        sfx,
+        duration,
+      );
     }
 
     return sfx;
@@ -322,10 +325,11 @@ export class CommanderSFXManager {
     mod.PlaySound(sfx, volume, position, attenuationRange);
 
     if (duration > 0) {
-      (async () => {
-        await mod.Wait(duration);
-        mod.StopSound(sfx);
-      })();
+      CommanderSFXManager.ScheduleStopWorld(
+        `world:${String(sfxId)}`,
+        sfx,
+        duration,
+      );
     }
     return sfx;
   }
@@ -347,10 +351,12 @@ export class CommanderSFXManager {
     mod.PlaySound(sfx, volume, position, attenuationRange, team);
 
     if (duration > 0) {
-      (async () => {
-        await mod.Wait(duration);
-        mod.StopSound(sfx, team);
-      })();
+      CommanderSFXManager.ScheduleStopForTeam(
+        `team:${teamId}:${String(sfxId)}`,
+        team,
+        sfx,
+        duration,
+      );
     }
     return sfx;
   }
@@ -371,12 +377,109 @@ export class CommanderSFXManager {
     mod.PlaySound(sfx, volume, position, attenuationRange, player);
 
     if (duration > 0) {
-      (async () => {
-        await mod.Wait(duration);
-        mod.StopSound(sfx, player);
-      })();
+      CommanderSFXManager.ScheduleStopForPlayer(
+        `player:${playerId}:${String(sfxId)}`,
+        playerId,
+        player,
+        sfx,
+        duration,
+      );
     }
     return sfx;
+  }
+
+  private static GetTimedStopVersion(key: string): number {
+    return CommanderSFXManager.timedStopVersionByKey.get(key) ?? 0;
+  }
+
+  private static IncrementTimedStopVersion(key: string): number {
+    const version = CommanderSFXManager.GetTimedStopVersion(key) + 1;
+    CommanderSFXManager.timedStopVersionByKey.set(key, version);
+    return version;
+  }
+
+  private static ScheduleStopForPlayer(
+    key: string,
+    playerId: number,
+    player: mod.Player,
+    sfx: mod.SFX,
+    duration: number,
+  ): void {
+    const version = CommanderSFXManager.IncrementTimedStopVersion(key);
+
+    void (async (): Promise<void> => {
+      await mod.Wait(duration);
+
+      if (CommanderSFXManager.GetTimedStopVersion(key) !== version) {
+        return;
+      }
+
+      if (!mod.IsPlayerValid(player) || Player.GetId(player) !== playerId) {
+        return;
+      }
+
+      mod.StopSound(sfx, player);
+    })();
+  }
+
+  private static ScheduleStopForTeam(
+    key: string,
+    team: mod.Team,
+    sfx: mod.SFX,
+    duration: number,
+  ): void {
+    const version = CommanderSFXManager.IncrementTimedStopVersion(key);
+
+    void (async (): Promise<void> => {
+      await mod.Wait(duration);
+
+      if (CommanderSFXManager.GetTimedStopVersion(key) !== version) {
+        return;
+      }
+
+      mod.StopSound(sfx, team);
+    })();
+  }
+
+  private static ScheduleStopWorld(
+    key: string,
+    sfx: mod.SFX,
+    duration: number,
+  ): void {
+    const version = CommanderSFXManager.IncrementTimedStopVersion(key);
+
+    void (async (): Promise<void> => {
+      await mod.Wait(duration);
+
+      if (CommanderSFXManager.GetTimedStopVersion(key) !== version) {
+        return;
+      }
+
+      mod.StopSound(sfx);
+    })();
+  }
+
+  public static ClearForPlayerId(playerId: number): void {
+    const playerSfx = CommanderSFXManager.sfxByPlayerId.get(playerId);
+
+    if (playerSfx !== undefined) {
+      for (const sfx of playerSfx.values()) {
+        mod.StopSound(sfx);
+        mod.UnspawnObject(sfx);
+      }
+
+      CommanderSFXManager.sfxByPlayerId.delete(playerId);
+    }
+
+    const prefix = `player:${playerId}:`;
+
+    for (const key of Array.from(
+      CommanderSFXManager.timedStopVersionByKey.keys(),
+    )) {
+      if (key.startsWith(prefix)) {
+        CommanderSFXManager.timedStopVersionByKey.delete(key);
+      }
+    }
   }
 
   public static StopForTeam(teamId: number, sfxId: CommanderSFX): void {
@@ -418,14 +521,7 @@ export class CommanderSFXManager {
   }
 
   public static UnspawnForPlayer(playerId: number): void {
-    const playerSfx = CommanderSFXManager.sfxByPlayerId.get(playerId);
-    if (playerSfx === undefined) return;
-
-    for (const sfx of playerSfx.values()) {
-      SFX.Unspawn(sfx);
-    }
-
-    CommanderSFXManager.sfxByPlayerId.delete(playerId);
+    CommanderSFXManager.ClearForPlayerId(playerId);
   }
 
   public static UnspawnAll(): void {

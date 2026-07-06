@@ -2,13 +2,10 @@
 
 import { CommanderManager } from "../commander/commander-manager";
 import { CommanderOutpost } from "../commander/outposts";
-import {
-  DEBUG_CONFIG,
-  SetCommanderSpawnMode,
-  TEAM_FIXED_CAMERAS,
-} from "../main";
+import { DebugConfig } from "../config/debug-config";
+import { MapConfig } from "../config/map-config";
 import { Player } from "../player/player";
-import { Teams, TeamsManager } from "../teams/teams";
+import { Teams } from "../teams/teams";
 import { Logger } from "../utils/debugger";
 import { UI } from "./ui";
 import { UITheme } from "./ui-theme";
@@ -68,7 +65,7 @@ export class InteractPointUI {
           const ps = Player.Get(player);
           if (!ps) return;
 
-          SetCommanderSpawnMode("camera"); // TODO: Remove
+          DebugConfig.SetCommanderSpawnMode("camera");
 
           const teamId = Teams.GetId(mod.GetTeam(player));
 
@@ -87,7 +84,7 @@ export class InteractPointUI {
           ps.SetIsCommander(true);
 
           // TODO: BELOW IS FOR DEBUG ONLY - REMOVE
-          await mod.Wait(20);
+          /*await mod.Wait(20);
           const outpost = CommanderOutpost.GetByTeamId(teamId);
           if (outpost) {
             CommanderOutpost.OnPlayerInteractWithFriendlyOutpost(
@@ -101,7 +98,7 @@ export class InteractPointUI {
               player,
               outpost,
             );
-          }
+          }*/
         },
       },
       {
@@ -113,7 +110,7 @@ export class InteractPointUI {
           const ps = Player.Get(player);
           if (!ps) return;
 
-          SetCommanderSpawnMode("ground"); // TODO: Remove
+          DebugConfig.SetCommanderSpawnMode("ground"); // TODO: Remove
 
           const teamId = Teams.GetId(mod.GetTeam(player));
 
@@ -132,12 +129,14 @@ export class InteractPointUI {
           ps.SetIsCommander(true);
 
           const fixedCameraConfig =
-            TEAM_FIXED_CAMERAS[teamId as keyof typeof TEAM_FIXED_CAMERAS];
+            MapConfig.TEAM_FIXED_CAMERAS[
+              teamId as keyof typeof MapConfig.TEAM_FIXED_CAMERAS
+            ];
           if (!fixedCameraConfig) {
             Logger.NewError(
               "InteractPointUI",
               `No fixed camera configured for team id ${teamId}`,
-              5,
+              23,
             );
             return;
           }
