@@ -8,6 +8,7 @@ import { CommanderManager, CommanderStatus } from "./commander-manager";
 import { CommanderPlayerSFX, CommanderSFXManager } from "./sound";
 import { CommanderTargetUI } from "../ui/ui-commander";
 import { GamemodeConfig } from "../config/gamemode-config";
+import { DebugConfig } from "../config/debug-config";
 
 export class CommanderCameraManager {
   private static readonly rigs: CommanderCameraRig[] = [];
@@ -576,7 +577,9 @@ export class CommanderCameraSession {
         return;
       }
 
-      mod.SetCameraTypeForPlayer(this.player, mod.Cameras.Fixed, this.rig.id);
+      if (DebugConfig.DEFAULTS.commanderSpawnMode === "camera") {
+        mod.SetCameraTypeForPlayer(this.player, mod.Cameras.Fixed, this.rig.id);
+      }
 
       const initializeDurationSeconds =
         GamemodeConfig.VALUES.commanderCamera.initializationDurationSeconds;

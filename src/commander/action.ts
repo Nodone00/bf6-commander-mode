@@ -11,6 +11,7 @@ import { CommanderBoundaries } from "./boundaries";
 import { DebugConfig } from "../config/debug-config";
 import { Teams } from "../teams/teams";
 import { CommanderManager, CommanderStatus } from "./commander-manager";
+import { PCT } from "../utils/pct";
 
 export enum CommanderActionKind {
   Weapon = "weapon",
@@ -558,20 +559,13 @@ export class CommanderTargeting {
     ctx: CommanderActionContext,
     fromPlayer?: boolean,
   ): boolean {
-    const playerId = Player.GetId(ctx.commander);
-    if (playerId === null) return false;
-
-    const didStartTargeting = CommanderTargeting.AcquireTarget(ctx, fromPlayer);
-    if (!didStartTargeting) return false;
-
-    CommanderTargeting.pendingMenuOpenByPlayerId.add(playerId);
-
-    return true;
+    return CommanderTargeting.AcquireTarget(ctx, fromPlayer, true);
   }
 
   public static AcquireTarget(
     ctx: CommanderActionContext,
     fromPlayer?: boolean,
+    openMenuOnHit = false,
   ): boolean {
     const playerId = Player.GetId(ctx.commander);
     if (playerId === null) return false;
@@ -585,19 +579,6 @@ export class CommanderTargeting {
     }
 
     CommanderTargeting.ClearTarget(ctx);
-
-    const cameraPos =
-      CommanderCameraManager.GetCameraPositionForPlayer(ctx.commander) ??
-      V3.Zero();
-
-    if (cameraPos === null) {
-      Logger.NewError(
-        "CommanderTargeting.AcquireTarget",
-        "Failed to acquire camera position",
-        1,
-      );
-      return false;
-    }
 
     let rayStart: V3;
     let groundRayEnd: V3;
@@ -639,10 +620,9 @@ export class CommanderTargeting {
         `Acquiring target from player. Eye position: ${Math.round(playerSnapshot.V3EyePosition.x)}, ${Math.round(playerSnapshot.V3EyePosition.y)}, ${Math.round(playerSnapshot.V3EyePosition.z)}. Facing direction: ${Math.round(playerSnapshot.V3FacingDirection.x)}, ${Math.round(playerSnapshot.V3FacingDirection.y)}, ${Math.round(playerSnapshot.V3FacingDirection.z)}. Ray start: ${Math.round(rayStart.x)}, ${Math.round(rayStart.y)}, ${Math.round(rayStart.z)}. Ground ray end: ${Math.round(groundRayEnd.x)}, ${Math.round(groundRayEnd.y)}, ${Math.round(groundRayEnd.z)}.`,
       );
     } else {
-      const lookRay = CommanderCameraManager.GetCameraLookRayForPlayer(
-        ctx.commander,
-        1000,
-      );
+      const lookRay =
+        PCT.GetFreeCameraLookRayForDirector(ctx.commander, 1000) ??
+        CommanderCameraManager.GetCameraLookRayForPlayer(ctx.commander, 1000);
 
       if (lookRay === null) {
         return false;
@@ -664,6 +644,10 @@ export class CommanderTargeting {
       phase: fromPlayer ? "vertical_ground" : "camera_look",
       requestId,
     });
+
+    if (openMenuOnHit) {
+      CommanderTargeting.pendingMenuOpenByPlayerId.add(playerId);
+    }
 
     const state = CommanderTargeting.GetOrCreateTargetState(ctx.teamId);
     CommanderTargeting.SetTargetStatus(

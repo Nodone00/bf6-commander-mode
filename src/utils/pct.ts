@@ -1443,6 +1443,7 @@ export namespace PCT {
     defaultLookAheadDistance: number;
     defaultMaxPitchUpDeg: number;
     defaultMaxPitchDownDeg: number;
+    freeCamCollisionEnabled: boolean;
   };
 
   type CameraState = {
@@ -1707,6 +1708,10 @@ export namespace PCT {
   let _trackedPathPointsInfo: TrackedPathPointsData;
   let _trackedPathPointsInfoUIRows: TrackedPathPointsRowSchema[];
 
+  let _freeCameraCurrentPosition: V3 | null = null;
+  let _freeCameraCurrentPitch = 0;
+  let _freeCameraCurrentYaw = 0;
+
   /************************
    * Private Constants
    *************************/
@@ -1859,6 +1864,50 @@ export namespace PCT {
     return _isInitialized;
   }
 
+  export function GetIsFreeCameraActive(): boolean {
+    return (
+      GetIsInitialized() &&
+      _cameraState.type === CameraType.Free &&
+      _cameraState.isRunning
+    );
+  }
+
+  export function SetFreeCameraCollisionEnabled(
+    value: boolean,
+    dirPlayer?: mod.Player,
+  ): void {
+    _config.cameraConfig.freeCamCollisionEnabled = value;
+
+    if (!value && dirPlayer !== undefined && mod.IsPlayerValid(dirPlayer)) {
+      FreeCamCollision.Clear(dirPlayer);
+    }
+  }
+
+  export function GetFreeCameraCollisionEnabled(): boolean {
+    return _config.cameraConfig.freeCamCollisionEnabled;
+  }
+
+  export function GetFreeCameraLookRayForDirector(
+    player: mod.Player,
+    distance: number,
+  ): {
+    start: { x: number; y: number; z: number };
+    end: { x: number; y: number; z: number };
+  } | null {
+    if (!GetIsFreeCameraActive()) return null;
+    if (!mod.IsPlayerValid(player)) return null;
+    if (!Player.GetIsDirector(player)) return null;
+    if (_freeCameraCurrentPosition === null) return null;
+
+    const cameraPosition = _freeCameraCurrentPosition;
+    const cameraForward = GetFreeCameraForward();
+
+    return {
+      start: cameraPosition,
+      end: V3.Add(cameraPosition, V3.Scale(cameraForward, distance)),
+    };
+  }
+
   /************************
    * Config and State Creation
    *************************/
@@ -1903,13 +1952,15 @@ export namespace PCT {
     _config = {
       uiPrefix: defaultConfig?.uiPrefix ?? "pct",
       cameraConfig: {
-        defaultMoveSpeed: defaultConfig?.cameraConfig?.defaultMoveSpeed ?? 18,
+        defaultMoveSpeed: defaultConfig?.cameraConfig?.defaultMoveSpeed ?? 10,
         defaultLookAheadDistance:
           defaultConfig?.cameraConfig?.defaultLookAheadDistance ?? 20,
         defaultMaxPitchUpDeg:
           defaultConfig?.cameraConfig?.defaultMaxPitchUpDeg ?? 10,
         defaultMaxPitchDownDeg:
           defaultConfig?.cameraConfig?.defaultMaxPitchDownDeg ?? 10,
+        freeCamCollisionEnabled:
+          defaultConfig?.cameraConfig?.freeCamCollisionEnabled ?? false,
       },
       pathPointConfig: {
         defaultPointCreationDistance:
@@ -1933,7 +1984,6 @@ export namespace PCT {
         spawnChance: defaultConfig?.vfxConfig?.spawnChance ?? 0,
         checkInterval: defaultConfig?.vfxConfig?.checkInterval ?? 0.25,
       },
-      ...defaultConfig,
     };
 
     // State
@@ -4007,6 +4057,54 @@ export namespace PCT {
     );
   }
 
+  function GetForwardFromPitchYaw(pitch: number, yaw: number): V3 {
+    const horizontalForward = V3.Normalize(
+      V3.Create(Math.sin(yaw), 0, Math.cos(yaw)),
+    );
+
+    const horizontalScale = Math.cos(pitch);
+    const verticalScale = -Math.sin(pitch);
+
+    return V3.Normalize(
+      V3.Create(
+        horizontalForward.x * horizontalScale,
+        verticalScale,
+        horizontalForward.z * horizontalScale,
+      ),
+    );
+  }
+
+  function SetFreeCameraCurrentTransform(
+    pos: V3,
+    pitch: number,
+    yaw: number,
+  ): void {
+    _freeCameraCurrentPosition = pos;
+    _freeCameraCurrentPitch = pitch;
+    _freeCameraCurrentYaw = yaw;
+  }
+
+  function GetFreeCameraForward(): V3 {
+    const horizontalForward = V3.Normalize(
+      V3.Create(
+        Math.sin(_freeCameraCurrentYaw),
+        0,
+        Math.cos(_freeCameraCurrentYaw),
+      ),
+    );
+
+    const horizontalScale = Math.cos(_freeCameraCurrentPitch);
+    const verticalScale = -Math.sin(_freeCameraCurrentPitch);
+
+    return V3.Normalize(
+      V3.Create(
+        horizontalForward.x * horizontalScale,
+        verticalScale,
+        horizontalForward.z * horizontalScale,
+      ),
+    );
+  }
+
   function GetPointTowards(from: V3, to: V3, distance: number): V3 {
     const dir = V3.Normalize(V3.Sub(to, from));
     return V3.Add(from, V3.Scale(dir, distance));
@@ -4375,11 +4473,17 @@ export namespace PCT {
         mod.RestrictedInputs.SelectOpenGadget,
         true,
       );
+
+      // Do not restrict FireWeapon in FreeCam.
+      // Commander menu opening depends on PortalGadgetFireStart firing.
+      /*
       mod.EnableInputRestriction(
         dirPlayer,
         mod.RestrictedInputs.FireWeapon,
         true,
       );
+      */
+
       mod.EnableInputRestriction(
         dirPlayer,
         mod.RestrictedInputs.SelectCharacterGadget,
@@ -4656,6 +4760,7 @@ export namespace PCT {
     smoothedTrackedYaw = camStartYaw;
     smoothedTrackedPitch = camStartPitch;
 
+    SetFreeCameraCurrentTransform(camStartPos, camStartPitch, camStartYaw);
     SetCameraTransform(cam, camStartPos, camStartPitch, camStartYaw);
 
     mod.SetCameraTypeForPlayer(dirPlayer, mod.Cameras.Fixed, _fixedCameraId);
@@ -5243,6 +5348,7 @@ export namespace PCT {
       }
 
       if (
+        _config.cameraConfig.freeCamCollisionEnabled &&
         _cameraState.freeCamIsTracking &&
         targetSwitchPhase === TargetSwitchPhase.None &&
         !_cameraState.freeCamIsFocusing &&
@@ -5323,6 +5429,7 @@ export namespace PCT {
         );
       }
 
+      SetFreeCameraCurrentTransform(finalCamPos, finalCamRot.x, finalCamRot.y);
       SetCameraTransform(
         _cameraObject,
         finalCamPos,
@@ -5330,6 +5437,10 @@ export namespace PCT {
         finalCamRot.y,
       );
     }
+
+    _freeCameraCurrentPosition = null;
+    _freeCameraCurrentPitch = 0;
+    _freeCameraCurrentYaw = 0;
 
     mod.SetCameraTypeForPlayer(dirPlayer, mod.Cameras.FirstPerson);
 
@@ -7938,9 +8049,11 @@ export namespace PCT {
       }
 
       (async () => {
-        await mod.Wait(0.5);
+        await mod.Wait(1);
 
-        const playerPosVector = V3.ToVector(Player.GetEyePosition(dirPlayer));
+        const playerPosVector = V3.ToVector(
+          V3.Add(Player.GetEyePosition(player), V3.Create(0, 0, 1)),
+        );
 
         _directorInteractPoint = mod.SpawnObject(
           rtc.InteractPoint,

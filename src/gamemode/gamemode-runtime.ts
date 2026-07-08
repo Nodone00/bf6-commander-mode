@@ -75,8 +75,6 @@ export class GamemodeRuntime {
     UITheme.Init();
     TeamsManager.Init();
 
-    DebugConfig.SetCommanderSpawnMode("camera"); // TODO: Remove
-
     mod.SetGameModeTimeLimit(
       GamemodeConfig.VALUES.gameTime.matchTimeLimitMinutes * 60 +
         GamemodeConfig.VALUES.gameTime.preMatchCountdownSeconds,

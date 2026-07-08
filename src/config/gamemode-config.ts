@@ -3,7 +3,7 @@ export namespace GamemodeConfig {
     nightMode: false,
 
     tickets: {
-      startingAmount: 2000, // Starting tickets for each team at the beginning of the match
+      startingAmount: 4000, // Starting tickets for each team at the beginning of the match
       bleedPerPlayerDeploy: 1, // Tickets lost per player deployment. Note: Ticket bleed per capturepoint is set in map-config.ts for each capture point individually
       ticketsLowVoiceOverThreshold: 100, // Threshold for low tickets sound effect to play (when tickets are at or below this value)
     },
@@ -71,7 +71,7 @@ export namespace GamemodeConfig {
         maxCharges: 2, // Maximum number of charges
         damageRadius: 20, // Radius in meters for the damage area of the strike
         maxPlayerDamage: 130, // Maximum damage that can be dealt to a player (at the center of the strike)
-        maxVehicleDamage: 400, // Maximum damage that can be dealt to a vehicle (at the center of the strike)
+        maxVehicleDamage: 480, // Maximum damage that can be dealt to a vehicle (at the center of the strike)
         impactSmokeDurationSeconds: 30, // Duration in seconds for the impact smoke FX that follows
       },
 

@@ -38,7 +38,7 @@ import { GameModeInfoUI } from "./ui/ui-gamemode-info";
 //********************************
 // COMMANDER MODE
 // BY: NODONE
-// VERSION: 1.0.0
+// VERSION: 1.1.0
 //
 // THANK YOU:
 // TabbedScamper: High-Poly Portal Project + Extended Terrain (Godot plugin)
@@ -69,7 +69,9 @@ export async function OnGameModeStarted(): Promise<void> {
   // Portal Camera Toolkit (PCT)
   // ***
 
-  //PCT.Initialize(3003, "3296");
+  if (DebugConfig.DEFAULTS.portalCameraToolkitEnabled) {
+    PCT.Initialize(3003, "3296");
+  }
 
   // ***
   // BF6 Commander Mode initialization
@@ -463,12 +465,21 @@ export function OnPortalGadgetFireStart(eventPlayer: mod.Player): void {
   const teamId = Teams.GetId(mod.GetTeam(eventPlayer));
   if (teamId === null) return;
 
+  const usePCTFreeCamTargeting =
+    PCT.GetIsInitialized() &&
+    PCT.IsPlayerDirector(eventPlayer) &&
+    PCT.GetIsFreeCameraActive();
+
+  const targetFromPlayer =
+    DebugConfig.DEFAULTS.commanderSpawnMode === "ground" &&
+    !usePCTFreeCamTargeting;
+
   const didStartTargeting = CommanderTargeting.AcquireTargetForMenu(
     {
       commander: eventPlayer,
       teamId,
     },
-    DebugConfig.DEFAULTS.commanderSpawnMode === "ground", // fromPlayer = true to start raycast from player position instead of camera / tied to Set in Player.SetIsCommander
+    targetFromPlayer,
   );
 
   if (!didStartTargeting) {

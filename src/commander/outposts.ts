@@ -648,9 +648,6 @@ export class CommanderOutpost {
     if (CommanderManager.GetTeamIdHasCommander(teamId)) {
       return null;
     }
-    if (DebugConfig.DEFAULTS.commanderSpawnMode === "camera") {
-      DebugConfig.SetCommanderSpawnMode("camera");
-    }
 
     const ps = Player.Get(player);
     if (!ps) return null;
