@@ -38,7 +38,7 @@ import { GameModeInfoUI } from "./ui/ui-gamemode-info";
 //********************************
 // COMMANDER MODE
 // BY: NODONE
-// VERSION: 1.1.0
+// VERSION: 1.1.1
 //
 // THANK YOU:
 // TabbedScamper: High-Poly Portal Project + Extended Terrain (Godot plugin)
@@ -327,7 +327,7 @@ export function OnPlayerEarnedKillAssist(
 // PLAYER AREA TRIGGER
 // ********************************
 
-export function OnPlayerEnterAreaTrigger(
+/*export function OnPlayerEnterAreaTrigger(
   player: mod.Player,
   areaTrigger: mod.AreaTrigger,
 ): void {
@@ -377,8 +377,15 @@ export function OnPlayerEnterAreaTrigger(
       `Healing vehicle ${mod.GetObjId(playerVehicle)} for player ${mod.GetObjId(player)}`,
     );
     mod.Heal(playerVehicle as mod.Vehicle, 500);
-  }*/
-}
+  }
+}*/
+
+/*export function OnPlayerExitAreaTrigger(
+  eventPlayer: mod.Player,
+  eventAreaTrigger: mod.AreaTrigger,
+): void {
+  void
+}*/
 
 // ********************************
 // PLAYER CAPTURE POINT

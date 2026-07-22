@@ -103,13 +103,13 @@ export class CommanderOutpost {
     }
 
     const interactPointTransform = mod.GetObjectTransform(
-      mod.GetSpatialObject(this.interactPointObjId),
+      mod.GetInteractPoint(this.interactPointObjId),
     );
     if (!interactPointTransform) {
       Logger.NewError(
         "CommanderOutpost",
         `Could not get transform of interact point object with ID ${this.interactPointObjId} for team ${this.teamId}`,
-        7,
+        6.2,
       );
       return;
     }
