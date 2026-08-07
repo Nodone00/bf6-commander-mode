@@ -10,6 +10,9 @@ CommanderOutPostInteractPoint-Team2: 152
 HQTeam1: 201
 HQTeam2: 202
 
+Team1HQAA: 401
+Team2HQAA: 402
+
 Team1HQ-AreaTrigger: 211
 Team2HQ-AreaTrigger: 212
 

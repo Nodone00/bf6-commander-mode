@@ -38,7 +38,7 @@ import { GameModeInfoUI } from "./ui/ui-gamemode-info";
 //********************************
 // COMMANDER MODE
 // BY: NODONE
-// VERSION: 1.1.1
+// VERSION: 1.2.0
 //
 // THANK YOU:
 // TabbedScamper: High-Poly Portal Project + Extended Terrain (Godot plugin)

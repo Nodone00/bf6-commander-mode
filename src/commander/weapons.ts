@@ -128,16 +128,24 @@ export class MissileStrikeAction extends CommanderAction {
         )
       : targetPos;
 
+    const impactPosVector = V3.ToVector(impactPos);
+
     VFX.Spawn(
       mod.RuntimeSpawn_Common.FX_Bomb_Mk82_AIR_Detonation,
-      V3.ToVector(impactPos),
+      impactPosVector,
       true,
+    );
+
+    mod.SpawnObject(
+      mod.RuntimeSpawn_GolmudRailway.CraterMaker_Large_Dynamic,
+      impactPosVector,
+      Vector.Zero(),
     );
 
     SFX.SpawnAndPlay(
       mod.RuntimeSpawn_Common
         .SFX_Destruction_Buildings_SolarArray_Large_Distant_OneShot3D,
-      V3.ToVector(impactPos),
+      impactPosVector,
       {
         volume: 1.4,
         attenuationRange: 3000,
@@ -147,7 +155,7 @@ export class MissileStrikeAction extends CommanderAction {
     if (mod.IsPlayerValid(ctx.commander)) {
       ApplyExplosionDamageToEnemies({
         source: "Missile Strike",
-        explosionPos: V3.ToVector(impactPos),
+        explosionPos: impactPosVector,
         radius:
           GamemodeConfig.VALUES.commanderAbilities.precisionStrike.damageRadius,
         maxPlayerDamage:
@@ -162,7 +170,7 @@ export class MissileStrikeAction extends CommanderAction {
     } else {
       ApplyExplosionDamageToEnemies({
         source: "Missile Strike",
-        explosionPos: V3.ToVector(impactPos),
+        explosionPos: impactPosVector,
         radius:
           GamemodeConfig.VALUES.commanderAbilities.precisionStrike.damageRadius,
         maxPlayerDamage:
@@ -177,7 +185,7 @@ export class MissileStrikeAction extends CommanderAction {
 
     VFX.Spawn(
       mod.RuntimeSpawn_Common.FX_BASE_Smoke_Pillar_Black_L,
-      V3.ToVector(impactPos),
+      impactPosVector,
       true,
       {
         duration: 30,
@@ -186,7 +194,7 @@ export class MissileStrikeAction extends CommanderAction {
 
     VFX.Spawn(
       mod.RuntimeSpawn_Common.FX_BD_Huge_Horizon_Exp,
-      V3.ToVector(impactPos),
+      impactPosVector,
       true,
     );
   }
