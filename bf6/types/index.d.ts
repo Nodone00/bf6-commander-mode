@@ -1,7 +1,7 @@
 /////////////////////////////////////////////////////////////////////////////
 //
 // Generated automatically. Do *NOT* modify the contents of this file.
-// Version: 1.3.3.0
+// Version: 1.4.2.0
 //
 /////////////////////////////////////////////////////////////////////////////
 
@@ -291,6 +291,7 @@ declare namespace mod {
     CallIn_UAV_Overwatch,
     CallIn_Weapon_Drop,
     Class_Adrenaline_Injector,
+    Class_Handheld_Jammer,
     Class_Motion_Sensor,
     Class_Repair_Tool,
     Class_Supply_Bag,
@@ -316,6 +317,7 @@ declare namespace mod {
     Mask_Gas,
     Mask_NVG,
     Melee_Combat_Knife,
+    Melee_EOD_Bot_Arm,
     Melee_Hunting_Knife,
     Melee_Ice_Axe,
     Melee_Serrated_Blade,
@@ -397,6 +399,7 @@ declare namespace mod {
     Granite_MilitaryStorage,
     Granite_TechCampus,
     Granite_Underground,
+    Isolated,
     Limestone,
     Outskirts,
     Plaza,
@@ -21583,6 +21586,884 @@ declare namespace mod {
     WreckTruck_01_Bed_01,
     ZS_Barrack_01_A_LightingPropsA,
   }
+  export enum RuntimeSpawn_Isolated {
+    ACModule_02,
+    ACUnit_03_animated,
+    ACUnit_03_Running,
+    ACUnit_04,
+    ACUnit_04_Off,
+    ACUnitWindow_01,
+    ACUnitWindow_01_A,
+    ACUnitWindow_01_E,
+    AgaveAmericanaPotted_01_S_A,
+    AgaveAmericanaPotted_01_S_B,
+    AirConClusterBuildingSide_01,
+    Airconditioner_01_B,
+    AirControlTower_01_Isolated,
+    AirControlTower_01_PropsA_Isolated,
+    AirfieldBlastBarrier_01,
+    AirplaneJAS39_Repair_01,
+    AlleyTrash_01,
+    AlleyTrash_02,
+    AlleyTrash_03,
+    AlleyTrash_04,
+    AlleyTrash_05,
+    AlleyTrash_06,
+    AlleyTrash_07,
+    AlleyTrash_08,
+    AluminumGangway_01_1024,
+    AmmoStack_01,
+    Antenna_01,
+    AntennaMast_01,
+    AntennaMastMetal_01,
+    AntennaSmall_01_B,
+    AraliaJapanese_01_M,
+    AraliaJapanese_01_S,
+    Area_01_Base,
+    Area_01_MechanicalRoom_01,
+    Area_02_Base,
+    Area_02_SetDressing,
+    Area_04_Base,
+    Area02_Scaffolding_01,
+    Area02_Structure_01,
+    AsphaltChunks_01,
+    AsphaltChunks_01_Snow,
+    AsphaltChunks_02,
+    AsphaltChunks_03,
+    AttackerHQAll_01,
+    AwningPlastic_01_512,
+    Badlands_Flankbus,
+    BagTarp_01,
+    Banana_01_S,
+    Banana_01_S_B,
+    Banana_01_S_C,
+    Banana_01_S_D,
+    BananaPlant_01_S_A,
+    BananaPlant_01_S_B,
+    BananaPotted_01_S_C,
+    BananaPotted_02_S_B,
+    BananaWi01_M,
+    BananaWi01_M_B,
+    BananaWildPotted_01_M_A_Oriental,
+    BarbedWire_01_512_CV90,
+    BarbedWire_01_A,
+    Barrack_02_B_Props,
+    Barrack_02_B_Props_B,
+    Barrack_02_E,
+    Barrack_02_F,
+    Barrack_02_RadarComProps_A_MP_Isolated,
+    BarrackCylindrical_Airstrip_01_LightingProps,
+    BarrackCylindrical_Airstrip_01_Props_B,
+    BarrackCylindrical_Props_D_MP_Isolated,
+    BarrelLabratory_01_cluster_A_2x3,
+    BarrelLabratory_01_cluster_A_2x3_DDPF,
+    BarrelOil_01,
+    BarrelOil_01_B,
+    BarrelOilExplosive_01_DDPF_B,
+    Barrels_01,
+    BarrierBlockConcrete_01_256x120,
+    BarrierBlockConcrete_02_128_120_B,
+    BarrierBlockConcrete_03_128_120,
+    BarrierBlockConcreteRound_01,
+    BarrierConcreteWall_01,
+    BarrierConcreteWall_01_160x385,
+    BarrierConcreteWall_01_192x320_A_DDPF,
+    BarrierConstruction_01_256_120_DDPF,
+    BarrierConstructionFenceMetal_01_256_300,
+    BarrierHesco_01_128x240,
+    BarrierHesco_01_128x240_DDPF,
+    BarrierHescoWire_Straight_01_256,
+    BarrierJerseyFence_01,
+    BarrierJerseyFence_02,
+    BarStool_01_B,
+    BarTableLong_01,
+    BasketCluster_01,
+    BDN_Building_02,
+    Beach_TennisCourts_02,
+    Beachfront_OutdoorDining_01,
+    BeachLoungeChair_01,
+    BeachSteps_L_01,
+    BeamRefinery_01_A_32x32x768,
+    BeechJapanese_01_L,
+    BeechJapanese_01_L_B,
+    BeechJapanese_01_M,
+    BeechJapanese_01_M_B,
+    BeerBoxStack_01_A,
+    BeerBoxStack_01_B,
+    BenchRural_01,
+    BenchWood_01,
+    Bicycle_01_B,
+    BikeRackLong_01,
+    BikeURack_01,
+    BlockageNetRoofDestroy,
+    BoarderFence_01_Signage_01,
+    Bollard_01_1024,
+    Bollard_01_256,
+    Bollard_01_512,
+    Bollard_01_A,
+    Bollard_01_D,
+    Bollard_02_A,
+    BollardWood_01,
+    BollardWood_02,
+    BorderFence_01_1024,
+    BorderFenceDoor_01,
+    BorderFenceDoorFrame_01,
+    BorderFencePole_01,
+    BorderFenceTarp_01_2048,
+    BorderFenceTarp_01_512,
+    BorderFenceTarp_01_512_Angled,
+    BorderFenceTarp_01_512_B,
+    BottleBox_02_Plaza,
+    BottleCrate_01_B,
+    Bougainvillea_01_L_A,
+    Bougainvillea_01_L_B,
+    Bougainvillea_01_M_B,
+    BougainvilleaPotted_01_M,
+    BoxCardboard_01_A,
+    BoxCardboard_01_B,
+    BoxesCardboardStack_02_A,
+    BoxesCardboardStack_02_C,
+    BoxesCardboardStack_03_A,
+    BoxesCardboardStack_03_B,
+    Boxwood_01_L,
+    BoxwoodPotted_01_S_A,
+    BoxwoodWall_01_1024x120,
+    BoxwoodWall_01_256x120,
+    BoxwoodWall_01_512x120,
+    BoxwoodWall_01_512x220,
+    BR_EAS_Pagoda_01,
+    BR_MilitaryBrickBuildingWall_02_Back_B,
+    BR_PlasterWall_01_B_C10,
+    BR_StoneFoundationWall_01_1536x384_B,
+    BR_StorageRoof_01_A_1024x512,
+    BR_StorageRoof_01_A_512,
+    BR_WallCompound_02_352x512,
+    BR_WallCompoundPillar_02_352,
+    BR_WallResidential_01_256,
+    BR_WallResidential_01_512,
+    BR_WallResidential_01_End,
+    BrickConcretePile_01,
+    Bridge_Facade_02,
+    BrokenTruck_02,
+    Bucket_01,
+    BunkerRuin_02,
+    BunkerWall_01_A_Broken,
+    BunkerWall_02,
+    BusOnSide_Occluders,
+    BusStop_01_C,
+    CableFloor_02,
+    CableRoll_01,
+    CafeTable_01_A,
+    Campfire_01,
+    CanopyMetal_01_A,
+    CanopyMetalFrame_01,
+    CantileverUmbrella_01,
+    CarAmericanaTarped_03,
+    CarAmericanaTarped_03_B,
+    CardboardBoxes_01_B,
+    CarpetSquareMedium_01_256x128,
+    CarSedan_01_B,
+    CarSedan_01_Door_FrontLeft,
+    CarSedan_01_Door_FrontRight,
+    CarSedan_01_Door_RearLeft,
+    CarSedan_01_Door_RearRight,
+    CarSedan_01_Hood,
+    CarSedan_01_LeftFrontBothBackOpen,
+    Cart_01,
+    CementBags_01_256x60_Grain,
+    CementBagsPile_01,
+    ChainLinkFence_01_313,
+    ChainLinkFenceTarp_01_1024,
+    ChairWooden_01_B,
+    CharcoalGrill_01,
+    ChemicalPlantPumpStation_01,
+    ChemicalPlantPumpStation_02,
+    ChemicalPlantStructure_01,
+    ChemicalPlantStructure_02,
+    ChemicalStorage_StorageFacility_02,
+    CinderblockWall_01_A_256x120x64,
+    CinderblockWall_01_B_256x120x64,
+    CityBikeRack_02,
+    ClamshellCabanas_01,
+    ClothHangingStatic_01,
+    ClothHangingStatic_02,
+    CoastalRock_Cluster_02,
+    CombatVehicleContainer_02_WalkerSenexContainer,
+    CommandPost_01_PropsB_1,
+    CommunicationTable_01,
+    ConcreteBarriers_02,
+    ConcreteBoatSlips_01,
+    ConcreteBoatSlips_01_384_end,
+    ConcreteBoatSlips_01_384x512,
+    ConcreteBunkerWall_384X512,
+    ConcreteCover_01,
+    ConcreteCover_02,
+    ConcreteCover_06,
+    ConcreteCurb_Large_256,
+    ConcreteEntrance_01_Wall_01,
+    ConcreteEntrance_01_Wall_02,
+    ConcreteFoundation_01_1536x384,
+    ConcreteFoundation_01_192_384,
+    ConcreteFoundation_01_192x384_CCW45,
+    ConcreteFoundation_01_192x384_CCW90,
+    ConcreteFoundation_01_192x384_CW90,
+    ConcreteFoundation_01_256x128,
+    ConcreteFoundation_01_256x128_Pickup,
+    ConcreteFoundation_01_256x256_C90,
+    ConcreteFoundation_01_256x256_C90_Pickup,
+    ConcreteFoundation_01_512x128,
+    ConcreteFoundation_01_512x128_Pickup,
+    ConcreteFoundation_01_768x384_A_Railing,
+    ConcreteFoundationMetalRailing_01_1536x384,
+    ConcreteFoundationMetalRailing_01_192_384,
+    ConcreteFoundationMetalRailing_01_192x384_CCW22,
+    ConcreteFoundationMetalRailing_01_192x384_CCW45,
+    ConcreteFoundationMetalRailing_01_192x384_CCW90,
+    ConcreteFoundationMetalRailing_01_384x384,
+    ConcreteFoundationMetalRailing_01_384x384_Elevation,
+    ConcreteFoundationMetalRailing_01_768x384,
+    ConcreteHangar_01_Props,
+    ConcreteHarborWall_02_2048,
+    ConcreteHarborWall_02_2048_B,
+    ConcreteHarborWall_02_256,
+    ConcreteHarborWall_02_256_B,
+    ConcreteHarborWall_02_512,
+    ConcreteHarborWall_02_512_B,
+    ConcreteHarborWall_02_CornerIn,
+    ConcreteHarborWall_02_CornerIn_B,
+    ConcreteHarborWall_02_CornerOut,
+    ConcreteHarborWall_02_Recessed,
+    ConcreteHarborWall_02_Recessed_B,
+    ConcreteParkingBlock_01,
+    ConcreteRectangularBlock_C,
+    ConcreteRubbleSlab_01,
+    ConcreteStairs_01_A_192x192x384,
+    ConcreteStairs_01_B_256x192x384,
+    ConcreteStairs_01_B_512x384,
+    ConcreteStairs_01_C_1024x384,
+    CondoPlanter_02_256_B,
+    Construction_WoodStack_02,
+    Construction_WoodStack_03,
+    ConstructionBarrierSet_01_C,
+    ConstructionContainer_01,
+    ConstructionHangingTarps_01_D,
+    ConstructionSite_03_B,
+    ConstructionSite_04_PropsA,
+    ConstructionSite_04_PropsC,
+    ConstructionSiteScaffolding_Golmud,
+    ConstructionTarps_01_B_512x512,
+    Container_02_Closed_DDGolmud,
+    Container_02_Closed_DDPF,
+    Container_02_Closed_ShipIt_DDPF,
+    Container_02_Closed_WalkerSenex_DDPF,
+    Container_02_Door_A,
+    Container_02_Door_B,
+    Container_02_Open_G,
+    Container_OutdoorEatery_01_Isolated,
+    ContainerBox_01,
+    ContainerBox_02_B,
+    ContainerBox_02_DDPF,
+    ContainerStandard_01_640_MovingPlartorm,
+    ContainerStandard_01_640_Occluder,
+    ContainerStandard_Damaged_01_640,
+    ContainerStandardOpen_01_640,
+    ContainerStandardOpenSidewall_01_640_B,
+    ContainerTrash_01,
+    CornerCommercialBillboards_01,
+    CounterStore_02,
+    CountryClubFoundation_01_B_Attachements,
+    CoveredStorage_02,
+    CoveredStorage_04,
+    CoverMedium_02,
+    CraneStatue_01,
+    CrateMetal_01_D,
+    CrateMetalWide_01_A,
+    CrateMetalWide_01_B,
+    CratePack_03,
+    CratePallet_01,
+    CratePallet_02_B,
+    CraterHugeDown_High_02_MP_Isolated,
+    CraterHugeDown_High_03_MP_Isolated,
+    CraterHugeDown_High_05_MP_Isolated,
+    CraterHugeDown_High_06_MP_Isolated,
+    CraterLargeDown_High_01,
+    CraterLargeDown_High_01_Contaminated,
+    CraterMaker_Large_Dynamic,
+    CraterMaker_Large_Hard,
+    CraterMaker_Large_Soft,
+    CraterMaker_Medium_Dynamic,
+    CraterMaker_Medium_Hard,
+    CraterSmallDown_High_01_Contaminated,
+    CrateWood_01_E,
+    CrateWooden_02,
+    CurbCurve_01_CC11,
+    CurbCurve_01_CC22,
+    CurbCurve_01_CV11,
+    CurbCurve_01_CV22,
+    CurbCurve_01_CV45,
+    CurbEnd_01_CC90,
+    CurbRamp_01_1024,
+    CurbRamp_01_512,
+    CurbSet_01_256_SunkenEnd,
+    CurbSetEdge_01_128,
+    CurbSetEdge_01_256,
+    CurbSetEdge_01_256_B,
+    CurbSetEdge_01_512,
+    CurbSetEdge_01_C90_Soft,
+    CurbSetThin_01_1024_Deformed,
+    CurbStraight_01_256_Broken,
+    CurbStraight_01_256_Ramp,
+    DailyNecessities_01,
+    DamagePartConcrete_03,
+    DE_Container_02_Shipit_JP_01,
+    Dead_01_M_A,
+    DeadStump_01_M_D,
+    DeadStump_01_M_D_Burning,
+    DebrisWoodPile_05,
+    DebrisWoodPile_06,
+    Decal_PuddleLong_01,
+    Decal256x256_Destructible,
+    DefenderTunnelA_01,
+    DefendertunnelB_01,
+    DefendertunnelC_01,
+    DestroyedTreeLine_01,
+    DigitalScale_01,
+    DogwoodEvergreen_01_S,
+    DogwoodEvergreen_01_S_A,
+    DogwoodEvergreen_01_S_B,
+    DogwoodEvergreen_01_S_D,
+    DogwoodEvergreen_01_S_F,
+    DogwoodEvergreen_01_S_G,
+    DogwoodRedOsier_01_2x,
+    DracaenaPotted_01_S_A,
+    DracaenaPotted_01_S_B,
+    DracaenaPotted_01_S_C,
+    Dumpster_01_FullDusty,
+    Dumpster_04,
+    Dumpster_04_B,
+    EAS_BambooFence_01_256,
+    EAS_BambooFence_01_512,
+    EAS_BoatEngine_01,
+    EAS_CliffBase_03,
+    EAS_CliffBase_03_APmesh,
+    EAS_CliffBase_03_APmesh_NoDeform,
+    EAS_CliffBase_03_B,
+    EAS_CliffBase_03_HFD,
+    EAS_CliffBaseFlat_01,
+    EAS_CliffBaseFlat_02,
+    EAS_CliffHuge_01,
+    EAS_CliffHuge_01_Near,
+    EAS_CliffSegment_01,
+    EAS_CliffSegment_01_APmesh_NoDeform,
+    EAS_CliffSegment_01_B,
+    EAS_Cliffsegment_02,
+    EAS_CountryClub_Isolated_01,
+    EAS_CountryClub_Isolated_01_PropsA,
+    EAS_FishRackFlat_01,
+    EAS_HouseRuralLarge_01_Isolated,
+    EAS_HouseRuralLarge_01_PropsA_Isolated,
+    EAS_HouseRuralLarge_01_SideDoor_Isolated,
+    EAS_HouseRuralLarge_01_SideDoor_PropsA_Isolated,
+    EAS_HouseRuralSmall_01_A_Isolated,
+    EAS_HouseRuralSmall_01_PropsA_Isolated,
+    EAS_HouseRuralSmall_01_PropsB_Isolated,
+    EAS_HouseRuralSmall_02_A_Isolated,
+    EAS_HouseRuralSmall_02_Mirrored_Isolated,
+    EAS_HouseRuralSmall_02_Mirrored_PropsA_Isolated,
+    EAS_HouseRuralSmall_02_Mirrored_PropsB_Isolated,
+    EAS_HouseRuralSmall_02_Mirrored_PropsC_Isolated,
+    EAS_HouseRuralSmall_02_PropsA_Isolated,
+    EAS_HouseRuralSmall_02_PropsB_Isolated,
+    EAS_HouseRuralSmall_02_PropsC_Isolated,
+    EAS_HouseRuralSpareRoomAddon_01_Isolated,
+    EAS_HouseRuralSpareRoomAddon_01_PropsA_Isolated,
+    EAS_HouseVillageLarge_01_House_A_Isolated,
+    EAS_HouseVillageLarge_01_House_PropsA_Isolated,
+    EAS_HouseVillageLarge_01_Store_A_Isolated,
+    EAS_HouseVillageLarge_01_Store_PropsA_Isolated,
+    EAS_HouseVillageLarge_01_Store_PropsB_Isolated,
+    EAS_LogBeach_01,
+    EAS_OceanHorizon_01,
+    EAS_Pagoda_01,
+    EAS_Pool_01,
+    EAS_Resort_01,
+    EAS_Resort_01_PropsA,
+    EAS_Resort_Pergola_01,
+    EAS_ResortEntranceSign,
+    EAS_ResortEntranceSign_Addon,
+    EAS_ResortNavigationSign_Isolated,
+    EAS_ResortPlanterGB_01_CC22,
+    EAS_ResortWallSIgn_01,
+    EAS_ResortWallSIgn_02,
+    EAS_RockLarge_01,
+    EAS_RockLarge_02,
+    EAS_RockLarge_03,
+    EAS_RockLarge_04,
+    EAS_RockLarge_05,
+    EAS_RockMedium_03,
+    EAS_RockMedium_05,
+    EAS_RockMedium_06,
+    EAS_RockMedium_07,
+    EAS_RockSmall_01,
+    EAS_RockSmall_05,
+    EAS_RootsRidge_01,
+    EAS_RuralRoadSign_01_Triangle,
+    EAS_Sakurajima_Vulcano,
+    EAS_StoreBanner_01,
+    EAS_TreeSupport_01,
+    EAS_VendingMachine_01,
+    EAS_VendingMachine_02,
+    EAS_WallRetaining_01,
+    EAS_WallRetaining_C90,
+    EAS_WallRetaining_CV90,
+    EAS_WarehouseResidential_01_Isolated,
+    EAS_WarehouseResidential_01_PropsA_Isolated,
+    EAS_WoodBoat_01,
+    EAS_WoodBoat_01_B,
+    ElectricalBox_04_B,
+    ElectricalBox_05,
+    EntrancePrivate_01,
+    EuonymusGreen_01_4x,
+    Evacuated_01_SafetyVest,
+    ExtendedSignCircle_01,
+    ExtractionHelipad_01,
+    FallenTruck_03,
+    FallenTruck_07,
+    FallenTruck_08,
+    FallenTruck_10,
+    FenceMetal_01_512_A,
+    FenceMobile_01,
+    FencePlywoodStraight_01_256_B,
+    FencePlywoodStraight_01_512,
+    FenceWire_01_512,
+    FernBirdsNest_01_S,
+    FernBirdsNest_01_S_B,
+    Ficus_01_L_A,
+    Ficus_01_L_A_Crossplanes,
+    Ficus_01_L_C,
+    Ficus_01_L_C_Crossplanes,
+    ficus_01_m,
+    Ficus_01_M_A_Crossplanes,
+    FigWeepingPotted_01_M_A,
+    FigWeepingPotted_01_M_B,
+    FilledCargoTruck_03,
+    FireHydrant_01_C,
+    FirePit_01,
+    FlagPole_01,
+    FlagPole_US_NoDMG,
+    FloatingPontoonCenter_01,
+    FloatingPontoonRamp_01,
+    FloorPlate_01_256x128,
+    FloorPlate_01_512x128,
+    Flowermisc_08_S_A,
+    FlowerMiscPotted_01_S_A,
+    FlowerMiscPotted_05_S,
+    FlowerMiscPotted_09_S,
+    Forklift_01_DDPF,
+    FortifiedBus,
+    FortLyndonSign_01,
+    FoundationStaircase_01,
+    FoundationStairs_01_128x512,
+    FoundationStairs_01_224x192,
+    FoundationStairs_01_256x64,
+    FoundationStairs_01_448x192,
+    FoundationStairs_01_512x64_Contaminated,
+    FoundationStairs_01_C90,
+    FoundationWall_01_1024,
+    FoundationWall_01_1024_B,
+    FoundationWall_01_256,
+    FoundationWall_01_512,
+    FoundationWall_01_512_SlopeSteepLeft,
+    FoundationWall_01_CV90,
+    FoundationWallCorner90_01_A,
+    FoundationWallCorner90_01_B,
+    FoundationWallCorner90_Tall_01_B,
+    FoundationWallStraight_01_A_128,
+    FoundationWallStraight_01_A_256,
+    FoundationWallStraight_01_A_512,
+    Fracking_01,
+    FreezerShop_01,
+    FuelTrailer_01,
+    FXPalmMexican_03_L_A_Burnt,
+    GAirplaneJAS39_01_A_Green,
+    GarbageCluster_01A,
+    GardenTable_01,
+    GasCutterTank_01_DDPF,
+    GCarSedan_01_MPIsolated_01,
+    GCarSedan_01_MPIsolated_02,
+    Generator_01,
+    GiantFern_01_M,
+    GM1083CargoTruck_01,
+    GM1083CargoTruck_01_Fuel,
+    GRN_MilitaryRD_FuelStation,
+    GRN_RD_DishLarge_01_LightingProps,
+    GRN_StorefrontBlock_01_Attachments,
+    GRN_StorefrontBlock_05_Attachments,
+    GRN_StorefrontBlock_16_Attachments,
+    GScooterClassic_01_Config_01,
+    GSportFishingBoat_01_Trailer,
+    GTruckDelivery_01,
+    GTruckDelivery_01_Cargo01,
+    GTruckDelivery_01_MPIsolated_01,
+    GTruckDelivery_01_MPIsolated_02,
+    GTruckDelivery_01_OpenTrunk_01,
+    Guard_Post,
+    GuardTower_01,
+    GuardTower_01_B,
+    GuardTower_01_PropsA,
+    GuardTower_01_PropsA_MP_Isolated,
+    GuardTower_05_MP_Isolated,
+    GuardTower_05_PropsA_MP_Isolated,
+    GuardTowerGround_01,
+    GuardTowerPlatform_01,
+    GVanCargo_01,
+    GVanCargo_01_MPIsolated_01,
+    GVanCargo_01_MPIsolated_02,
+    GVanPassenger_01,
+    GVanPassenger_01_MPIsolated_01,
+    HalfaGrass_01_M,
+    HalfaGrass_01_S,
+    HalfaGrass_01_S_B,
+    HarborBlock_Edge_1024_Simple,
+    HarborBlock_Side_1024_512,
+    HarborSteps_01_1024,
+    HarborSteps_01_512,
+    HarborSteps_01_CC22,
+    HarborWall_Broken,
+    HarborWall_Broken_Cflag,
+    HatchGroundRural_01,
+    HescoWall_Straight_Nest_1024,
+    HighwayCurb_01_256,
+    HighwayCurb_01_512,
+    HighwayOverpassProps_01,
+    HouseRuralLarge_01_A_PropsA,
+    HouseRuralLargeBalcony_01,
+    HouseRuralSmall_02_A_Props,
+    HVAC_01,
+    IsolatedWalkBridge_01,
+    IvyCapeInnerCorner_01,
+    IvyCapeLargeWall_01,
+    IvyCapeWall_512_01,
+    IvyCapeWall_512_02,
+    IvyJapaneseHydrangeaBottom_01_M,
+    IvyJapaneseHydrangeaBottom_01_M_B,
+    IvyJapaneseHydrangeaFence_01_M,
+    IvyJapaneseHydrangeaFenceVines_01_M_A,
+    IvyJapaneseHydrangeaLargeVines_01,
+    IvyJapaneseHydrangeaLargeVines_02,
+    IvyJapaneseHydrangeaLargeWall_01,
+    IvyJapaneseHydrangeaLargeWall_02,
+    IvyJapaneseHydrangeaTrunk_01_M,
+    IvyJapaneseHydrangeaWall_512_01,
+    Jayville_Tree_01,
+    JellyfishNetBall_02,
+    JellyfishNets_02_1024,
+    JerryCan_01_DDPF,
+    JetPile,
+    JetTunnelRuin,
+    Kayak_01,
+    KayakRack_01,
+    KRails_01_DDPF,
+    LadderWood_01,
+    LampPostStadium_01,
+    LampPostStadium_Rect_01,
+    Landscaping_04,
+    LawnMower_01_A,
+    LFX_StreetLight_02,
+    LICPLA_Bespoke_Japan_01,
+    LICPLA_Bespoke_Japan_02,
+    LICPLA_Bespoke_Japan_03,
+    LICPLA_Bespoke_Japan_05,
+    LICPLA_Bespoke_Japan_06,
+    LICPLA_Bespoke_Japan_07,
+    LICPLA_Bespoke_Japan_08,
+    LoadingCrane_02,
+    LoadingCrane_02_Hook,
+    LoadingCrane_02_Leg,
+    LoadingCrane_02_Top,
+    LoudSpeakers_01,
+    LoungeTable_03,
+    LuggageCart_01,
+    Manzanita_01_L,
+    MapleJapanese_01_S,
+    MapleJapanese_01_S_B,
+    MarinaBridge_01,
+    MarketStall_01_384x256_B,
+    MarketStall_01_384x256_B_Blue,
+    MarketStall_01_384x256_B_Orange,
+    MarketStalls_348x256_B_PropsingFood_01,
+    MetalBucket_01,
+    MetalFence_02_256,
+    MetalFence_02_512,
+    MetalRailing_01_1024,
+    MetalRailing_01_2048,
+    MetalRailing_01_384,
+    MetalRailing_01_512,
+    MetalRailingSlopeSteep_01_224,
+    MetalSatck_02,
+    MetalSheet_01,
+    Military_GuardTower_05_MP_Isolated,
+    Military_Warehouse_Medium_03_Props,
+    Military_Warehouse_Medium_03_Props_B,
+    Military_Warehouse_Small_02_ChemicalStorage_Blue_02_MP_Isolated,
+    Military_Warehouse_Small_02_PropD,
+    Modbuilder_FX_Crashsite_PalmMexican_Fire_01,
+    MonsteraPotted_01_M,
+    MooringPost_01,
+    NASARADAR_01_A_UNGROUPED,
+    OakPin_01_L,
+    OakPin_01_L_B,
+    OakPin_01_M_B,
+    OakShrub_01_M,
+    OakShrub_01_S_B,
+    OakShrub_02_M_A,
+    Office_02_Isolated,
+    Office_02_Props_Isolated,
+    OfficeDividerWood_01_480x480,
+    OilWell_01,
+    OleanderPotted_01_S,
+    OleanderPotted_01_S_A_Snow,
+    Olive_01_S_B,
+    OliveCluster_01_XL,
+    OliveWall_01_L_A,
+    OutdoorTrashcan_01,
+    OutskirtsBuildingSmall_03_Props_A_Plaza_Interior,
+    OutskirtsHouseMediumSkeleton_06_Golmud_CellarTest_Props,
+    PalaceSPKit_CeilingBeam_02_Destructible,
+    PalletBarrelDiesel_01_A,
+    PalletCardbox_02,
+    PalmCanary_01_M,
+    PalmChineseFan_01_L,
+    PalmChineseFan_01_M,
+    PalmChineseFan_01_S,
+    PalmCoconut_01_M,
+    PalmCoconut_01_M_B,
+    PalmCoconut_01_M_C,
+    PalmCoconut_02_M,
+    PalmCoconut_02_S,
+    Palmcoconutbroken_01_M,
+    PalmDwarf_01_M_B,
+    PalmDwarfPotted_01_M_B,
+    PalmMajestyPotted_01_M_A,
+    PalmMajestyPotted_01_M_A_Oriental,
+    PalmMajestyPotted_01_M_C,
+    PalmMexican_01_M_A,
+    PalmMexican_03_L,
+    PalmMexican_03_L_A_Burning_01,
+    PalmMexicanUrban_02_M_B,
+    PalmMexicanWi02_M_A,
+    PalmTree_Supported_01,
+    PalmTree_Supported_02,
+    PalmTree_Supported_03,
+    PanoramaTerrace_01,
+    ParasolLarge_01,
+    ParasolLargeClosed_01,
+    ParkingBarrierGate_01,
+    ParkingBarrierGate_01_StopSign,
+    ParkingBooth_01,
+    ParkingBooth_01_PropsA,
+    ParkingBooth_01_PropsA_Isolated,
+    ParticleBoard_01_Pile_B1,
+    PatioChair_02,
+    PatioMetalChair_01_B,
+    PD_YuccaPlanterBox_01_L,
+    PearCallery_01_L_A,
+    PearCallery_01_L_B,
+    PearCallery_01_M_C,
+    Phagnalon_01_M,
+    Phagnalon_01_M_B,
+    Phagnalon_01_M_C,
+    PicnicTable_01_Painted,
+    PillarStandAlone_02_B_Break,
+    Pine_01_L,
+    Pine_01_M,
+    PineTorrey_01_M,
+    PipeMetalStack_01_B,
+    PipeMetalStack_01_B_DDPF,
+    PlankStack_01_C,
+    PlankStackDebris_01_DDPF,
+    PlankStackMedium_01_512x120x128_DDPF,
+    PlankWoodPile_01,
+    PlanterBase_04,
+    PlanterBoulevard_01,
+    PlantPotLarge_02_A,
+    PlasterPillar_01_A,
+    PlasterRetainingWall_01_B_256,
+    PlasterRetainingWall_01_B_512,
+    PlasterRetainingWall_01_B_C10,
+    PlasterRetainingWall_01_B_C90,
+    PlasterRetainingWall_01_B_CV22,
+    PlasterRetainingWall_01_C11,
+    PlasterWall_01_1024_A,
+    PlasterWall_01_B_512,
+    PlasterWall_01_B_C22,
+    PlasticBarrel_01,
+    PoolFloat_01_A,
+    PoolFloat_01_B,
+    PorchRuralRoof_01_A_C90_256,
+    PorchRuralRoof_01_A_End_256,
+    PorchRuralRoof_01_A_Mid_512,
+    PortableDieselEngine_01,
+    PottedPlant_03,
+    PottedPlant_05,
+    PowerLinePole_01,
+    PowerlineRural_01_A,
+    PowerlineRural_01_C,
+    PylonSmall_01,
+    RadarDish_02,
+    RadarDish_02_Isolated,
+    RadarDish_02_Isolated_No_Destruction,
+    RadarDish_02_Receiver_Isolated,
+    RadioTower_01_A,
+    RadioTower_01_B,
+    RadioTower_02,
+    RailingMetal_02_94,
+    RD_DishLarge_NoBase_01,
+    ResidentialRumpusRoom_01_Props_D,
+    RetainingWall_01,
+    RetainingWall_01_CV90,
+    RetainingWall_Open_256,
+    RoadBarrierMetal_01_1024,
+    RoadBarrierMetal_01_128,
+    RoadBarrierMetal_01_512_A,
+    RoadBarrierMetalEnd_01,
+    RockCluster_01_WB,
+    RockDarkMedium_09,
+    RockLarge_06_A,
+    RockPileDark_01,
+    RockWaveBreaker_01,
+    RoofSlantedMetal_01,
+    RoofSlantedMetal_Single_01,
+    RoomBeam_A_64x512,
+    RopeFence_Pole_01,
+    RopeFence_Pole_01_B,
+    RopeFence_Pole_02,
+    RopeFence_Rope_01,
+    RopeFence_Rope_02,
+    RubberPlant_01_S_B,
+    RuinStonePillar_01,
+    RuralRoadSign_01_Circle,
+    RuralRoadSign_01_Octagon,
+    RuralTire_Set_02,
+    SandBags_01_256x120_DDPF,
+    SandBags_01_256x180_DDPF,
+    SandBags_01_256x60_DDPF,
+    SandBarrier_01,
+    ServiceBuilding_01_MP_Isolated,
+    ServiceBuilding_01_Props_A_MP_Isolated,
+    She01,
+    ShedWooden_01,
+    SidewalkSign_01_B,
+    SignConstructionZone_01,
+    SignConstructionZone_01_Warnings,
+    SiloTankLong_A_01_Drone,
+    SoCal_BrokenHouse_01,
+    SodaCan_01_G,
+    SoukHouse_01_1024x1536_Double_A_Interior_SecondFloor_02,
+    SoukHouse_01_1024x1536_Double_A_Propdress_A,
+    SoukHouse_01_768x1152_CV90_A_Propdress_A,
+    SoukHousePassage_01_768x768_A_Propdress_Interior_C,
+    SpeedBump_01,
+    StairsRural_01_A,
+    StairsRural_01_B,
+    StairsRural_01_D,
+    StairsRural_01_F,
+    StairsWood_01_128,
+    StairsWoodFooting_01_256,
+    StairsWoodFooting_01_512,
+    StairsWoodPlatform_01_256x256,
+    StairsWoodPlatform_01_256x512_Indestructible,
+    StairsWoodPlatformRailing_01_512,
+    StoneFoundationWall_01_192x384_CCW22,
+    StoneStack_01_Top,
+    StorageFacility_02_Isolated,
+    StorageFacility_02_PropsA_MP_Isolated,
+    StorageFacility_03_PropsE_MP_Isolated,
+    StorageFacility_04_Isolated,
+    StorageFacility_04_Props_Isolated,
+    StoreFrontSign_03,
+    StraightConcreteWallDecal_01,
+    StraightConcreteWallDecal_02,
+    StraightConcreteWallDecal_02_B,
+    StraightConcreteWallDecal_03,
+    StraightConcreteWallDecal_03_C,
+    StreetWoodenSeparator_01_256,
+    StreetWoodenSeparator_01_512,
+    Subsurface_PowerRoom,
+    SuppliesPack_11,
+    SuppliesPack_Green,
+    TablePicnic_01,
+    TallReedGrass_01,
+    TankPressure_01_C,
+    Teapot_01,
+    TennisCourtFence_01_256,
+    TinCanSet_01_A,
+    TinCanSet_01_B,
+    TireFender_01,
+    TirePile_01_A,
+    TirePile_01_C,
+    TirePileReinforced_01_C,
+    Trellis_Ivy_01,
+    TrellisWood_01,
+    TrenchShallow_corner_03,
+    TunnelSystemHandrails_1024_01,
+    UH60_BlackhawkHelicopter_01_Breakable,
+    UH60_BlackhawkHelicopterCloth_01,
+    UH60_BlackhawkHelicopterEnginePlugsLeft_01,
+    UH60_BlackhawkHelicopterEnginePlugsLeft_01_B,
+    UH60_BlackhawkHelicopterEnginePlugsRight_01,
+    UH60_BlackhawkHelicopterEnginePlugsRight_01_B,
+    UH60_BlackhawkHelicopterPitotCoversLeft_01,
+    UH60_BlackhawkHelicopterPitotCoversRight_01,
+    VAB_Foundation_1024_01,
+    VAB_Foundation_2048_01,
+    VAB_Foundation_256_01,
+    VAB_Foundation_512_01,
+    VAB_Foundation_512_01_Boulder,
+    VAB_Foundation_C45i_01,
+    VAB_Foundation_C90_01,
+    VillageShack_01_A,
+    WalkBridge_01_A_1024,
+    Walkbridge_01_B_1024,
+    WalkwayPlatformTriangular_256x256,
+    WallCompound_01_120x1024,
+    WallCompound_01_120x256,
+    WallCompound_01_120x512,
+    WallCompound_01_200x512,
+    WallCompoundFence_01_144x1024,
+    WallCompoundFence_01_144x256,
+    WallCompoundFence_01_144x512,
+    WallCompoundGate_01,
+    WallCompoundGateBlue_01,
+    WallCompoundPillar_01_256,
+    WallFenceO01_B,
+    WallFoundationO01_B,
+    WallFoundationO01_C45,
+    WallFoundationO01_C90A,
+    WallRetaining_01,
+    WallRetaining_01_C22,
+    WallRetaining_01_C45,
+    WallRetaining_01_C90,
+    WallRetaining_01_CC22,
+    WallStoneFoundation_01_256,
+    WallStoneFoundation_01_512,
+    WallStoneFoundation_01_Corner,
+    WallStoneFoundation_01_Curved,
+    Walnut_01_S,
+    WaterHoseHeap_01,
+    WaterTank_01_DDPF,
+    WaveBreaker_01,
+    WaveBreaker_01_Single,
+    WeatherstationFoundation_HeliPad_02,
+    WoodCratePack_01,
+    WreckAirplane_Jas39_01_Body,
+    WreckAirplane_Jas39_01_KIT_1,
+    WreckHelicopter_UH60_01,
+    WreckTank_Leopard_01,
+    WreckTank_Leopard_02,
+    WreckTruck_01_Bed,
+    WreckTruck_01_Bed_2,
+  }
   export enum RuntimeSpawn_Limestone {
     ACModule_02,
     ACModule_03,
@@ -27978,6 +28859,7 @@ declare namespace mod {
     IsBeingRevived,
     IsCrouching,
     IsDead,
+    IsDiving,
     IsFiring,
     IsInAir,
     IsInteracting,
@@ -28085,6 +28967,7 @@ declare namespace mod {
     Enum_RuntimeSpawn_Granite_ResidentialNorth,
     Enum_RuntimeSpawn_Granite_TechCenter,
     Enum_RuntimeSpawn_Granite_Underground,
+    Enum_RuntimeSpawn_Isolated,
     Enum_RuntimeSpawn_Limestone,
     Enum_RuntimeSpawn_Outskirts,
     Enum_RuntimeSpawn_Plaza,
@@ -28219,8 +29102,12 @@ declare namespace mod {
     DirtBike,
     DirtBike_Pax,
     Eurocopter,
+    F_74A_Seacat,
+    F_74A_Seacat_Pax,
     F16,
     F22,
+    FA_81F_Super_Spectre,
+    FA_81F_Super_Spectre_Pax,
     Flyer60,
     Gepard,
     GolfCart,
@@ -28230,6 +29117,8 @@ declare namespace mod {
     Marauder,
     Marauder_Pax,
     Quadbike,
+    RCB_90_Patrol_Boat,
+    RCB_90_Patrol_Boat_Pax,
     RHIB,
     SU57,
     UH60,
@@ -28324,6 +29213,9 @@ declare namespace mod {
     Ammo_Match_Grade,
     Ammo_Polymer_Case,
     Ammo_Slugs,
+    Ammo_Subsonic,
+    Ammo_Subsonic_Frangible,
+    Ammo_Subsonic_HP,
     Ammo_Synthetic_Tip,
     Ammo_Tungsten_Core,
     Barrel_10_Factory,
@@ -28353,6 +29245,7 @@ declare namespace mod {
     Barrel_145_Factory,
     Barrel_145_Standard,
     Barrel_16_Custom,
+    Barrel_16_Dissipator,
     Barrel_16_Factory,
     Barrel_16_Pencil,
     Barrel_16_Rifle,
@@ -28365,16 +29258,22 @@ declare namespace mod {
     Barrel_17_Cut,
     Barrel_17_Factory,
     Barrel_17_Fluted,
+    Barrel_18_Cryogenic,
     Barrel_18_Custom,
     Barrel_18_EBR,
     Barrel_18_Extended,
+    Barrel_18_Govt,
+    Barrel_18_Pencil,
+    Barrel_18_SPR,
     Barrel_18_US_LB,
     Barrel_180mm_Prototype,
     Barrel_180mm_Standard,
     Barrel_185_Factory,
     Barrel_189_Factory,
     Barrel_189_Prototype,
+    Barrel_20_Custom_Covert,
     Barrel_20_Factory,
+    Barrel_20_HBAR,
     Barrel_20_LE,
     Barrel_20_Lima,
     Barrel_20_Long,
@@ -28389,6 +29288,9 @@ declare namespace mod {
     Barrel_22_E3_Long,
     Barrel_22_Factory,
     Barrel_225mm_Factory,
+    Barrel_238mm_Cryogenic,
+    Barrel_238mm_Factory,
+    Barrel_238mm_Pencil,
     Barrel_24_Bravo,
     Barrel_24_Extended,
     Barrel_24_Fluted,
@@ -28401,6 +29303,8 @@ declare namespace mod {
     Barrel_264mm_Factory,
     Barrel_264mm_Fluted,
     Barrel_264mm_Prototype,
+    Barrel_27_Factory,
+    Barrel_27_Full,
     Barrel_27_MK22,
     Barrel_303mm_LB,
     Barrel_305mm_Custom,
@@ -28408,9 +29312,11 @@ declare namespace mod {
     Barrel_314mm_Factory,
     Barrel_314mm_Fluted,
     Barrel_314mm_Prototype,
+    Barrel_32_Custom,
     Barrel_330mm_Mk3,
     Barrel_349mm_Fluted,
     Barrel_349mm_SB,
+    Barrel_367mm_Civ,
     Barrel_370mm_Compact,
     Barrel_39_Factory,
     Barrel_39_Pencil,
@@ -28491,6 +29397,7 @@ declare namespace mod {
     Bottom_Alloy_Vertical,
     Bottom_Bipod,
     Bottom_Canted_Stubby,
+    Bottom_Canted_Vertical,
     Bottom_Classic_Grip_Pod,
     Bottom_Classic_Vertical,
     Bottom_Compact_Handstop,
@@ -28511,6 +29418,8 @@ declare namespace mod {
     Bottom_Stippled_Stubby,
     Bottom_Underslung_Mount,
     Bottom_VIS_IR_Light,
+    Ergonomic_A3_Receiver,
+    Ergonomic_Aftermarket_Buffer,
     Ergonomic_DLC_Bolt,
     Ergonomic_Improved_Mag_Catch,
     Ergonomic_Magwell_Flare,
@@ -28523,6 +29432,7 @@ declare namespace mod {
     Left_50_mW_Green,
     Left_Flashlight,
     Left_Range_Finder,
+    Left_Taclight__Aimed,
     Left_VIS_IR_Light,
     Magazine_100rnd_Belt_Box,
     Magazine_100rnd_Belt_Pouch,
@@ -28545,6 +29455,7 @@ declare namespace mod {
     Magazine_27rnd_Magazine,
     Magazine_30rnd_Fast_Mag,
     Magazine_30rnd_Magazine,
+    Magazine_35rnd_Magazine,
     Magazine_36rnd_Magazine,
     Magazine_4_Shell_Tube,
     Magazine_40rnd_Fast_Mag,
@@ -28558,6 +29469,7 @@ declare namespace mod {
     Magazine_50rnd_Belt_Pouch,
     Magazine_50rnd_Loose_Belt,
     Magazine_50rnd_Magazine,
+    Magazine_53rnd_Drum,
     Magazine_5rnd_Fast_Mag,
     Magazine_5rnd_Magazine,
     Magazine_6_Shell_Tube,
@@ -28568,15 +29480,23 @@ declare namespace mod {
     Magazine_7_Shell_Tube,
     Magazine_75rnd_Belt_Box,
     Magazine_75rnd_Drum,
+    Magazine_7rnd_Fast_Mag,
     Magazine_7rnd_Magazine,
     Magazine_8rnd_Fast_Mag,
     Magazine_8rnd_Magazine,
     Magazine_8rnd_Moon_Clip,
     Magazine_8rnd_Speedloader,
+    Magazine_95rnd_Drum,
     Muzzle_Compensated_Brake,
+    Muzzle_Compensator,
     Muzzle_CQB_Suppressor,
     Muzzle_Double_port_Brake,
+    Muzzle_Double_Port_Brake,
+    Muzzle_Flash_Comp,
     Muzzle_Flash_Hider,
+    Muzzle_Hybrid_Suppressor_K,
+    Muzzle_Hybrid_Suppressor_L,
+    Muzzle_Hybrid_Suppressor_S,
     Muzzle_Lightened_Suppressor,
     Muzzle_Linear_Comp,
     Muzzle_Long_Suppressor,
@@ -28590,11 +29510,14 @@ declare namespace mod {
     Right_5_mW_Red,
     Right_50_mW_Blue,
     Right_50_mW_Green,
+    Right_50_MW_Violet,
     Right_Flashlight,
     Right_Laser_Light_Combo_Green,
     Right_Laser_Light_Combo_Red,
     Right_Range_Finder,
+    Right_Taclight__Aimed,
     Right_VIS_IR_Light,
+    Scope_1P86_LPVO,
     Scope_1p87_150x,
     Scope_1p88_Variable,
     Scope_2Pro_125x,
@@ -28608,14 +29531,19 @@ declare namespace mod {
     Scope_Baker_300x,
     Scope_BF_2M_250x,
     Scope_Canted_Iron_Sights,
+    Scope_Canted_Reflex,
+    Scope_Carry_Handle_Irons,
     Scope_CCO_200x,
     Scope_CQ_RDS_125x,
     Scope_CQB_Sights,
     Scope_DVO_LPVO,
+    Scope_Flip_Up_Irons,
     Scope_GRIM_150x,
     Scope_Iron_Sights,
     Scope_LDS_450x,
     Scope_LERT_800x,
+    Scope_M145_MGO_350x,
+    Scope_Magnifier,
     Scope_Mars_F_LPVO,
     Scope_MC_CO_LPVO,
     Scope_Mini_Flex_100x,
@@ -28625,6 +29553,7 @@ declare namespace mod {
     Scope_PAS_35_300x,
     Scope_Piggyback_Reflex,
     Scope_PVQ_31_400x,
+    Scope_QMK_171A_300x,
     Scope_R_MR_100x,
     Scope_R_VPS_1000x,
     Scope_R4T_200x,
@@ -28639,18 +29568,21 @@ declare namespace mod {
     Scope_ST_Prism_500x,
     Scope_SU_123_150x,
     Scope_SU_230_LPVO,
+    Scope_TH_RDS_100x,
     Scope_TS_HD_600x,
     Top_120_mW_Blue,
     Top_5_mW_Green,
     Top_5_mW_Red,
     Top_50_mW_Blue,
     Top_50_mW_Green,
+    Top_50_MW_Violet,
   }
   export enum Weapons {
     AssaultRifle_AK4D,
     AssaultRifle_B36A4,
     AssaultRifle_KORD_6P67,
     AssaultRifle_L85A3,
+    AssaultRifle_M16A4,
     AssaultRifle_M433,
     AssaultRifle_NVO_228E,
     AssaultRifle_SOR_556_Mk2,
@@ -28679,6 +29611,7 @@ declare namespace mod {
     LMG_M123K,
     LMG_M240L,
     LMG_M250,
+    LMG_RPK_74M,
     LMG_RPKM,
     Shotgun__185KS_K,
     Shotgun_DB_12,
@@ -28693,6 +29626,7 @@ declare namespace mod {
     Sidearm_VZ_61,
     SMG_CZ3A1,
     SMG_KV9,
+    SMG_PP_19,
     SMG_PW5A3,
     SMG_PW7A2,
     SMG_SCW_10,
@@ -28700,6 +29634,7 @@ declare namespace mod {
     SMG_SL9,
     SMG_UMG_40,
     SMG_USG_90,
+    Sniper_L115,
     Sniper_M2010_ESR,
     Sniper_Mini_Scout,
     Sniper_PSR,
@@ -29132,7 +30067,7 @@ declare namespace mod {
   // Enables or disables a visual effect.
   export function EnableVFX(vfx: VFX, enable: boolean): void;
 
-  // Move a VFX to a new coordinate. May have become redundant with the creation of the universal MoveObject action.
+  // Move a VFX to a new coordinate.
   export function MoveVFX(vfxID: VFX, position: Vector, rotation: Vector): void;
 
   // Changes the color of a visual effect.
@@ -29675,18 +30610,60 @@ declare namespace mod {
   export function SkipManDown(player: Player, skipManDown: boolean): void;
 
   // Move the Object provided, Euler rotation optional
-  export function MoveObject(object: mod.Object, positionDelta: Vector): void;
+  export function MoveObject(
+    object:
+      | Bomb
+      | EmplacementSpawner
+      | FixedCamera
+      | InteractPoint
+      | LootSpawner
+      | MCOM
+      | SFX
+      | SpatialObject
+      | Spawner
+      | VehicleSpawner
+      | VL7Cloud
+      | VO
+      | WorldIcon,
+    positionDelta: Vector,
+  ): void;
 
   // Move the Object provided, Euler rotation optional
   export function MoveObject(
-    object: mod.Object,
+    object:
+      | Bomb
+      | EmplacementSpawner
+      | FixedCamera
+      | InteractPoint
+      | LootSpawner
+      | MCOM
+      | SFX
+      | SpatialObject
+      | Spawner
+      | VehicleSpawner
+      | VL7Cloud
+      | VO
+      | WorldIcon,
     positionDelta: Vector,
     rotationDelta: Vector,
   ): void;
 
   // Moves the Object by the delta position and rotation over the time provided. Options to loop indefinitely and reverse
   export function MoveObjectOverTime(
-    object: mod.Object,
+    object:
+      | Bomb
+      | EmplacementSpawner
+      | FixedCamera
+      | InteractPoint
+      | LootSpawner
+      | MCOM
+      | SFX
+      | SpatialObject
+      | Spawner
+      | VehicleSpawner
+      | VL7Cloud
+      | VO
+      | WorldIcon,
     positionDelta: Vector,
     rotationDelta: Vector,
     timeInSeconds: number,
@@ -29696,7 +30673,20 @@ declare namespace mod {
 
   // Orbits the Object around the provided transform over time. Optional orbitAxis otherwise transform's up vector is used
   export function OrbitObjectOverTime(
-    object: mod.Object,
+    object:
+      | Bomb
+      | EmplacementSpawner
+      | FixedCamera
+      | InteractPoint
+      | LootSpawner
+      | MCOM
+      | SFX
+      | SpatialObject
+      | Spawner
+      | VehicleSpawner
+      | VL7Cloud
+      | VO
+      | WorldIcon,
     orbitTransform: Transform,
     timeInSeconds: number,
     radius: number,
@@ -29707,7 +30697,20 @@ declare namespace mod {
 
   // Orbits the Object around the provided transform over time. Optional orbitAxis otherwise transform's up vector is used
   export function OrbitObjectOverTime(
-    object: mod.Object,
+    object:
+      | Bomb
+      | EmplacementSpawner
+      | FixedCamera
+      | InteractPoint
+      | LootSpawner
+      | MCOM
+      | SFX
+      | SpatialObject
+      | Spawner
+      | VehicleSpawner
+      | VL7Cloud
+      | VO
+      | WorldIcon,
     orbitTransform: Transform,
     timeInSeconds: number,
     radius: number,
@@ -29718,17 +30721,59 @@ declare namespace mod {
   ): void;
 
   // Rotate the Object provided using Euler angles
-  export function RotateObject(object: mod.Object, rotationDelta: Vector): void;
+  export function RotateObject(
+    arg0:
+      | Bomb
+      | EmplacementSpawner
+      | FixedCamera
+      | InteractPoint
+      | LootSpawner
+      | MCOM
+      | SFX
+      | SpatialObject
+      | Spawner
+      | VehicleSpawner
+      | VL7Cloud
+      | VO
+      | WorldIcon,
+    rotationDelta: Vector,
+  ): void;
 
   // Sets the transform of the Object provided
   export function SetObjectTransform(
-    object: mod.Object,
+    object:
+      | Bomb
+      | EmplacementSpawner
+      | FixedCamera
+      | InteractPoint
+      | LootSpawner
+      | MCOM
+      | SFX
+      | SpatialObject
+      | Spawner
+      | VehicleSpawner
+      | VL7Cloud
+      | VO
+      | WorldIcon,
     transform: Transform,
   ): void;
 
   // Sets the transform of the Object provided over the time provided. Options to loop indefinitely and reverse
   export function SetObjectTransformOverTime(
-    object: mod.Object,
+    object:
+      | Bomb
+      | EmplacementSpawner
+      | FixedCamera
+      | InteractPoint
+      | LootSpawner
+      | MCOM
+      | SFX
+      | SpatialObject
+      | Spawner
+      | VehicleSpawner
+      | VL7Cloud
+      | VO
+      | WorldIcon,
     transform: Transform,
     timeInSeconds: number,
     shouldLoop: boolean,
@@ -29736,10 +30781,34 @@ declare namespace mod {
   ): void;
 
   // Stops the Over Time movement for the provided Object if one is active
-  export function StopActiveMovementForObject(object: mod.Object): void;
+  export function StopActiveMovementForObject(
+    object:
+      | Bomb
+      | EmplacementSpawner
+      | FixedCamera
+      | InteractPoint
+      | LootSpawner
+      | MCOM
+      | SFX
+      | SpatialObject
+      | Spawner
+      | VehicleSpawner
+      | VL7Cloud
+      | VO
+      | WorldIcon,
+  ): void;
+
+  // Enables the HUD UI for all objectives (Capture Points and MCOMs)
+  export function SetAllObjectivesUIEnabled(enabled: boolean): void;
 
   // Sets the type of HUD ticker to use.
   export function SetHUDTicker(ticker: GameModeTicker): void;
+
+  // Enables the HUD UI for an objective (Capture Points and MCOMs)
+  export function SetObjectiveUIEnabled(
+    objective: CapturePoint | HQ | Sector | MCOM,
+    enabled: boolean,
+  ): void;
 
   // Attaches a new UI Icon Widget to an object.
   export function AddUIIcon(
@@ -29805,7 +30874,10 @@ declare namespace mod {
     newPlayerOwner: Player,
   ): void;
 
-  // Changes the location of a world icon.
+  // Deprecated. Please use SetObjectTransform instead.. Changes the location of a world icon.
+  /**
+   * @deprecated The method should not be used
+   */
   export function SetWorldIconPosition(
     worldIcon: WorldIcon,
     newPosition: Vector,
@@ -30721,8 +31793,8 @@ declare namespace mod {
     variableIndex: number,
   ): Variable;
 
-  // Returns the waypoint path object corresponding to the provided id.
-  export function GetWaypointPath(waypointPathNumber: number): WaypointPath;
+  // Returns the WaypointPath corresponding to the provided id.
+  export function GetWaypointPath(objId: number): WaypointPath;
 
   // Returns a copy of an array with the provided value appended to the end.  Note: It is not possible for an array to contain arrays. Attempting to append an array to an array will concatenate them instead.
   export function AppendToArray(array: Array, value: Any): Array;
@@ -30758,20 +31830,20 @@ declare namespace mod {
   // Returns the value found at a provided index of an array.
   export function ValueInArray(array: Array, index: number): Any;
 
-  // Returns the SFX object corresponding to the provided id.
-  export function GetSFX(number: number): SFX;
+  // Returns the SFX corresponding to the provided id.
+  export function GetSFX(objId: number): SFX;
 
-  // Returns the VO object corresponding to the provided id.
-  export function GetVO(number: number): VO;
+  // Returns the VO corresponding to the provided id.
+  export function GetVO(objId: number): VO;
 
-  // Returns a Fixed Camera.
-  export function GetFixedCamera(number: number): FixedCamera;
+  // Returns the FixedCamera corresponding to the provided id.
+  export function GetFixedCamera(objId: number): FixedCamera;
 
-  // Returns the VFX object corresponding to the provided id.
-  export function GetVFX(vfxNumber: number): VFX;
+  // Returns the VFX corresponding to the provided id.
+  export function GetVFX(objId: number): VFX;
 
-  // Returns the spawn point object corresponding to the provided id.
-  export function GetSpawnPoint(number: number): SpawnPoint;
+  // Returns the SpawnPoint corresponding to the provided id.
+  export function GetSpawnPoint(objId: number): SpawnPoint;
 
   // Returns the current gamemode score of the provided player or team.
   export function GetGameModeScore(player: Player): number;
@@ -30785,8 +31857,8 @@ declare namespace mod {
   // Returns the amount of time left (in seconds) in the current gamemode.
   export function GetMatchTimeRemaining(): number;
 
-  // Returns the ring of fire object corresponding to the provided id.
-  export function GetRingOfFire(number: number): RingOfFire;
+  // Returns the RingOfFire corresponding to the provided id.
+  export function GetRingOfFire(objId: number): RingOfFire;
 
   // Returns the time limit set for the gamemode (in seconds).
   export function GetRoundTime(): number;
@@ -30797,20 +31869,20 @@ declare namespace mod {
   // Returns true if the provided team is using soldiers from the specified faction.
   export function IsFaction(team: Team, factions: Factions): boolean;
 
-  // Returns the area trigger object corresponding to the provided id.
-  export function GetAreaTrigger(areaTriggerNumber: number): AreaTrigger;
+  // Returns the AreaTrigger corresponding to the provided id.
+  export function GetAreaTrigger(objId: number): AreaTrigger;
 
-  // Returns the emplacement spawner object corresponding to the provided id.
-  export function GetEmplacementSpawner(number: number): EmplacementSpawner;
+  // Returns the EmplacementSpawner corresponding to the provided id.
+  export function GetEmplacementSpawner(objId: number): EmplacementSpawner;
 
   // Returns the World Position of the Golmud Moving Train. (Only on Golmud Railway map)
   export function GetGolmudTrainLocation(): Vector;
 
-  // Returns the interact point object corresponding to the provided id.
-  export function GetInteractPoint(interactPointNumber: number): InteractPoint;
+  // Returns the InteractPoint corresponding to the provided id.
+  export function GetInteractPoint(objId: number): InteractPoint;
 
-  // Returns the loot spawner object corresponding to the provided id.
-  export function GetLootSpawner(number: number): LootSpawner;
+  // Returns the LootSpawner corresponding to the provided id.
+  export function GetLootSpawner(objId: number): LootSpawner;
 
   // Returns the id corresponding to the provided object.
   export function GetObjId(object: mod.Object): number;
@@ -30818,14 +31890,14 @@ declare namespace mod {
   // Returns the spatial object corresponding to the provided id.
   export function GetSpatialObject(spatialObjectNumber: number): SpatialObject;
 
-  // Returns the spawner object corresponding to the provided id.
-  export function GetSpawner(number: number): Spawner;
+  // Returns the Spawner corresponding to the provided id.
+  export function GetSpawner(objId: number): Spawner;
 
-  // Returns the VL7Cloud object corresponding to the provided id.
-  export function GetVL7Cloud(vl7CloudId: number): VL7Cloud;
+  // Returns the VL7Cloud corresponding to the provided id.
+  export function GetVL7Cloud(objId: number): VL7Cloud;
 
-  // Returns the vehicle spawner object corresponding to the provided id.
-  export function GetVehicleSpawner(number: number): VehicleSpawner;
+  // Returns the VehicleSpawner corresponding to the provided id.
+  export function GetVehicleSpawner(objId: number): VehicleSpawner;
 
   // Returns true if the provided map is the name of the current map.
   export function IsCurrentMap(maps: Maps): boolean;
@@ -30856,7 +31928,8 @@ declare namespace mod {
       | RuntimeSpawn_Granite_Underground
       | RuntimeSpawn_Sand
       | RuntimeSpawn_GolmudRailway
-      | RuntimeSpawn_Plaza,
+      | RuntimeSpawn_Plaza
+      | RuntimeSpawn_Isolated,
     position: Vector,
     rotation: Vector,
     scale: Vector,
@@ -30888,16 +31961,11 @@ declare namespace mod {
       | RuntimeSpawn_Granite_Underground
       | RuntimeSpawn_Sand
       | RuntimeSpawn_GolmudRailway
-      | RuntimeSpawn_Plaza,
+      | RuntimeSpawn_Plaza
+      | RuntimeSpawn_Isolated,
     position: Vector,
     rotation: Vector,
   ): Any;
-
-  // Returns whether a value is undefined, such as when a function cannot return a valid value.
-  export function IsUndefined(value: Any): boolean;
-
-  // Returns whether a value is defined and if object reference is valid for object values.
-  export function IsValid(value: Any): boolean;
 
   // Returns a boolean value based on whether both of the provided inputs return true.
   export function And(boolean0: boolean, boolean1: boolean): boolean;
@@ -30920,6 +31988,12 @@ declare namespace mod {
 
   // Returns true if the provided value is equal to the specified type.
   export function IsType(value: Any, type: Types): boolean;
+
+  // Returns whether a value is undefined, such as when a function cannot return a valid value.
+  export function IsUndefined(value: Any): boolean;
+
+  // Returns whether a value is defined and if object reference is valid for object values.
+  export function IsValid(value: Any): boolean;
 
   // Calls a javascript value function.
   export function JsValue(
@@ -31085,8 +32159,8 @@ declare namespace mod {
   // Returns an array of all capture points within a game.
   export function AllCapturePoints(): Array;
 
-  // Returns the capture point corresponding to the provided id.
-  export function GetCapturePoint(id: number): CapturePoint;
+  // Returns the CapturePoint corresponding to the provided id.
+  export function GetCapturePoint(objId: number): CapturePoint;
 
   // Returns a number from zero to one corresponding to the capture progress of the provided capture point.
   export function GetCaptureProgress(capturePoint: CapturePoint): number;
@@ -31103,17 +32177,17 @@ declare namespace mod {
   // Returns the previous owner team corresponding to the provided capture point.
   export function GetPreviousOwnerTeam(capturePoint: CapturePoint): Team;
 
-  // Returns the HQ object corresponding to the provided id.
-  export function GetHQ(number: number): HQ;
+  // Returns the HQ corresponding to the provided id.
+  export function GetHQ(objId: number): HQ;
 
-  // Returns the Bomb object corresponding to the provided id.
-  export function GetBomb(number: number): Bomb;
+  // Returns the Bomb corresponding to the provided id.
+  export function GetBomb(objId: number): Bomb;
 
-  // Returns the MCOM object corresponding to the provided id.
-  export function GetMCOM(number: number): MCOM;
+  // Returns the MCOM corresponding to the provided id.
+  export function GetMCOM(objId: number): MCOM;
 
-  // Returns the sector object corresponding to the provided id.
-  export function GetSector(number: number): Sector;
+  // Returns the Sector corresponding to the provided id.
+  export function GetSector(objId: number): Sector;
 
   // Return the average  Portal processing frame time
   export function GetPortalAverageFrameTime(): number;
@@ -31135,6 +32209,9 @@ declare namespace mod {
 
   // Returns the farthest alive player from a provided position. Can be filtered using a team. Note: If no players are alive when this block is called, the returned player will be invalid.
   export function FarthestPlayerFrom(vector: Vector, team: Team): Player;
+
+  // Returns the Player corresponding to the provided id.
+  export function GetPlayer(objId: number): Player;
 
   // Returns the total amount of deaths for the target player.
   export function GetPlayerDeaths(player: Player): number;
@@ -31295,8 +32372,8 @@ declare namespace mod {
   // Returns the 'Z' component of a provided vector.
   export function ZComponentOf(vector: Vector): number;
 
-  // Returns the world icon object corresponding to the provided id.
-  export function GetWorldIcon(worldIconNumber: number): WorldIcon;
+  // Returns the WorldIcon corresponding to the provided id.
+  export function GetWorldIcon(objId: number): WorldIcon;
 
   // Returns a constructed message object which can be used with event game mode message, notification message, highlighted game mode message, and custom notification message. The message object is created by providing a number, player, or format string (which can take up to 3 format items).
   export function Message(
@@ -31439,6 +32516,9 @@ declare namespace mod {
     vehicleList: VehicleList,
   ): boolean;
 
+  // Returns the Vehicle corresponding to the provided id.
+  export function GetVehicle(objId: number): Vehicle;
+
   // Returns the vehicle used by a player.
   export function GetVehicleFromPlayer(player: Player): Vehicle;
 
@@ -31472,7 +32552,7 @@ declare namespace mod {
     number: number,
   ): Player;
 
-  // Returns the seat index number for the target player if they are in a vehicle, otherwise returns -1.
+  // Returns the seat index number for the target player if they are in a vehicle.
   export function GetPlayerVehicleSeat(player: Player): number;
 
   //------------------------

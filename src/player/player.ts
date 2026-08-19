@@ -160,8 +160,6 @@ export class Player {
 
     if (existing) {
       existing.StopCommanderAmbiantSFX();
-      existing.DestroySFX();
-      CapturePointManager.DestroyCaptureAreaFlagForPlayerId(playerId);
 
       if (existing.commanderState?.isCommander) {
         existing.ClearCommanderStateAfterLeave();
@@ -182,8 +180,6 @@ export class Player {
   // Death Handler
   public OnDeath(): void {
     this.ResetCaptureState();
-    this.StopCapturingSFX();
-    CapturePointManager.ClearCaptureAreaForPlayerId(this.playerId);
 
     if (this.GetIsCommander()) {
       this.SetIsCommander(false);
@@ -432,14 +428,12 @@ export class Player {
     const pointObjId = mod.GetObjId(activePoint.point);
 
     this.SetCaptureState(true, pointObjId);
-    this.UpdateCaptureSFX(activePoint);
   }
 
   public OnCapturePointExited(activePoint: CapturePoint): void {
     void activePoint;
 
     this.ResetCaptureState();
-    this.StopCapturingSFX();
   }
 
   // Commander SFX
@@ -546,148 +540,6 @@ export class Player {
       SFX.Unspawn(sfx.sfx);
     }
     this.commanderAmbiantSFX = null;
-  }
-
-  // Capture Point SFX
-
-  private GetDesiredCaptureSFXType(activePoint: CapturePoint): CaptureSFXType {
-    const playerTeamId = Teams.GetId(mod.GetTeam(this.playerObject));
-    if (!Teams.IsPlayableTeamId(playerTeamId)) return CaptureSFXType.None;
-
-    const ownerId = activePoint.GetOwnerId();
-
-    if (ownerId === Teams.NeutralId) {
-      return CaptureSFXType.Friendly;
-    }
-
-    if (ownerId !== playerTeamId) {
-      return CaptureSFXType.Enemy;
-    }
-
-    return CaptureSFXType.None;
-  }
-
-  private UpdateCaptureSFX(activePoint: CapturePoint): void {
-    const desiredType = this.GetDesiredCaptureSFXType(activePoint);
-
-    if (desiredType === this.activeCaptureSFXType) return;
-
-    if (desiredType === CaptureSFXType.None) {
-      this.StopCapturingSFX();
-      return;
-    }
-
-    void this.PlayCapturingSFX(activePoint, desiredType);
-  }
-
-  private async PlayCapturingSFX(
-    activePoint: CapturePoint,
-    type: CaptureSFXType,
-  ): Promise<void> {
-    if (this.activeCaptureSFXType === type) return;
-
-    this.StopCapturingSFX();
-
-    this.captureSFXRunId += 1;
-    const runId = this.captureSFXRunId;
-
-    const sfx =
-      type === CaptureSFXType.Friendly
-        ? this.GetOrSpawnCapturingFriendlySFX()
-        : this.GetOrSpawnCapturingEnemySFX();
-
-    SFX.Play(sfx, Vector.Zero(), {
-      isContinuous: true,
-      volume: this.capturingSFXVolume,
-      receiverPlayer: this.playerObject,
-    });
-
-    this.activeCaptureSFXType = type;
-
-    const activePointObjId = mod.GetObjId(activePoint.point);
-
-    while (
-      runId === this.captureSFXRunId &&
-      this.captureState.isOnPoint &&
-      this.captureState.currentPointId === activePointObjId
-    ) {
-      await mod.Wait(1);
-
-      if (
-        runId !== this.captureSFXRunId ||
-        !this.captureState.isOnPoint ||
-        this.captureState.currentPointId !== activePointObjId
-      ) {
-        return;
-      }
-
-      const desiredType = this.GetDesiredCaptureSFXType(activePoint);
-
-      if (desiredType !== this.activeCaptureSFXType) {
-        this.UpdateCaptureSFX(activePoint);
-        return;
-      }
-    }
-  }
-
-  private GetOrSpawnCapturingFriendlySFX(): mod.SFX {
-    if (this.capturingFriendlySFX !== null) {
-      return this.capturingFriendlySFX;
-    }
-
-    this.capturingFriendlySFX = SFX.Spawn(
-      mod.RuntimeSpawn_Common
-        .SFX_UI_Gamemode_Shared_CaptureObjectives_CapturingTick_IsFriendly_SimpleLoop2D,
-      Vector.Zero(),
-    );
-
-    return this.capturingFriendlySFX;
-  }
-
-  private GetOrSpawnCapturingEnemySFX(): mod.SFX {
-    if (this.capturingEnemySFX !== null) {
-      return this.capturingEnemySFX;
-    }
-
-    this.capturingEnemySFX = SFX.Spawn(
-      mod.RuntimeSpawn_Common
-        .SFX_UI_Gamemode_Shared_CaptureObjectives_CapturingTick_IsEnemy_SimpleLoop2D,
-      Vector.Zero(),
-    );
-
-    return this.capturingEnemySFX;
-  }
-
-  public StopCapturingSFX(): void {
-    this.captureSFXRunId += 1;
-
-    if (this.capturingFriendlySFX !== null) {
-      SFX.Stop(this.capturingFriendlySFX);
-    }
-
-    if (this.capturingEnemySFX !== null) {
-      SFX.Stop(this.capturingEnemySFX);
-    }
-
-    this.activeCaptureSFXType = CaptureSFXType.None;
-  }
-
-  // SFX
-
-  public DestroySFX(): void {
-    if (this.capturingFriendlySFX !== null) {
-      SFX.Stop(this.capturingFriendlySFX);
-      SFX.Unspawn(this.capturingFriendlySFX);
-      this.capturingFriendlySFX = null;
-    }
-
-    if (this.capturingEnemySFX !== null) {
-      SFX.Stop(this.capturingEnemySFX);
-      SFX.Unspawn(this.capturingEnemySFX);
-      this.capturingEnemySFX = null;
-    }
-
-    this.activeCaptureSFXType = CaptureSFXType.None;
   }
 
   // Score

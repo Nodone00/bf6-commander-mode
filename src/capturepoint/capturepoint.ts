@@ -62,6 +62,7 @@ export class CapturePoint {
   public Enable(): void {
     this.isEnabled = true;
     mod.EnableGameModeObjective(this.point, true);
+    mod.SetObjectiveUIEnabled(this.point, true);
   }
 
   public Disable(): void {

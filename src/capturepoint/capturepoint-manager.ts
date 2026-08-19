@@ -3,12 +3,7 @@ import { Player } from "../player/player";
 import { Teams } from "../teams/teams";
 import { VOEvents } from "../sound/vo-manager";
 import { Logger } from "../utils/debugger";
-import {
-  UIComponents_CaptureArea,
-  UIComponents_Score,
-} from "../ui/ui-capturepoint";
 import { CommanderManager } from "../commander/commander-manager";
-import { CommanderSFXManager, CommanderTeamSFX } from "../commander/sound";
 import { PlayerStateChecks } from "../player/player-helpers";
 import { GamemodeConfig } from "../config/gamemode-config";
 
@@ -22,11 +17,6 @@ export class CapturePointManager {
   private static readonly team2CountByPointId = new Map<number, number>();
   private static readonly playerPointIdByPlayerId = new Map<number, number>();
   private static readonly playerTeamIdByPlayerId = new Map<number, number>();
-
-  private static readonly captureAreaFlagByPlayerId = new Map<
-    number,
-    UIComponents_CaptureArea.Flag
-  >();
 
   private static captureAreaProgressLoopRunning = false;
   private static captureAreaProgressLoopVersion = 0;
@@ -67,7 +57,6 @@ export class CapturePointManager {
     CapturePointManager.team2CountByPointId.clear();
     CapturePointManager.playerPointIdByPlayerId.clear();
     CapturePointManager.playerTeamIdByPlayerId.clear();
-    CapturePointManager.captureAreaFlagByPlayerId.clear();
 
     CapturePointManager.dimmingPointIds.clear();
 
@@ -207,10 +196,6 @@ export class CapturePointManager {
       playerTeamId,
       enabledPoint.godotObjId,
     );
-
-    CapturePointManager.ShowCaptureAreaFlagForPlayer(eventPlayer, enabledPoint);
-
-    CapturePointManager.UpdatePointDimmingState(enabledPoint);
   }
 
   private static AddPlayerToPointPopulation(
@@ -257,10 +242,7 @@ export class CapturePointManager {
 
     const playerId = mod.GetObjId(eventPlayer);
 
-    CapturePointManager.HideCaptureAreaFlagForPlayer(playerId);
-
     CapturePointManager.RemovePlayerFromPointPopulation(playerId);
-    CapturePointManager.UpdatePointDimmingState(enabledPoint);
 
     const playerTeamId = Teams.GetId(mod.GetTeam(eventPlayer));
     if (!Teams.IsPlayableTeamId(playerTeamId)) return;
@@ -327,9 +309,6 @@ export class CapturePointManager {
       );
     }
 
-    CapturePointManager.UpdateObjectiveFlagState(enabledPoint);
-    CapturePointManager.UpdatePointDimmingState(enabledPoint);
-
     CommanderManager.CheckAttackOrderInProgressForTeamId(
       capturingTeamId,
       enabledPoint.approxPosition,
@@ -351,16 +330,12 @@ export class CapturePointManager {
     if (!Teams.IsPlayableTeamId(capturedByTeamId)) return;
 
     VOEvents.OnPointCaptured(capturedByTeamId, enabledPoint.voFlag);
+    /* NOW WITHIN PORTAL API (v1.2.1)
     CommanderSFXManager.PlayWorldForTeam(
       capturedByTeamId,
       CommanderTeamSFX.CapturePointSecured,
       0.5,
-    );
-
-    CapturePointManager.UpdateObjectiveFlagState(enabledPoint);
-    CapturePointManager.FlashObjectiveFlags(enabledPoint);
-    CapturePointManager.UpdatePointDimmingState(enabledPoint);
-    CapturePointManager.RenderCaptureAreaFlagsForPoint(enabledPoint);
+    );*/
 
     const attackOrderCompleted =
       CommanderManager.CheckAttackOrderCompletedForTeamId(
@@ -398,458 +373,10 @@ export class CapturePointManager {
 
     VOEvents.OnPointLost(losingTeamId, enabledPoint.voFlag);
 
-    CapturePointManager.UpdateObjectiveFlagState(enabledPoint);
-    CapturePointManager.UpdatePointDimmingState(enabledPoint);
-    CapturePointManager.RenderCaptureAreaFlagsForPoint(enabledPoint);
-
     Logger.NewEvent(
       "CapturePointManager.OnCapturePointLost",
       `Team ${losingTeamId} has lost point ${enabledPoint.name}`,
     );
-  }
-
-  private static FlashObjectiveFlags(point: CapturePoint): void {
-    // Score flag updates
-
-    const flags = UIComponents_Score.ObjectiveFlag.GetObjectiveFlagsByLetter(
-      point.letter,
-    );
-
-    for (let i = 0; i < flags.length; i++) {
-      void flags[i].flashCaptured();
-    }
-
-    // Per-player capture area flag update
-
-    for (const [
-      playerId,
-      pointId,
-    ] of CapturePointManager.playerPointIdByPlayerId) {
-      if (pointId !== point.godotObjId) continue;
-
-      const centerFlag =
-        CapturePointManager.captureAreaFlagByPlayerId.get(playerId);
-
-      if (centerFlag === undefined) continue;
-
-      void centerFlag.flashCaptured();
-    }
-  }
-
-  private static UpdatePointDimmingState(point: CapturePoint): void {
-    const shouldDim = CapturePointManager.ShouldDimPointFromPopulation(point);
-    const isDimming = CapturePointManager.dimmingPointIds.has(point.godotObjId);
-
-    if (shouldDim === isDimming) return;
-
-    if (shouldDim) {
-      CapturePointManager.dimmingPointIds.add(point.godotObjId);
-      CapturePointManager.SetCaptureAreaStateLabelsForPoint(point, true);
-
-      if (CapturePointManager.dimmingPulseCurrentlyDimmed) {
-        CapturePointManager.DimPointFlags(point);
-      }
-
-      CapturePointManager.StartDimmingPulseLoop();
-      return;
-    }
-
-    CapturePointManager.StopPointDimming(point);
-  }
-
-  private static StopPointDimming(point: CapturePoint): void {
-    CapturePointManager.dimmingPointIds.delete(point.godotObjId);
-    CapturePointManager.UndimPointFlags(point);
-    CapturePointManager.SetCaptureAreaStateLabelsForPoint(point, false);
-  }
-
-  private static StartDimmingPulseLoop(): void {
-    if (CapturePointManager.dimmingPulseLoopRunning) return;
-
-    CapturePointManager.dimmingPulseLoopRunning = true;
-
-    const loopVersion = ++CapturePointManager.dimmingPulseLoopVersion;
-
-    (async () => {
-      while (
-        CapturePointManager.dimmingPulseLoopVersion === loopVersion &&
-        CapturePointManager.dimmingPointIds.size > 0
-      ) {
-        CapturePointManager.RefreshDimmingPointSet();
-
-        if (CapturePointManager.dimmingPointIds.size === 0) {
-          break;
-        }
-
-        CapturePointManager.dimmingPulseCurrentlyDimmed = true;
-        CapturePointManager.PulseDimmingPointFlags(true);
-
-        await mod.Wait(CapturePointManager.dimmingPulseHalfCycleSeconds);
-
-        if (CapturePointManager.dimmingPulseLoopVersion !== loopVersion) {
-          return;
-        }
-
-        CapturePointManager.RefreshDimmingPointSet();
-
-        if (CapturePointManager.dimmingPointIds.size === 0) {
-          break;
-        }
-
-        CapturePointManager.dimmingPulseCurrentlyDimmed = false;
-        CapturePointManager.PulseDimmingPointFlags(false);
-
-        await mod.Wait(CapturePointManager.dimmingPulseHalfCycleSeconds);
-      }
-
-      if (CapturePointManager.dimmingPulseLoopVersion === loopVersion) {
-        CapturePointManager.dimmingPulseCurrentlyDimmed = false;
-        CapturePointManager.dimmingPulseLoopRunning = false;
-      }
-    })();
-  }
-
-  private static RefreshDimmingPointSet(): void {
-    const pointIds = Array.from(CapturePointManager.dimmingPointIds);
-
-    for (let i = 0; i < pointIds.length; i++) {
-      const pointId = pointIds[i];
-      const point = CapturePointManager.pointsById.get(pointId);
-
-      if (point === undefined) {
-        CapturePointManager.dimmingPointIds.delete(pointId);
-        continue;
-      }
-
-      if (CapturePointManager.ShouldDimPointFromPopulation(point)) {
-        continue;
-      }
-
-      CapturePointManager.StopPointDimming(point);
-    }
-  }
-
-  private static PulseDimmingPointFlags(dim: boolean): void {
-    const pointIds = Array.from(CapturePointManager.dimmingPointIds);
-
-    for (let i = 0; i < pointIds.length; i++) {
-      const point = CapturePointManager.pointsById.get(pointIds[i]);
-      if (point === undefined) continue;
-
-      if (dim) {
-        CapturePointManager.DimPointFlags(point);
-      } else {
-        CapturePointManager.UndimPointFlags(point);
-      }
-    }
-  }
-
-  private static DimPointFlags(point: CapturePoint): void {
-    const flags = UIComponents_Score.ObjectiveFlag.GetObjectiveFlagsByLetter(
-      point.letter,
-    );
-
-    for (let i = 0; i < flags.length; i++) {
-      void flags[i].dimOutline();
-    }
-  }
-
-  private static ShouldDimPointFromPopulation(point: CapturePoint): boolean {
-    const ownerId = point.GetOwnerId();
-
-    const team1Count =
-      CapturePointManager.team1CountByPointId.get(point.godotObjId) ?? 0;
-
-    const team2Count =
-      CapturePointManager.team2CountByPointId.get(point.godotObjId) ?? 0;
-
-    if (ownerId === Teams.Team1Id) {
-      return team2Count > 0;
-    }
-
-    if (ownerId === Teams.Team2Id) {
-      return team1Count > 0;
-    }
-
-    return team1Count > 0 || team2Count > 0;
-  }
-
-  private static UndimPointFlags(point: CapturePoint): void {
-    const flags = UIComponents_Score.ObjectiveFlag.GetObjectiveFlagsByLetter(
-      point.letter,
-    );
-
-    for (let i = 0; i < flags.length; i++) {
-      void flags[i].undimOutline();
-    }
-  }
-
-  private static UpdateObjectiveFlagState(point: CapturePoint): void {
-    const ownerId = point.GetOwnerId();
-
-    // Score flag updates
-
-    const flags = UIComponents_Score.ObjectiveFlag.GetObjectiveFlagsByLetter(
-      point.letter,
-    );
-
-    for (let i = 0; i < flags.length; i++) {
-      flags[i].applyOwnerState(ownerId);
-    }
-
-    // Per-player capture area flag update
-
-    for (const [
-      playerId,
-      pointId,
-    ] of CapturePointManager.playerPointIdByPlayerId) {
-      if (pointId !== point.godotObjId) continue;
-
-      const centerFlag =
-        CapturePointManager.captureAreaFlagByPlayerId.get(playerId);
-
-      if (centerFlag === undefined) continue;
-
-      centerFlag.setLetter(point.letter);
-    }
-  }
-
-  public static UpdateAllObjectiveFlagStates(): void {
-    for (let i = 0; i < CapturePointManager.points.length; i++) {
-      CapturePointManager.UpdateObjectiveFlagState(
-        CapturePointManager.points[i],
-      );
-    }
-  }
-
-  private static GetOrCreateCaptureAreaFlagForPlayer(
-    player: mod.Player,
-    playerId: number,
-    teamId: number,
-  ): UIComponents_CaptureArea.Flag {
-    let flag = CapturePointManager.captureAreaFlagByPlayerId.get(playerId);
-
-    if (flag !== undefined) {
-      return flag;
-    }
-
-    flag = new UIComponents_CaptureArea.Flag(
-      {
-        teamId: teamId,
-        letter: "A",
-        visible: false,
-        name: `capture_area_flag_${playerId}`,
-      },
-      player,
-    );
-
-    CapturePointManager.captureAreaFlagByPlayerId.set(playerId, flag);
-
-    return flag;
-  }
-
-  private static ShowCaptureAreaFlagForPlayer(
-    player: mod.Player,
-    point: CapturePoint,
-  ): void {
-    const playerId = Player.GetId(player);
-    if (playerId === null) return;
-
-    if (PlayerStateChecks.IsPlayerAI(player)) {
-      return;
-    }
-
-    const teamId = Teams.GetId(mod.GetTeam(player));
-    if (!Teams.IsPlayableTeamId(teamId)) return;
-
-    const flag = CapturePointManager.GetOrCreateCaptureAreaFlagForPlayer(
-      player,
-      playerId,
-      teamId,
-    );
-
-    flag.setLetter(point.letter);
-
-    flag.setStateLabelVisible(
-      CapturePointManager.dimmingPointIds.has(point.godotObjId),
-    );
-
-    CapturePointManager.RenderCaptureAreaFlagForPlayer(
-      playerId,
-      point.godotObjId,
-      flag,
-    );
-
-    CapturePointManager.StartCaptureAreaProgressLoop();
-  }
-
-  private static StartCaptureAreaProgressLoop(): void {
-    if (CapturePointManager.captureAreaProgressLoopRunning) return;
-
-    CapturePointManager.captureAreaProgressLoopRunning = true;
-
-    const loopVersion = ++CapturePointManager.captureAreaProgressLoopVersion;
-
-    (async () => {
-      while (
-        CapturePointManager.captureAreaProgressLoopVersion === loopVersion &&
-        CapturePointManager.playerPointIdByPlayerId.size > 0
-      ) {
-        CapturePointManager.UpdateVisibleCaptureAreaFlags();
-
-        await mod.Wait(CapturePointManager.captureAreaProgressUpdateRate);
-      }
-
-      if (CapturePointManager.captureAreaProgressLoopVersion === loopVersion) {
-        CapturePointManager.captureAreaProgressLoopRunning = false;
-      }
-    })();
-  }
-
-  private static UpdateVisibleCaptureAreaFlags(): void {
-    CapturePointManager.captureAreaProgressByPointId.clear();
-    CapturePointManager.captureAreaOwnerByPointId.clear();
-
-    for (const pointId of CapturePointManager.playerPointIdByPlayerId.values()) {
-      if (CapturePointManager.captureAreaProgressByPointId.has(pointId)) {
-        continue;
-      }
-
-      const point = CapturePointManager.pointsById.get(pointId);
-      if (point === undefined) continue;
-
-      CapturePointManager.captureAreaProgressByPointId.set(
-        pointId,
-        point.GetProgress(),
-      );
-
-      CapturePointManager.captureAreaOwnerByPointId.set(
-        pointId,
-        point.GetOwnerId(),
-      );
-    }
-
-    for (const [
-      playerId,
-      pointId,
-    ] of CapturePointManager.playerPointIdByPlayerId) {
-      const flag = CapturePointManager.captureAreaFlagByPlayerId.get(playerId);
-      if (flag === undefined) continue;
-
-      const progress =
-        CapturePointManager.captureAreaProgressByPointId.get(pointId);
-
-      const ownerId =
-        CapturePointManager.captureAreaOwnerByPointId.get(pointId);
-
-      if (progress === undefined || ownerId === undefined) {
-        continue;
-      }
-
-      const playerTeamId =
-        CapturePointManager.playerTeamIdByPlayerId.get(playerId) ??
-        Teams.NeutralId;
-
-      const isActivelyCapturing =
-        Teams.IsPlayableTeamId(playerTeamId) && ownerId !== playerTeamId;
-
-      flag.setCaptureProgress(progress, isActivelyCapturing, ownerId);
-    }
-  }
-
-  private static RenderCaptureAreaFlagForPlayer(
-    playerId: number,
-    pointId: number,
-    flag: UIComponents_CaptureArea.Flag,
-  ): void {
-    const point = CapturePointManager.pointsById.get(pointId);
-    if (point === undefined) return;
-
-    const ownerId = point.GetOwnerId();
-    const progress = point.GetProgress();
-
-    const playerTeamId =
-      CapturePointManager.playerTeamIdByPlayerId.get(playerId) ??
-      Teams.NeutralId;
-
-    const isActivelyCapturing =
-      Teams.IsPlayableTeamId(playerTeamId) && ownerId !== playerTeamId;
-
-    flag.setCaptureProgress(progress, isActivelyCapturing, ownerId);
-  }
-
-  private static RenderCaptureAreaFlagsForPoint(point: CapturePoint): void {
-    for (const [
-      playerId,
-      pointId,
-    ] of CapturePointManager.playerPointIdByPlayerId) {
-      if (pointId !== point.godotObjId) continue;
-
-      const flag = CapturePointManager.captureAreaFlagByPlayerId.get(playerId);
-      if (flag === undefined) continue;
-
-      CapturePointManager.RenderCaptureAreaFlagForPlayer(
-        playerId,
-        point.godotObjId,
-        flag,
-      );
-    }
-  }
-
-  private static SetCaptureAreaStateLabelsForPoint(
-    point: CapturePoint,
-    visible: boolean,
-  ): void {
-    for (const [
-      playerId,
-      pointId,
-    ] of CapturePointManager.playerPointIdByPlayerId) {
-      if (pointId !== point.godotObjId) continue;
-
-      const flag = CapturePointManager.captureAreaFlagByPlayerId.get(playerId);
-      if (flag === undefined) continue;
-
-      flag.setStateLabelVisible(visible);
-    }
-  }
-
-  private static HideCaptureAreaFlagForPlayer(playerId: number): void {
-    const flag = CapturePointManager.captureAreaFlagByPlayerId.get(playerId);
-    if (flag === undefined) return;
-
-    flag.hide();
-  }
-
-  public static ClearCaptureAreaForPlayerId(playerId: number): void {
-    CapturePointManager.HideCaptureAreaFlagForPlayer(playerId);
-
-    const removedPointId =
-      CapturePointManager.RemovePlayerFromPointPopulation(playerId);
-
-    if (removedPointId !== null) {
-      const point = CapturePointManager.pointsById.get(removedPointId);
-      if (point !== undefined) {
-        CapturePointManager.UpdatePointDimmingState(point);
-      }
-    }
-  }
-
-  public static DestroyCaptureAreaFlagForPlayerId(playerId: number): void {
-    const removedPointId =
-      CapturePointManager.RemovePlayerFromPointPopulation(playerId);
-
-    const flag = CapturePointManager.captureAreaFlagByPlayerId.get(playerId);
-    if (flag !== undefined) {
-      flag.destroy();
-      CapturePointManager.captureAreaFlagByPlayerId.delete(playerId);
-    }
-
-    if (removedPointId !== null) {
-      const point = CapturePointManager.pointsById.get(removedPointId);
-      if (point !== undefined) {
-        CapturePointManager.UpdatePointDimmingState(point);
-      }
-    }
   }
 
   private static GetEnabledPointFromEvent(

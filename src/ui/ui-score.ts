@@ -1,7 +1,5 @@
 import { UI } from "./ui";
-import { ObjectiveFlagShapeType, UIComponents_Score } from "./ui-capturepoint";
 import { UITheme } from "./ui-theme";
-import { CapturePointManager } from "../capturepoint/capturepoint-manager";
 import { Teams } from "../teams/teams";
 import { ScoreManager } from "../score/score-manager";
 import { Logger } from "../utils/debugger";
@@ -216,36 +214,6 @@ export class ScoreUI {
       },
       this.receiver,
     );
-
-    const flagsContainer = new UI.Container({
-      parent: this.root,
-      x: 0,
-      y: teamBarsLayout.height + teamBarsLayout.bottomPadding,
-      width: rootLayout.width,
-      height:
-        rootLayout.height -
-        teamBarsLayout.height -
-        teamBarsLayout.bottomPadding,
-      anchor: mod.UIAnchor.TopCenter,
-      bgFill: mod.UIBgFill.None,
-      depth: mod.UIDepth.AboveGameUI,
-      showOutline: false,
-      visible: true,
-    });
-
-    // Objective Flags UI
-    for (let i = 0; i < CapturePointManager.points.length; i++) {
-      const point = CapturePointManager.points[i];
-      new UIComponents_Score.ObjectiveFlag({
-        teamId: this.perspectiveTeamId,
-        parent: flagsContainer,
-        anchor: mod.UIAnchor.Center,
-        x: 0,
-        y: 0,
-        shape: ObjectiveFlagShapeType.Circle,
-        letter: point.GetLetter(),
-      });
-    }
 
     new CommanderInfoUI(this.perspectiveTeamId, this.root, this.rootLayout);
   }

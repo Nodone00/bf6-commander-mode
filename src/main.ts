@@ -38,7 +38,7 @@ import { GameModeInfoUI } from "./ui/ui-gamemode-info";
 //********************************
 // COMMANDER MODE
 // BY: NODONE
-// VERSION: 1.2.0
+// VERSION: 1.2.1
 //
 // THANK YOU:
 // TabbedScamper: High-Poly Portal Project + Extended Terrain (Godot plugin)
@@ -151,8 +151,6 @@ export function OnPlayerSwitchTeam(
   if (ps.GetIsCommander()) {
     ps.SetIsCommander(false);
   }
-
-  CapturePointManager.DestroyCaptureAreaFlagForPlayerId(ps.playerId);
 }
 
 // ********************************
@@ -226,13 +224,10 @@ export function OnPlayerUndeploy(eventPlayer: mod.Player): void {
   const playerId = Player.GetId(eventPlayer);
   if (playerId === null) return;
 
-  CapturePointManager.ClearCaptureAreaForPlayerId(playerId);
   PlayerInteractPointManager.ClearPlayerInteractPoint(playerId);
 
   const ps = Player.Get(eventPlayer);
   if (ps === null) return;
-
-  ps.StopCapturingSFX();
 }
 
 // ********************************

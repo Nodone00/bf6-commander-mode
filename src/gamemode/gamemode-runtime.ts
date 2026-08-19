@@ -6,7 +6,6 @@ import { ScoreManager } from "../score/score-manager";
 import { RadioChannel, RadioManager, RadioBiome } from "../sound/radio-manager";
 import { EndGameScoreUI, ScoreUI } from "../ui/ui-score";
 import { UITheme } from "../ui/ui-theme";
-import { UIComponents_Score } from "../ui/ui-capturepoint";
 import { GameTimerManager } from "../timer/time-manager";
 import { CommanderControlRoomsManager } from "../commander/control-room";
 import { CommanderCameraManager } from "../commander/camera";
@@ -125,15 +124,10 @@ export class GamemodeRuntime {
       GamemodeConfig.VALUES.tickets.startingAmount,
     );
 
-    UIComponents_Score.ObjectiveFlag.ResetRegistry();
-
     new ScoreUI(Teams.Team1Id, DebugConfig.DEFAULTS.generalHudEnabled);
     new ScoreUI(Teams.Team2Id, DebugConfig.DEFAULTS.generalHudEnabled);
 
     Player.ResetAllPlayersScoreValues();
-
-    UIComponents_Score.ObjectiveFlag.UpdateLayout();
-    CapturePointManager.UpdateAllObjectiveFlagStates();
 
     GamemodeRuntime.SetMatchStarted(true);
 
