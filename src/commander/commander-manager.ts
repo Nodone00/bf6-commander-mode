@@ -268,51 +268,6 @@ export class CommanderManager {
 
     mod.Teleport(commanderPlayer, V3.ToVector(teamControlRoom.spawnPos), 0);
     ps.SetCommanderControlRoomPosition(teamControlRoom.spawnPos);
-
-    void WaterCheck(teamControlRoom);
-
-    async function WaterCheck(
-      teamControlRoom: CommanderControlRoom,
-      ps = Player.Get(commanderPlayer),
-    ): Promise<void> {
-      if (ps === null) return;
-
-      await mod.Wait(1);
-
-      if (PlayerStateChecks.IsPlayerInWater(commanderPlayer)) {
-        teamControlRoom.Unspawn();
-        const newControlRoom = new CommanderControlRoom({
-          teamId: teamControlRoom.teamId,
-          basePos: teamControlRoom.spawnPos,
-          skySpawn: true,
-        });
-
-        await mod.Wait(0.1);
-
-        const commanderPlayerId = ps.playerId;
-
-        const deployed = await CommanderManager.WaitForCommanderDeployed(
-          commanderPlayer,
-          commanderPlayerId,
-          playerTeamId,
-          30,
-        );
-
-        if (!deployed) return;
-
-        if (ps === null || !mod.IsPlayerValid(commanderPlayer)) {
-          Logger.NewError(
-            "CommanderManager.Set.WaterCheck",
-            "Player state is null or player is invalid at water check",
-            4,
-          );
-          return;
-        }
-
-        mod.Teleport(commanderPlayer, V3.ToVector(newControlRoom.spawnPos), 0);
-        ps.SetCommanderControlRoomPosition(newControlRoom.spawnPos);
-      }
-    }
   }
 
   private static async WaitForCommanderDeployed(

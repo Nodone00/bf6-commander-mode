@@ -1,11 +1,12 @@
 import { Player } from "../player/player";
+import { UITheme } from "../ui/ui-theme";
+import { WorldIcons } from "../ui/worldicons";
 import { V3, Vector } from "../utils/vector-math";
 import { CommanderManager } from "./commander-manager";
 
 export type CommanderControlRoomOptions = {
   teamId: number;
   basePos: V3;
-  skySpawn?: boolean;
   yOffset?: number;
 };
 
@@ -53,16 +54,20 @@ export class CommanderControlRoom {
    *
    * @param options.teamId: The id of the team that owns the commander control room
    * @param options.basePos: The position that will be used to set the XZ location of the room
-   * @param options.skySpawn: Optional. Whether to spawn the control room under or above ground (i.e., in maps with water, should spawn above)
    * @param options.yOffset: Optional. Generally not required, as this is handled in the class
    */
   public constructor(options: CommanderControlRoomOptions) {
     this.teamId = options.teamId;
 
-    const skySpawn = options.skySpawn ?? false;
-    const yOffset = options.yOffset ?? (skySpawn ? 300 : -50);
-
+    const yOffset = options.yOffset ?? -50;
     this.spawnPos = V3.Add(options.basePos, V3.Create(0, yOffset, 0));
+
+    // DEBUG ONLY
+    WorldIcons.New(V3.ToVector(this.spawnPos), {
+      iconVisible: true,
+      icon: mod.WorldIconImages.DangerPing,
+      color: UITheme.colors.BF.RED_BRIGHT,
+    });
 
     this.Spawn();
 
@@ -247,7 +252,18 @@ export class CommanderControlRoom {
 
 export class CommanderControlRoomsManager {
   public static Init(controlRoomOptions: CommanderControlRoomOptions[]): void {
+    let yOffsetPosition: number;
+
+    if (mod.IsCurrentMap(mod.Maps.Isolated)) {
+      yOffsetPosition = -10;
+    } else if (mod.IsCurrentMap(mod.Maps.GolmudRailway)) {
+      yOffsetPosition = -50;
+    } else {
+      yOffsetPosition = -50;
+    }
+
     for (const options of controlRoomOptions) {
+      options.yOffset = yOffsetPosition;
       new CommanderControlRoom(options);
     }
   }

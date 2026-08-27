@@ -186,10 +186,10 @@ export const IsolatedMapConfig = {
 
   TEAM_COMMANDER_OUTPOSTS: {
     [TEAM_1]: {
-      interactPointPosition: mod.CreateVector(192.4122, 706.2247, 485.3783), //x: -545.7578, y: 103.3270, z: 592.1202
+      interactPointPosition: mod.CreateVector(-445.1948, 115.089, 471.7502), //x: -445.1948, y: 113.5890, z: 471.7502
     },
     [TEAM_2]: {
-      interactPointPosition: mod.CreateVector(-446.8736, 706.251, 483.1371),
+      interactPointPosition: mod.CreateVector(-868.7691, 102.8628, -332.1213), //x: -868.7691, y: 101.3628, z: -332.1213
     },
   },
 
